@@ -1,6 +1,6 @@
 # Totwasser
 
-Alpha 1 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser.
+Alpha 1.1 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser.
 
 **Spielen:** https://mossamo-codes.github.io/totwasser/
 

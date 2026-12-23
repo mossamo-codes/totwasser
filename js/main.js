@@ -63,7 +63,7 @@ function begin(data) {
   saved = valid(old);
   S = saved ? G.migrate(copy(old)) : G.newGame(opt.level);
   check = valid(check) ? G.migrate(check) : copy(S);
-  G.useMap(S.map);
+  G.useMap(S.map); R.scene();
   R.cam.x = S.boat.x; R.cam.y = S.boat.y;
   if (data?.live) resume(); else go('title');
 }
@@ -205,7 +205,7 @@ function effects() {
     if (e.k === 'miss') R.shake = 0.35;
     if (e.k === 'ram') { R.burst(e.x, e.y, 14, ['#b58a5a', '#434b4d', '#d5e2cf'], 110, 5); R.shake = 0.6; }
     if (e.k === 'bump') { R.burst(e.x, e.y, 8, ['#b58a5a', '#d5e2cf'], 70, 4); R.shake = 0.7; }
-    if (e.k === 'clean') { R.shake = 0.7; R.burst(e.x, e.y, 34, ['#b8622a', '#f0c987', '#5a3216'], 120, 7, 1.1); U.alarm(e.boss || e.more ? 'Etage gesäubert' : 'Haus gesäubert', e.boss ? 'Der Durchgang ist frei. Dahinter bewegt sich etwas Großes!' : e.more ? 'Such alles ab und nimm die Treppe nach oben.' : e.end ? 'Der Durchgang zum Endraum ist frei.' : 'Hier kommt nichts mehr nach.', 'brechstange', e.boss ? 'nox' : 'day'); }
+    if (e.k === 'clean') { R.shake = 0.7; R.burst(e.x, e.y, 34, ['#b8622a', '#f0c987', '#5a3216'], 120, 7, 1.1); U.alarm(e.boss || e.more ? 'Etage gesäubert' : 'Haus gesäubert', e.boss ? S.ammo > 0 && (S.arms.pistole || S.arms.gewehr) ? 'Der Durchgang ist frei. Dahinter bewegt sich etwas Großes!' : 'Dahinter wartet etwas Großes. Ohne Schusswaffe hast du kaum eine Chance. Du kannst umkehren und später wiederkommen.' : e.more ? 'Such alles ab und nimm die Treppe nach oben.' : e.end ? 'Der Durchgang zum Endraum ist frei.' : 'Hier kommt nichts mehr nach.', 'brechstange', e.boss ? 'nox' : 'day'); }
     if (e.k === 'treasure') { R.shake = 0.4; R.burst(e.x, e.y, 40, ['#ffe9a8', '#e3bd55', '#fffbe8'], 150, 4, 0.9); R.ring(e.x, e.y, 90, '#ffe9a8'); }
     if (e.k === 'rumble') { R.shake = 1; R.say(me.x, me.y - 30, 'Das Haus bröckelt. Raus hier!', '#ffb489'); }
     if (e.k === 'collapse') { R.fall = { i: e.i, t: 0 }; U.alarm(e.n < e.all ? 'Haus geschafft' : 'Die Stadt ist sauber!', e.n < e.all ? `Es stürzt ein und bleibt sauber. ${e.n} von ${e.all} Häusern.` : `Alle ${e.all} Häuser sind geschafft.`, 'brechstange', 'day'); }

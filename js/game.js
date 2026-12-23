@@ -217,7 +217,8 @@ function morning(S, ev) {
 export function nextDay(S) {
   S.day++; S.t = 0; S.mode = 'play'; 
   for (const i in S.houses) { // gesäuberte Etagen bleiben, wie sie sind
-    const h = S.houses[i]; if (!h.gate) delete S.houses[i]; for (const f in h.up) if (!h.up[f].gate) delete h.up[f];
+    const h = S.houses[i]; for (const f in h.up) if (!h.up[f].gate) delete h.up[f];
+    if (!h.gate) { if (Object.keys(h.up ?? {}).length) S.houses[i] = { open: [], dead: [], day: h.day, up: h.up }; else delete S.houses[i]; }
   }
   S.seaT = 6; S.krakenT = 14; S.knock = 12;
   S.boat.fuel = Math.max(40, S.boat.fuel); // nie mit leerem Tank in den Tag

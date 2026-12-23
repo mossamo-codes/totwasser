@@ -12,10 +12,11 @@ export const KINDS = {
   laeufer: { hp: 60, v: [68, 96], dmg: [9, 15], wind: [0.4, 0.28], cool: [1.05, 0.7], reach: 42, near: 32, r: 11, kick: 1 },
   spucker: { hp: 46, v: [58, 78], dmg: [8, 12], wind: [0.6, 0.45], cool: [2.6, 2], reach: 0, near: 235, r: 11, kick: 1.1 },
   brocken: { hp: 170, v: [44, 60], dmg: [18, 26], wind: [0.7, 0.55], cool: [1.4, 1.1], reach: 54, near: 40, r: 14, kick: 0.25, firm: 1 },
-  knaeuel: { hp: 520, v: [46, 60], dmg: [20, 27], wind: [0.65, 0.5], cool: [1.3, 1], reach: 68, near: 50, r: 16, kick: 0.05, firm: 1 },
+  knaeuel: { hp: 480, v: [46, 60], dmg: [17, 23], wind: [0.65, 0.5], cool: [1.3, 1], reach: 68, near: 50, r: 16, kick: 0.05, firm: 1 },
 };
 export const kindOf = z => KINDS[z.kind] ?? KINDS.laeufer;
-const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life; return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
+const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life * (kind === 'knaeuel' ? Math.min(1, 0.55 + S.day * 0.09) : 1); // in den ersten Tagen ist das Knäuel noch schwächer
+  return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
 export const VEST = [100, 130, 165, 210];
 export const maxLife = S => VEST[S.gear.weste];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
@@ -161,7 +162,7 @@ export function enter(S, i, ev) {
 }
 // Eine Etage betreten, von unten her am Eingang, von oben her an der Treppe
 function arrive(S, i, f, down, ev) {
-  const h = (S.houses[i] ??= { open: [], dead: [], day: S.day }), done = f ? ((h.up ??= {})[f] ??= { open: [], dead: [], day: S.day }) : h, P = planOf(S, i, f);
+  const h = (S.houses[i] ??= { open: [], dead: [], day: S.day }), done = f ? ((h.up ??= {})[f] ??= { open: [], dead: [], day: h.day }) : h, P = planOf(S, i, f);
   const at = down ? P.up.at : P.exit, dir = down ? P.up.inward : P.inward;
   S.in = {
     i, f, spit: [], x: at[0] + dir[0] * 34, y: at[1] + dir[1] * 34, a: Math.atan2(dir[1], dir[0]), cool: 0, swing: 0, walk: 0, search: null,
