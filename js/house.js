@@ -1,0 +1,365 @@
+// Im Haus: Grundriss, Männchen, Zombies. Zustand liegt in S.in und ist reines JSON,
+// der Grundriss entsteht jedes Mal gleich aus Haus und Tag.
+import { level } from './level.js';
+import { ARMS, SHARP, equipped, isBlue, bestMelee, drop, treasure, MAX_BAGS } from './arms.js';
+import { buildings, rng } from './world.js';
+
+export const TILE = 36;
+/* ---------- Gegner im Haus ----------
+   Läufer kommt direkt, Spucker hält Abstand, Brocken ist langsam und zäh, das Knäuel bewacht die Truhe im großen Haus.
+   Werte als [Tag, Nacht]. kick: wie weit ein Treffer ihn schiebt, firm: lässt sich beim Ausholen nicht stören */
+export const KINDS = {
+  laeufer: { hp: 60, v: [68, 96], dmg: [9, 15], wind: [0.4, 0.28], cool: [1.05, 0.7], reach: 42, near: 32, r: 11, kick: 1 },
+  spucker: { hp: 46, v: [58, 78], dmg: [8, 12], wind: [0.6, 0.45], cool: [2.6, 2], reach: 0, near: 235, r: 11, kick: 1.1 },
+  brocken: { hp: 170, v: [44, 60], dmg: [18, 26], wind: [0.7, 0.55], cool: [1.4, 1.1], reach: 54, near: 40, r: 14, kick: 0.25, firm: 1 },
+  knaeuel: { hp: 520, v: [46, 60], dmg: [20, 27], wind: [0.65, 0.5], cool: [1.3, 1], reach: 68, near: 50, r: 16, kick: 0.05, firm: 1 },
+};
+export const kindOf = z => KINDS[z.kind] ?? KINDS.laeufer;
+const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life; return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
+export const VEST = [100, 130, 165, 210];
+export const maxLife = S => VEST[S.gear.weste];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
+
+/* ---------- Grundriss: 0 Boden, 1 Wand, 2 Ausgang, 3 Möbel ----------
+   Der hinterste Raum ist der Endraum. Sein Durchgang (end.gate) ist mit Pilz zugewachsen,
+   bis das Haus gesäubert ist, also alle seine Zombies tot sind. */
+const INWARD = [[0, 1], [0, -1], [1, 0], [-1, 0]], middle = ([a, b]) => [(a[0] + b[0] + 1) / 2 * TILE, (a[1] + b[1] + 1) / 2 * TILE];
+let cache = null, cacheKey = '';
+export function plan(i, day, f = 0, n = 0) { // n: weiterer Versuch, wenn der Raum für das Knäuel zu eng wurde
+  const b = buildings[i], key = b.seed + '/' + day + '/' + f, small = b.size === 'klein', large = b.size === 'gross', top = f === b.floors - 1;
+  if (key === cacheKey && !n) return cache;
+  const below = f ? plan(i, day, f - 1) : null; // die Treppe kommt dort an, wo sie unten losging
+  const seed = b.seed + f * 104729, r = rng(seed + day * 7919 + n * 15485863), [lo, hi] = small ? [9, 10] : large ? [12, 15] : [11, 17], int = (a, z) => a + Math.floor(r() * (z - a + 1));
+  const C = clamp(Math.round(b.w / 17), lo, hi), R = clamp(Math.round(b.h / 17), lo, hi), g = new Uint8Array(C * R).fill(1);
+  const at = (x, y) => g[y * C + x], set = (x, y, v) => { g[y * C + x] = v; };
+  for (let y = 1; y < R - 1; y++) for (let x = 1; x < C - 1; x++) set(x, y, 0);
+  const s = below ? below.up.side : b.door.side, mx = C >> 1, my = R >> 1;
+  const exits = below ? below.up.cells : s === 0 ? [[mx - 1, 0], [mx, 0]] : s === 1 ? [[mx - 1, R - 1], [mx, R - 1]] : s === 2 ? [[0, my - 1], [0, my]] : [[C - 1, my - 1], [C - 1, my]];
+  for (const [x, y] of exits) set(x, y, 2);
+  const gaps = [...exits], rooms = [];
+  const divide = (x0, y0, x1, y1) => {
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, vert = w === h ? r() < 0.5 : w > h;
+    if (Math.max(w, h) >= (large && top ? 9 : 7)) for (let n = 0; n < 14; n++) {
+      if (vert) {
+        const k = int(x0 + 3, x1 - 3); if (at(k, y0 - 1) !== 1 || at(k, y1 + 1) !== 1) continue;
+        const q = int(y0, y1 - 1); for (let y = y0; y <= y1; y++) set(k, y, y === q || y === q + 1 ? 0 : 1);
+        gaps.push([k, q], [k, q + 1]); divide(x0, y0, k - 1, y1); divide(k + 1, y0, x1, y1); return;
+      }
+      const k = int(y0 + 3, y1 - 3); if (at(x0 - 1, k) !== 1 || at(x1 + 1, k) !== 1) continue;
+      const q = int(x0, x1 - 1); for (let x = x0; x <= x1; x++) set(x, k, x === q || x === q + 1 ? 0 : 1);
+      gaps.push([q, k], [q + 1, k]); divide(x0, y0, x1, k - 1); divide(x0, k + 1, x1, y1); return;
+    }
+    rooms.push({ x: x0, y: y0, w, h, look: int(0, 3) });
+  };
+  divide(1, 1, C - 2, R - 2);
+  const reach = () => {
+    const d = new Int16Array(C * R).fill(-1), q = exits.map(([x, y]) => y * C + x); q.forEach(c => { d[c] = 0; });
+    for (let a = 0; a < q.length; a++) { const c = q[a], x = c % C, y = (c - x) / C; for (const [i2, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + i2, Y = y + j; if (X < 0 || Y < 0 || X >= C || Y >= R) continue; const n = Y * C + X; if (d[n] < 0 && (g[n] === 0 || g[n] === 2)) { d[n] = d[c] + 1; q.push(n); } } }
+    return { d, n: q.length };
+  };
+  // Treppe nach oben: eine Nische in der Außenwand, möglichst weit weg vom Eingang
+  let up = null;
+  if (!top) {
+    const d = reach().d, spots = []; // side wie beim Einstieg
+    const nook = (side, a, b2, ia, ib) => { const q = Math.min(d[ia[1] * C + ia[0]], d[ib[1] * C + ib[0]]); if (at(...a) === 1 && at(...b2) === 1 && q >= 0) spots.push({ side, cells: [a, b2], q }); };
+    for (let x = 1; x < C - 2; x++) { nook(0, [x, 0], [x + 1, 0], [x, 1], [x + 1, 1]); nook(1, [x, R - 1], [x + 1, R - 1], [x, R - 2], [x + 1, R - 2]); }
+    for (let y = 1; y < R - 2; y++) { nook(2, [0, y], [0, y + 1], [1, y], [1, y + 1]); nook(3, [C - 1, y], [C - 1, y + 1], [C - 2, y], [C - 2, y + 1]); }
+    up = spots.sort((a, b2) => b2.q - a.q)[0]; for (const [x, y] of up.cells) set(x, y, 2); gaps.push(...up.cells);
+    up.at = middle(up.cells); up.inward = INWARD[up.side];
+  }
+  // Endraum: der am weitesten entfernte Raum, durch den kein anderer Weg führt
+  const block = (cells, v) => cells.forEach(([x, y]) => set(x, y, v)), away = reach().d;
+  const ends = rooms.map(q => {
+    const next = ([x, y]) => (x >= q.x && x < q.x + q.w && (y === q.y - 1 || y === q.y + q.h)) || (y >= q.y && y < q.y + q.h && (x === q.x - 1 || x === q.x + q.w));
+    if (exits.some(next)) return null;
+    const gate = gaps.filter(next), all = reach().n; block(gate, 1); const cut = reach().n; block(gate, 0);
+    return cut === all - gate.length - q.w * q.h ? { ...q, gate, d: Math.min(...gate.map(([x, y]) => away[y * C + x])) } : null;
+  }).filter(Boolean).sort((a, b2) => large ? b2.w * b2.h - a.w * a.h : b2.d - a.d); // das Knäuel braucht Platz
+  const end = (!small && top && ends[0]) || null, inEnd = (x, y) => end && ((x >= end.x && x < end.x + end.w && y >= end.y && y < end.y + end.h) || end.gate.some(([p, q]) => p === x && q === y)); // samt Durchgang
+  if (large && top && n < 25 && !(end && Math.min(end.w, end.h) >= 4 && end.w * end.h >= 24)) return plan(i, day, f, n + 1);
+  // Möbel an die Wände, ohne einen Weg zu verstellen
+  const items = [], area = C * R, boxes = small ? 3 : large ? 4 : 4 + Math.floor(area / 70);
+  for (let n = 0; n < 400 && items.length < boxes + 6 + area / 28; n++) {
+    const x = int(1, C - 2), y = int(1, R - 2), wide = items.length >= boxes && r() < 0.4;
+    const cells = wide ? [[x, y], [x + 1, y]] : [[x, y]];
+    if (cells.some(([X, Y]) => at(X, Y) !== 0 || inEnd(X, Y) || gaps.some(([p, q]) => Math.abs(p - X) + Math.abs(q - Y) < 3))) continue;
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => at(x + p, y + q) === 1)) continue;
+    const before = reach().n; cells.forEach(([X, Y]) => set(X, Y, 3));
+    const now = reach(), open = ([X, Y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => now.d[(Y + q) * C + X + p] >= 0);
+    if (now.n !== before - cells.length || !open([x, y]) || items.some(i2 => i2.box && !open([i2.x, i2.y]))) { cells.forEach(([X, Y]) => set(X, Y, 0)); continue; }
+    const box = items.length < boxes;
+    items.push({ x, y, w: cells.length, box, look: box ? int(0, 3) : wide ? int(4, 6) : int(7, 10), loot: box ? roll(b.kind, r) : null, id: items.length });
+  }
+  if (end) { // die große Truhe steht im Endraum ganz hinten
+    const d = reach().d; let best = -1, bx, by;
+    for (let y = end.y; y < end.y + end.h; y++) for (let x = end.x; x < end.x + end.w; x++) if (d[y * C + x] > best && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => at(x + p, y + q) === 1)) { best = d[y * C + x]; bx = x; by = y; }
+    set(bx, by, 3); items.push({ x: bx, y: by, w: 1, box: true, big: true, look: 11, loot: [], id: items.length });
+  }
+  const far = reach().d, zombies = [], want = small ? 1 + (day > 3) + (day > 8) : large ? Math.min(7, (top ? 3 : 4) + Math.floor(day / 3)) : Math.min(9, 1 + Math.floor(area / 75) + Math.floor(day / 2));
+  const kr = rng(seed + day * 31 + 7), spit = day < 2 ? 0.16 : 0.26, tank = day < 2 ? 0 : large ? 0.24 : small ? 0 : 0.12;
+  for (let n = 0; n < 400 && zombies.length < Math.ceil(want * 1.5); n++) {
+    const x = int(1, C - 2), y = int(1, R - 2);
+    if (at(x, y) === 0 && !inEnd(x, y) && far[y * C + x] >= (small ? 4 : 6) && !zombies.some(z => Math.hypot(z.x - x, z.y - y) < 2)) { const q = kr(); zombies.push({ x, y, a: r() * 6.28, kind: !zombies.length ? 'laeufer' : q < spit ? 'spucker' : q > 1 - tank ? 'brocken' : 'laeufer' }); }
+  }
+  let boss = null;
+  if (large && end) { // steht auf dem freien Feld, das der Truhe am nächsten ist
+    const q = items.at(-1); let best = 1e9;
+    for (let y = end.y; y < end.y + end.h; y++) for (let x = end.x; x < end.x + end.w; x++) { const d = Math.abs(Math.hypot(x - q.x, y - q.y) - 1.5); if (at(x, y) === 0 && d < best) { best = d; boss = { x, y }; } }
+  }
+  cacheKey = key;
+  return (cache = { C, R, g, rooms, items, zombies, want, exit: middle(exits), inward: INWARD[s], seed, f, up, boss, size: b.size, kind: b.kind, far, end });
+}
+// Zustand einer Etage. Das Erdgeschoss ist der Eintrag des Hauses selbst, darüberliegende stehen in up
+export const floorOf = (S, i = S.in.i, f = S.in.f | 0) => f ? S.houses[i].up?.[f] : S.houses[i];
+// Eine gesäuberte Etage behält ihren Grundriss, auch wenn Tage vergehen
+export const planOf = (S, i = S.in.i, f = S.in?.f | 0) => plan(i, floorOf(S, i, f)?.day ?? S.day, f);
+const all = (S, i, test) => { const h = S.houses[i]; for (let f = 0; f < buildings[i].floors; f++) { const q = f ? h?.up?.[f] : h; if (!q || !test(q)) return false; } return true; };
+export const cleaned = (S, i) => all(S, i, q => q.gate);
+export const chestFree = S => { const q = floorOf(S); return !!q.gate && (!planOf(S).boss || !!q.boss); }; // im großen Haus erst nach dem Knäuel
+const FRESH = z => z.id < 99; // ab 99 sind es Nachzügler von draußen, die zählen nicht
+export const infected = S => S.in.z.filter(FRESH).length;
+function gate(S, P, ev) { // zugewachsen gilt der Durchgang als Wand
+  const done = floorOf(S);
+  if (!done.gate && !S.in.z.some(z => FRESH(z) && z.kind !== 'knaeuel')) { done.gate = 1; const [x, y] = P.end?.gate[0] ?? [0, 0]; ev.push({ k: 'clean', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, end: !!P.end, boss: !!P.boss, more: !!P.up }); }
+  for (const [x, y] of P.end?.gate ?? []) P.g[y * P.C + x] = done.gate ? 0 : 1;
+}
+function roll(kind, r) {
+  const q = r(), out = []; // gewichtet nach dem, was die Ausbauten kosten: viel Schrott und Holz, wenig Technik
+  if (kind === 'hospital') out.push(q < 0.45 ? 'verband' : 'technik'); else if (kind === 'church') out.push(q < 0.5 ? 'holz' : q < 0.75 ? 'kanister' : 'verband');
+  else out.push(q < 0.13 ? 'technik' : q < 0.5 ? 'schrott' : q < 0.8 ? 'holz' : q < 0.9 ? 'kanister' : 'verband');
+  if (r() < 0.55) out.push(['technik', 'schrott', 'holz', 'schrott', 'holz'][Math.floor(r() * 5)]);
+  return out;
+}
+
+const cell = (P, x, y) => { const X = Math.floor(x / TILE), Y = Math.floor(y / TILE); return X < 0 || Y < 0 || X >= P.C || Y >= P.R ? 1 : P.g[Y * P.C + X]; };
+export function sight(P, x, y, a, max, low = false) { // Wände halten den Blick auf, Möbel nicht
+  const dx = Math.cos(a) * 6, dy = Math.sin(a) * 6;
+  for (let d = 0; d < max; d += 6) { const v = cell(P, x, y); if (v === 1 || (low && v === 3)) return d; x += dx; y += dy; }
+  return max;
+}
+const sees = (P, a, b, low) => { const d = Math.hypot(b.x - a.x, b.y - a.y); return sight(P, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), d, low) >= d; };
+function push(P, o, rad) {
+  const cx = Math.floor(o.x / TILE), cy = Math.floor(o.y / TILE);
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+    const v = x < 0 || y < 0 || x >= P.C || y >= P.R ? 1 : P.g[y * P.C + x];
+    if (v !== 1 && v !== 3) continue;
+    const qx = clamp(o.x, x * TILE, x * TILE + TILE), qy = clamp(o.y, y * TILE, y * TILE + TILE), dx = o.x - qx, dy = o.y - qy, d = Math.hypot(dx, dy);
+    if (d > 0 && d < rad) { o.x = qx + dx / d * rad; o.y = qy + dy / d * rad; }
+  }
+  o.x = clamp(o.x, rad, P.C * TILE - rad); o.y = clamp(o.y, rad, P.R * TILE - rad);
+}
+
+/* ---------- Betreten und Verlassen ---------- */
+export function nearDoor(S) {
+  let best = -1, bd = 64;
+  buildings.forEach((b, i) => { if (S.clean[i]) return; const d = Math.hypot(b.door.x - S.boat.x, b.door.y - S.boat.y); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+export function enter(S, i, ev) {
+  S.boat.vx = S.boat.vy = 0; S.salv = null; arrive(S, i, 0, false, ev);
+  ev.push({ k: 'door' });
+}
+// Eine Etage betreten, von unten her am Eingang, von oben her an der Treppe
+function arrive(S, i, f, down, ev) {
+  const h = (S.houses[i] ??= { open: [], dead: [], day: S.day }), done = f ? ((h.up ??= {})[f] ??= { open: [], dead: [], day: S.day }) : h, P = planOf(S, i, f);
+  const at = down ? P.up.at : P.exit, dir = down ? P.up.inward : P.inward;
+  S.in = {
+    i, f, spit: [], x: at[0] + dir[0] * 34, y: at[1] + dir[1] * 34, a: Math.atan2(dir[1], dir[0]), cool: 0, swing: 0, walk: 0, search: null,
+    z: done.gate ? [] : P.zombies.slice(0, Math.max(1, Math.round(P.want * level(S).many))).map((z, id) => spawn(S, id, z.kind, (z.x + 0.5) * TILE, (z.y + 0.5) * TILE, z.a)).filter(z => !done.dead.includes(z.id)),
+  };
+  if (P.boss && !done.boss) S.in.z.push(spawn(S, 98, 'knaeuel', (P.boss.x + 0.5) * TILE, (P.boss.y + 0.5) * TILE, 0, { torn: 0, dash: 0 }));
+  field = null; gate(S, P, ev);
+}
+export const atStairs = S => { const u = planOf(S).up; return !!u && Math.hypot(S.in.x - u.at[0], S.in.y - u.at[1]) < 44; };
+export function climb(S, step, ev) { arrive(S, S.in.i, (S.in.f | 0) + step, step < 0, ev); ev.push({ k: 'stairs', f: S.in.f, of: buildings[S.in.i].floors }); }
+export const atExit = S => { const P = planOf(S); return Math.hypot(S.in.x - P.exit[0], S.in.y - P.exit[1]) < 44; };
+export const threat = (S, r) => S.in.z.some(z => z.awake && Math.hypot(z.x - S.in.x, z.y - S.in.y) < r);
+export function leave(S, ev) {
+  const i = S.in.i; S.in = null; ev.push({ k: 'door' });
+  if (!S.houses[i].clear) return;
+  S.clean[i] = S.day; delete S.houses[i]; S.stats.houses++; // geschafft: es stürzt ein und bleibt für immer sauber
+  ev.push({ k: 'collapse', i, n: Object.keys(S.clean).length, all: buildings.length });
+}
+
+/* ---------- Kampf ---------- */
+const wake = (m, r) => { for (const z of m.z) if (!z.awake && Math.hypot(z.x - m.x, z.y - m.y) < r) { z.awake = 1; z.stun = 0.5; } }; // Lärm weckt
+const body = z => kindOf(z).r - 11; // dicke Gegner trifft man schon von weiter weg
+function hurt(z, a, dmg, kick, ev) {
+  const K = kindOf(z); z.hp -= dmg; z.awake = 1; if (!K.firm) { z.stun = Math.max(z.stun, 0.2); if (z.wind > 0.14) z.wind = 0; }
+  z.kx = Math.cos(a) * kick * K.kick; z.ky = Math.sin(a) * kick * K.kick; z.flash = 0.12;
+  ev.push({ k: 'whack', x: z.x, y: z.y, kind: z.kind });
+}
+export function attack(S, night, ev) {
+  const m = S.in, w = equipped(S); if (m.cool > 0) return;
+  if (w.gun) shoot(S, w, night, ev); else swing(S, w, night, ev);
+}
+function shoot(S, w, night, ev) {
+  const m = S.in; let near = null, nd = w.range;
+  for (const z of m.z) { const d = Math.hypot(z.x - m.x, z.y - m.y); if (d < nd && sees(planOf(S), m, z)) { nd = d; near = z; } }
+  if (!near) { m.cool = 0.2; return; } // kein Ziel, keine Kugel verschwenden
+  m.cool = w.wait; m.swing = 0; m.recoil = 0.09; m.search = null; S.ammo--;
+  const a = m.a = Math.atan2(near.y - m.y, near.x - m.x);
+  ev.push({ k: 'gun', x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: near.x, y2: near.y });
+  hurt(near, a, w.dmg * (night ? 0.8 : 1), 80, ev); wake(m, 330);
+  if (S.ammo < 1) { S.weapon = bestMelee(S); ev.push({ k: 'empty', x: m.x, y: m.y }); }
+}
+function swing(S, w, night, ev) {
+  const m = S.in; m.cool = w.wait; m.swing = 0.24; m.search = null;
+  let near = null, nd = 84;
+  for (const z of m.z) { const d = Math.hypot(z.x - m.x, z.y - m.y) - body(z) * 2; if (d < nd) { nd = d; near = z; } }
+  if (near) m.a = Math.atan2(near.y - m.y, near.x - m.x);
+  ev.push({ k: 'swing' }); wake(m, 130);
+  for (const z of m.z) {
+    const d = Math.hypot(z.x - m.x, z.y - m.y) - body(z) * 2, a = Math.atan2(z.y - m.y, z.x - m.x);
+    if (d > w.reach || Math.abs(wrap(a - m.a)) > w.arc) continue;
+    hurt(z, a, w.dmg * SHARP[S.gear.axt] * (night ? 0.67 : 1), 150, ev);
+  }
+}
+// Aufheben geht von allein, wer darüberläuft. Material braucht Platz im Rucksack.
+function pickup(S, room, items, ev) {
+  const m = S.in, done = floorOf(S);
+  done.drops = (done.drops ?? []).filter(q => {
+    q.t = (q.t ?? 0) + 1; // erst kurz liegen lassen, damit man es sieht
+    if (q.t < 14 || Math.hypot(q.x - m.x, q.y - m.y) > 34) return true;
+    if (q.k in items) { if (S.pack.length >= room) { m.full = true; return true; } S.pack.push(q.k); S.stats.found++; }
+    else if (q.k === 'munition') S.ammo += q.n;
+    else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
+    else if (q.k === 'tasche') { S.bags = Math.min(MAX_BAGS, S.bags + 1); S.news.push(q.k); }
+    else { S.arms[q.k] = 1; if (q.blue) (S.rare ??= {})[q.k] = 1; S.weapon = q.k; S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.blue ? '+' : '')); }
+    ev.push({ k: 'pick', x: q.x, y: q.y, item: q.k + (q.blue ? '+' : ''), n: q.n });
+    return false;
+  });
+}
+let field = null, fieldAge = 0;
+function flow(P, tx, ty) {
+  const d = new Int16Array(P.C * P.R).fill(-1), s = clamp(Math.floor(ty / TILE), 0, P.R - 1) * P.C + clamp(Math.floor(tx / TILE), 0, P.C - 1), q = [s];
+  d[s] = 0;
+  for (let a = 0; a < q.length; a++) { const c = q[a], x = c % P.C; for (const n of [x ? c - 1 : -1, x < P.C - 1 ? c + 1 : -1, c - P.C, c + P.C]) if (n >= 0 && n < d.length && d[n] < 0 && P.g[n] !== 1 && P.g[n] !== 3) { d[n] = d[c] + 1; q.push(n); } }
+  return d;
+}
+
+// Nachts ist kein Haus ein Versteck: erst hämmert es an der Tür, dann kommt einer nach
+const KNOCK = 2.2;
+function intruder(S, P, dt, ev) {
+  const m = S.in, was = S.knock;
+  if (m.z.length >= Math.round(7 * level(S).many) && was > KNOCK) return;
+  S.knock -= dt;
+  if (was > KNOCK && S.knock <= KNOCK) ev.push({ k: 'knock', x: P.exit[0], y: P.exit[1] });
+  if (S.knock > 0) return;
+  S.knock = Math.max(8, 16 - S.day) / level(S).many;
+  const id = Math.max(99, ...m.z.map(z => z.id)) + 1;
+  const kind = S.day > 2 && rnd() < 0.2 ? 'spucker' : 'laeufer', x = P.exit[0] + P.inward[0] * 14, y = P.exit[1] + P.inward[1] * 14;
+  m.z.push(spawn(S, id, kind, x, y, Math.atan2(P.inward[1], P.inward[0]), { awake: 1, cool: 0.4, stun: 0.3 }));
+  ev.push({ k: 'groan', kind, x, y });
+}
+
+export function stepHouse(S, inp, dt, ev, { night, room, items }) {
+  const m = S.in, P = planOf(S), done = floorOf(S);
+  m.cool = Math.max(0, m.cool - dt); m.swing = Math.max(0, m.swing - dt); m.recoil = Math.max(0, (m.recoil ?? 0) - dt);
+  const mag = Math.min(1, Math.hypot(inp.x, inp.y));
+  if (mag > 0.15) {
+    const a = Math.atan2(inp.y, inp.x);
+    if (!m.swing) m.a = wrap(m.a + clamp(wrap(a - m.a), -11 * dt, 11 * dt));
+    m.x += Math.cos(a) * 112 * mag * dt; m.y += Math.sin(a) * 112 * mag * dt; m.walk += mag * dt * 9; m.search = null;
+  }
+  gate(S, P, ev); push(P, m, 11);
+
+  if (night) intruder(S, P, dt, ev);
+
+  // Stehen bleiben genügt zum Durchsuchen
+  const free = chestFree(S); let box = null, bd = 50;
+  for (const it of P.items) if (it.box && !done.open.includes(it.id) && (!it.big || free)) { const d = Math.hypot((it.x + 0.5) * TILE - m.x, (it.y + 0.5) * TILE - m.y); if (d < bd) { bd = d; box = it; } }
+  m.full = false;
+  const inside = box && (done.rest?.[box.id] ?? box.loot); // was beim letzten Mal nicht mehr in den Rucksack passte, bleibt liegen
+  if (box && mag <= 0.15 && !m.swing && !threat(S, 80)) {
+    if (!box.big && S.pack.length >= room && inside.every(k => k !== 'verband')) m.full = true;
+    else {
+      if (m.search?.id !== box.id) { m.search = { id: box.id, p: 0 }; ev.push({ k: 'start' }); }
+      m.search.p += dt / (box.big ? 2.4 : 1.5);
+      if (m.search.p >= 1) {
+        const got = [], rest = [];
+        for (const k of inside) {
+          if (k === 'verband') { S.life = Math.min(maxLife(S), S.life + 35); got.push(k); }
+          else if (S.pack.length < room) { S.pack.push(k); got.push(k); }
+          else rest.push(k);
+        }
+        S.stats.found += got.filter(k => k in items).length; m.search = null;
+        if (rest.length) (done.rest ??= {})[box.id] = rest; else done.open.push(box.id);
+        if (box.big) for (const q of treasure(S, !!P.boss)) { let p; do p = { x: m.x + (rnd() - 0.5) * 60, y: m.y + (rnd() - 0.5) * 60 }; while (cell(P, p.x, p.y)); push(P, p, 9); done.drops = [...(done.drops ?? []), { ...p, ...q }]; }
+        ev.push({ k: box.big ? 'treasure' : 'loot', x: (box.x + 0.5) * TILE, y: (box.y + 0.5) * TILE, got });
+      }
+    }
+  } else m.search = null;
+
+  pickup(S, room, items, ev);
+  // Geschafft ist ein Haus, wenn es gesäubert, durchsucht und alles aufgehoben ist. Verbandszeug zählt nicht, das braucht man nicht immer.
+  const h = S.houses[m.i], was = done.fin;
+  done.fin = !!done.gate && (!P.boss || !!done.boss) && P.items.every(it => !it.box || done.open.includes(it.id)) && (done.drops ?? []).every(q => q.k === 'verband');
+  h.clear = all(S, m.i, q => q.fin);
+  if (done.fin && !was) ev.push(h.clear ? { k: 'rumble' } : { k: 'floor', f: m.f });
+
+  fieldAge += dt;
+  if (!field || field.length !== P.g.length || fieldAge > 0.22) { field = flow(P, m.x, m.y); fieldAge = 0; }
+  const N = night ? 1 : 0, bite = (dmg, x = m.x, y = m.y) => { S.life -= dmg; S.hit = 0.25; S.why = 'haus'; ev.push({ k: 'bite', x, y }); };
+  for (const z of [...m.z]) {
+    const K = kindOf(z), dx = m.x - z.x, dy = m.y - z.y, d = Math.hypot(dx, dy) || 1, view = Math.abs(wrap(Math.atan2(-dy, -dx) - m.a)) < 0.5 && d < 250;
+    const clear = d < 260 && sees(P, z, m);
+    z.lit = view && clear ? Math.min(0.29, z.lit + dt) : 0; // im Haus blendet die Lampe nur, sie verbrennt nicht
+    z.flash = Math.max(0, (z.flash ?? 0) - dt);
+    if ((z.say = (z.say ?? 2) - dt) <= 0) { z.say = (z.awake ? 2.2 : 5) + rnd() * 5; if (d < 420) ev.push({ k: 'moan', kind: z.kind, awake: z.awake, x: z.x, y: z.y }); }
+    if (z.kind === 'knaeuel' && !done.gate) { z.awake = 0; continue; } // man hört es schon durch die Wand, aber es kann nicht heraus
+    if (!z.awake) { if (clear && (d < (night ? 175 : 125) || (view && d < 200))) { z.awake = 1; z.stun = 0.35; ev.push({ k: 'groan', kind: z.kind, x: z.x, y: z.y }); } else { z.a += Math.sin(S.t * 0.7 + z.ph) * 0.4 * dt; continue; } }
+    if (z.kx) { z.x += z.kx * dt; z.y += z.ky * dt; z.kx *= Math.exp(-9 * dt); z.ky *= Math.exp(-9 * dt); if (Math.hypot(z.kx, z.ky) < 6) z.kx = 0; }
+    z.cool = Math.max(0, z.cool - dt);
+    if (z.kind === 'knaeuel' && z.torn < 2 && z.hp < z.max * (z.torn ? 0.33 : 0.66)) { // einer reißt sich los
+      const a = Math.atan2(-dy, -dx) + 1.6; z.torn++; m.z.push(spawn(S, 98 - z.torn, 'laeufer', z.x + Math.cos(a) * 14, z.y + Math.sin(a) * 14, z.a, { awake: 1, stun: 0.7 }));
+      ev.push({ k: 'tear', x: z.x, y: z.y });
+    }
+    if (z.stun > 0) { z.stun -= dt; push(P, z, K.r); continue; }
+    if (z.dash > 0) { // das Knäuel wälzt sich geradeaus, bis eine Wand oder du es aufhält
+      z.dash -= dt; const x = z.x, y = z.y; z.x += Math.cos(z.a) * 290 * dt; z.y += Math.sin(z.a) * 290 * dt; push(P, z, K.r);
+      if (d < 44) { bite(K.dmg[N]); z.dash = 0; z.cool = 1.2; } else if (Math.hypot(z.x - x, z.y - y) < 120 * dt) { z.dash = 0; z.stun = 1.1; ev.push({ k: 'thud', x: z.x, y: z.y }); }
+      continue;
+    }
+    if (z.wind > 0) { // holt aus, danach trifft es nur, wer noch nah ist
+      z.wind -= dt; const aim = Math.atan2(dy, dx);
+      if (z.move === 'spit' || z.move === 'fan') z.a = aim;
+      if (z.wind > 0) continue;
+      z.cool = K.cool[N];
+      if (z.move === 'dash') z.dash = 0.75;
+      else if (z.move === 'spit' || z.move === 'fan') {
+        for (const o of z.move === 'fan' ? [-0.5, -0.25, 0, 0.25, 0.5] : [0]) m.spit.push({ x: z.x + Math.cos(aim) * 14, y: z.y + Math.sin(aim) * 14, vx: Math.cos(aim + o) * 185, vy: Math.sin(aim + o) * 185, t: 1.7, dmg: z.move === 'fan' ? K.dmg[N] * 0.5 : K.dmg[N] });
+        ev.push({ k: 'spit', x: z.x, y: z.y, kind: z.kind });
+      } else if (d < K.reach) bite(K.dmg[N]); else ev.push({ k: 'snap', kind: z.kind, x: z.x, y: z.y });
+      continue;
+    }
+    if (d < K.near && clear && z.cool <= 0) { z.move = z.kind === 'spucker' ? 'spit' : ''; z.wind = K.wind[N]; ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
+    if (z.kind === 'knaeuel' && clear && d > 85 && (z.trick = (z.trick ?? 2) - dt) <= 0) { z.trick = 3.5 + rnd() * 2; z.move = rnd() < 0.55 ? 'dash' : 'fan'; z.wind = z.move === 'dash' ? 0.85 : 0.7; z.a = Math.atan2(dy, dx); ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
+    let ux = dx / d, uy = dy / d, still = false;
+    const straight = clear && d < 90 && sees(P, z, m, true);
+    if (z.kind === 'spucker' && clear && d < 215) { if (d < 115) { ux = -ux; uy = -uy; } else still = true; } // hält Abstand
+    else if (!straight) {
+      const X = Math.floor(z.x / TILE), Y = Math.floor(z.y / TILE); let best = field[Y * P.C + X], tx = -1, ty = 0; if (best < 0) best = 999;
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (Y + j) * P.C + X + i, v = field[n]; if (v >= 0 && v < best) { best = v; tx = X + i; ty = Y + j; } }
+      if (tx >= 0) { ux = (tx + 0.5) * TILE - z.x; uy = (ty + 0.5) * TILE - z.y; const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l; }
+    }
+    for (const o of m.z) if (o !== z && o.awake) { // Schläfer weichen nie aus, an ihnen bliebe man hängen
+      const l = Math.hypot(z.x - o.x, z.y - o.y); if (l > 0 && l < 3 + K.r + kindOf(o).r) { ux += (z.x - o.x) / l * 0.8; uy += (z.y - o.y) / l * 0.8; } }
+    const v = still || (d < K.near - 4 && straight) ? 0 : K.v[N] + (z.id % 3) * 7;
+    z.a += clamp(wrap(Math.atan2(dy, dx) - z.a), -6 * dt, 6 * dt);
+    z.x += ux * v * dt; z.y += uy * v * dt; push(P, z, K.r);
+  }
+  m.spit = (m.spit ?? []).filter(q => {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt;
+    if (Math.hypot(q.x - m.x, q.y - m.y) < 14) { bite(q.dmg); ev.push({ k: 'splat', x: q.x, y: q.y }); return false; }
+    if (q.t > 0 && cell(P, q.x, q.y) !== 1) return true;
+    ev.push({ k: 'splat', x: q.x, y: q.y }); return false;
+  });
+  m.z = m.z.filter(z => {
+    if (z.hp > 0) return true;
+    done.dead.push(z.id); S.stats.kills++; ev.push({ k: 'slain', x: z.x, y: z.y, kind: z.kind }); done.drops ??= [];
+    const give = (q, k = 0) => { const p = { x: z.x + (k ? (rnd() - 0.5) * 30 : 0), y: z.y + (k ? (rnd() - 0.5) * 30 : 0) }; done.drops.push({ ...(cell(P, p.x, p.y) ? { x: z.x, y: z.y } : p), ...q }); };
+    if (z.kind === 'knaeuel') { done.boss = 1; ev.push({ k: 'bossdead', x: z.x, y: z.y }); give({ k: 'verband', n: 1 }); give({ k: 'munition', n: 12 }, 1); } else { give(drop(S)); if (z.kind === 'brocken') give({ k: 'munition', n: 6 }, 1); }
+    return false;
+  });
+}

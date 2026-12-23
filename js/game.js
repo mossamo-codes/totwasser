@@ -1,0 +1,432 @@
+// Spielregeln ohne Anzeige. Der ganze Spielstand S ist reines JSON und lässt sich jederzeit speichern.
+import { world, build, HARBOR, TOWER, buildings, spots, inSolid, flow, flowDir, pushOut, ray, W, H } from './world.js';
+import { nearDoor, planOf, floorOf, cleaned, chestFree, atStairs, climb, infected, enter, leave, atExit, threat, attack, stepHouse, maxLife, VEST } from './house.js';
+import { LEVELS, level } from './level.js';
+import { stepSea, KRAKEN } from './sea.js';
+import { ARMS, SHARP, nextWeapon, equipped, isBlue } from './arms.js';
+export { LEVELS, level, nearDoor, planOf, floorOf, cleaned, chestFree, atStairs, isBlue, infected, atExit, threat, maxLife, ARMS, nextWeapon, equipped };
+
+export const DAY = 300, NIGHT = 165, CYCLE = DAY + NIGHT; // Sekunden
+export const EVENING = DAY - 50, DAWNING = CYCLE - 28; // ab hier wird angekündigt, was kommt
+export const ITEMS = { holz: 'Holz', schrott: 'Schrott', technik: 'Technik', kanister: 'Kanister' };
+const SPEED = [135, 158, 182, 206], HULL = [100, 140, 180, 230], CARGO = [10, 18, 28, 40], PACK = [6, 9, 12, 16];
+const RANGE = [215, 265, 315, 365], WIDTH = [0.36, 0.41, 0.46, 0.52], BURN = [26, 36, 48, 62];
+// Stufe 0 ist die Handharpune: man schießt selbst, langsam, aber ein Treffer bricht den Angriff ab
+const GUN = [{ range: 200, wait: 2.6, dmg: 24 }, { range: 190, wait: 1.9, dmg: 22 }, { range: 220, wait: 1.35, dmg: 28 }, { range: 250, wait: 0.95, dmg: 34 }];
+const TURRET = [null, { range: 300, wait: 1.9, dmg: 26 }, { range: 340, wait: 1.3, dmg: 32 }, { range: 380, wait: 0.9, dmg: 40 }];
+const SAFE_R = 250, LIGHT_R = [320, 360, 405, 450], LIGHT_SEC = [45, 57, 70, 87], CREW = [0, 3, 5, 8];
+const to = (list, unit, f = x => x) => l => l < 3 ? `${f(list[l])} → ${f(list[l + 1])} ${unit}` : `${f(list[3])} ${unit}`;
+const kmh = v => Math.round(v / 5), hours = v => String(Math.round(v / NIGHT * 20) / 2).replace('.', ',');
+const c = (holz, schrott, technik = 0, kanister = 0) => Object.fromEntries(Object.entries({ holz, schrott, technik, kanister }).filter(e => e[1]));
+
+// Ausbau: Stufe 0 bis 3, bezahlt mit Material aus dem Lager
+export const UPGRADES = {
+  laderaum: { name: 'Laderaum', info: l => 'Größeres Boot, ' + to(CARGO, 'Plätze')(l), cost: [c(5, 0), c(8, 4), c(12, 8, 2)] },
+  motor: { name: 'Motor', info: to(SPEED, 'km/h', kmh), cost: [c(0, 4), c(0, 7, 2), c(0, 11, 4)] },
+  rumpf: { name: 'Rumpf', info: l => 'Hält mehr aus, ' + to(HULL, 'Punkte')(l), cost: [c(3, 3), c(6, 5), c(9, 8)] },
+  licht: { name: 'Scheinwerfer', info: () => 'Leuchtet weiter und brennt heißer', cost: [c(0, 2, 2), c(0, 3, 4), c(0, 5, 6)] },
+  harpune: { name: 'Harpune', info: l => l ? 'Schießt schneller und weiter' : 'Zielt und schießt von allein', cost: [c(0, 5, 1), c(0, 8, 3), c(0, 12, 6)] },
+};
+export const HARBOR_UPGRADES = {
+  licht: { name: 'Hafenlicht', info: l => 'Leuchtet weiter, ' + to(LIGHT_SEC, 'Stunden je Kanister', hours)(l), cost: [c(0, 3, 2), c(3, 5, 3), c(5, 8, 5)] },
+  turm: { name: 'Wachturm', info: l => l ? 'Schießt schneller und weiter' : 'Schießt auf Piraten und Seemonster', cost: [c(6, 4), c(9, 7, 2), c(12, 10, 5)] },
+  trupp: { name: 'Bergungstrupp', info: l => 'Bringt jeden Morgen ' + to(CREW, 'Teile')(l), cost: [c(5, 0, 0, 1), c(8, 3, 0, 2), c(12, 6, 0, 3)] },
+};
+export const GEAR = {
+  axt: { name: 'Klingen', info: l => 'Nahkampf ' + to(SHARP, '%', x => Math.round(x * 100))(l), cost: [c(2, 4), c(3, 7, 2), c(4, 11, 4)] },
+  rucksack: { name: 'Rucksack', info: l => 'Mehr dabei, ' + to(PACK, 'Plätze')(l), cost: [c(3, 2), c(6, 5, 1), c(9, 9, 3)] },
+  weste: { name: 'Schutzweste', info: to(VEST, 'Leben'), cost: [c(2, 3, 1), c(4, 5, 3), c(6, 8, 5)] },
+};
+export const maxHull = S => HULL[S.up.rumpf], maxCargo = S => CARGO[S.up.laderaum], maxPack = S => PACK[S.gear.rucksack] + S.bags * 2, maxSpeed = S => SPEED[S.up.motor];
+export const boatSize = S => 1 + S.up.laderaum * 0.13;
+export const genSec = S => LIGHT_SEC[S.hafen.licht], lightR = S => LIGHT_R[S.hafen.licht];
+// Schutzzone rund um den Hafen: hier greift nie ein Monster an. Brennt das Hafenlicht, reicht sie weiter
+export const zoneR = S => genOn(S) ? lightR(S) : SAFE_R;
+export const lamp = S => ({ range: RANGE[S.up.licht], half: WIDTH[S.up.licht], burn: BURN[S.up.licht] });
+export const isNight = S => S.t >= DAY;
+export const genOn = S => S.gen > 0;
+export const canWait = S => S.t >= DAY + NIGHT * 0.4; // ab Mitternacht
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const rnd = Math.random;
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+// 0 = heller Tag, 1 = tiefe Nacht
+export function dark(t) {
+  return clamp(Math.min((t - EVENING - 6) / 56, (CYCLE - t) / 26), 0, 1);
+}
+export function clock(S) {
+  const h = S.t < DAY ? 6 + (S.t / DAY) * 14 : 20 + ((S.t - DAY) / NIGHT) * 10;
+  const m = Math.floor((h % 1) * 6) * 10;
+  return String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
+function loot(type) {
+  if (type === 'auto') return ['schrott', 'schrott', ...(rnd() < 0.45 ? ['kanister'] : [])];
+  if (type === 'container') return ['holz', 'holz', ...(rnd() < 0.5 ? ['holz'] : [])];
+  if (type === 'tonne') return ['kanister', ...(rnd() < 0.5 ? ['kanister'] : [])];
+  return ['technik', 'technik', pick(['kanister', 'schrott', 'holz'])]; // Leuchtkiste
+}
+
+// Die Karte ist Teil des Spielstands: vor dem Spielen muss sie aufgebaut sein
+let toHarbor, toExit;
+export function useMap(map) {
+  if (map === world.seed && toHarbor) return;
+  build(map); toHarbor = flow(HARBOR.x, HARBOR.y); toExit = world.exits.map(e => flow(...e));
+}
+export function newGame(lv = 'mittel', map = 1 + Math.floor(rnd() * 1e6)) {
+  useMap(map);
+  const S = {
+    v: 1, map, level: lv, day: 1, t: 0, mode: 'play', up: { laderaum: 0, motor: 0, rumpf: 0, licht: 0, harpune: 0 }, hafen: { licht: 0, turm: 0, trupp: 0 },
+    store: { holz: 0, schrott: 0, technik: 0, kanister: 1 }, gen: 0,
+    boat: { x: HARBOR.x, y: HARBOR.y - 30, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, fuel: 100, hurt: 0 },
+    cargo: [], pack: [], salv: null, spots: [], hit: 0,
+    gear: { axt: 0, rucksack: 0, weste: 0 }, arms: { brechstange: 1 }, rare: {}, weapon: 'brechstange', ammo: 0, bags: 0, dry: 0, luck: 2, news: [], life: 100, in: null, houses: {}, clean: {}, sea: [], seaT: 6, kraken: null, krakenT: 14,
+    stats: { found: 0, kills: 0, sunk: 0, monsters: 0, houses: 0 },
+    bandits: [], balls: [], raid: { sight: 3, day: 5, at: 120, seen: false }, pace: 2, raidLost: 0, gun: 0, tower: 0,
+  };
+  S.before = { ...S.stats };
+  fillSpots(S);
+  return S;
+}
+// Ältere Spielstände ergänzen
+export function migrate(S) {
+  S.up.laderaum ??= S.up.rumpf; S.up.harpune ??= 0;
+  S.hafen ??= { licht: 0, turm: 0, trupp: 0 };
+  S.stats.sunk ??= 0; S.bandits ??= []; S.balls ??= []; S.raidLost ??= 0; S.gun ??= 0; S.tower ??= 0;
+  S.gear ??= { axt: 0, weste: 0 }; S.life ??= 100; S.in ??= null; S.houses ??= {}; S.sea ??= []; S.seaT ??= 6; S.kraken ??= null; S.krakenT ??= 14; S.knock ??= 12; S.stats.monsters ??= 0;
+  if (S.z) { delete S.z; delete S.spawn; S.spots = S.spots.filter(s => s.type !== 'fenster'); S.salv = null; }
+  if (S.pace !== 2) { // früher dauerte ein Tag 150 und eine Nacht 110 Sekunden
+    S.pace = 2; S.t = S.t < 150 ? S.t / 150 * DAY : DAY + (S.t - 150) / 110 * NIGHT; S.gen *= NIGHT / 110; if (S.raid) S.raid.at *= 2;
+  }
+  if (!S.arms) { S.arms = { brechstange: 1, axt: 1 }; S.weapon = 'axt'; } // bisher hatte jeder eine Axt
+  S.level ??= 'mittel'; S.ammo ??= 0; S.bags ??= 0; S.dry ??= 0; S.news ??= []; S.before ??= { ...S.stats };
+  if (!S.clean) { S.clean = {}; S.luck = 2; S.houses = {}; S.in = null; } // die Häuser haben seitdem andere Grundrisse
+  S.map ??= 0; delete S.flares; delete S.shots; delete S.unl; // ältere Stände spielen im ersten Viertel weiter
+  if (!S.rare) { S.rare = {}; S.houses = {}; S.in = null; } // seit es kleine und große Häuser gibt, sind die Grundrisse anders
+  S.pack ??= []; S.gear.rucksack ??= 0;
+  S.stats.houses ??= 0; S.before.houses ??= S.stats.houses;
+  if (S.kraken && !S.kraken.hp) S.kraken = null;
+  if (!S.raid) { delete S.raidAt; planRaid(S, Math.max(3, S.day + 1)); }
+  return S;
+}
+function fillSpots(S) {
+  S.spots = spots.map(s => ({ x: s.x, y: s.y, rot: s.rot, type: s.type, loot: loot(s.type) }));
+}
+function addNightCrates(S) {
+  const free = spots.filter(s => Math.hypot(s.x - HARBOR.x, s.y - HARBOR.y) > 500).sort(() => rnd() - 0.5).slice(0, 6);
+  for (const s of free) {
+    const a = rnd() * 6.28, x = s.x + Math.cos(a) * 62, y = s.y + Math.sin(a) * 62;
+    if (!inSolid(x, y, 26) && x > 50 && y > 50 && x < W - 50) S.spots.push({ x, y, rot: a, type: 'leucht', loot: loot('leucht') });
+  }
+}
+
+export const speedOf = b => Math.hypot(b.vx, b.vy);
+export function nearSpot(S) {
+  let best = -1, bd = 58;
+  S.spots.forEach((s, i) => {
+    if (!s.loot.length) return;
+    const d = Math.hypot(s.x - S.boat.x, s.y - S.boat.y);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+// Treibende Beute hat Vorrang vor dem Anlegen, sonst käme man am Kai nie an sie heran
+export const canSalvage = S => S.cargo.length < maxCargo(S) && nearSpot(S) >= 0;
+export const atDock = S => Math.hypot(S.boat.x - HARBOR.x, S.boat.y - HARBOR.y) < HARBOR.dockR;
+export const inZone = (S, x, y) => Math.hypot(x - HARBOR.lampX, y - HARBOR.lampY) < zoneR(S);
+
+// Hafen
+export const canPay = (S, c) => Object.entries(c).every(([k, n]) => S.store[k] >= n);
+const pay = (S, c) => { for (const k in c) S.store[k] -= c[k]; };
+export const load = S => S.cargo.length + S.pack.length;
+// Ausladen läuft Teil für Teil, solange das Boot am Kai liegt. menu: danach den Hafen öffnen
+export function startUnload(S, menu) {
+  S.boat.vx = S.boat.vy = 0; S.life = maxLife(S);
+  S.unl ??= { n: load(S), t: -0.25, got: {}, menu: false }; S.unl.menu ||= menu;
+}
+function unloading(S, inp, dt, ev) {
+  if (S.salv || !load(S) || !atDock(S) || Math.hypot(inp.x, inp.y) > 0.15) { S.unl = null; return; } // Wegfahren bricht ab
+  if (!S.unl && speedOf(S.boat) > 40) return;
+  if (!S.unl) startUnload(S, false);
+  const u = S.unl, per = clamp(2.4 / u.n, 0.1, 0.3); u.t += dt;
+  while (u.t >= per && load(S)) { u.t -= per; const k = S.cargo.pop() ?? S.pack.pop(); S.store[k]++; u.got[k] = (u.got[k] || 0) + 1; ev.push({ k: 'stow', item: k, n: Object.values(u.got).reduce((a, b) => a + b, 0) }); }
+  if (!load(S)) { S.unl = null; ev.push({ k: 'unloaded', got: u.got, n: u.n, menu: u.menu }); }
+}
+// Zurück am Boot wandert der Rucksack in den Laderaum, so weit Platz ist
+function stow(S, ev) {
+  let n = 0; while (S.pack.length && S.cargo.length < maxCargo(S)) { S.cargo.push(S.pack.shift()); n++; }
+  if (n && !atDock(S)) ev.push({ k: 'aboard', n, rest: S.pack.length });
+}
+// Wegwerfen: aus dem Rucksack immer, aus dem Laderaum nur an Bord
+export function toss(S, from, k) {
+  const list = S[from], i = list.lastIndexOf(k); if (i < 0 || (from === 'cargo' && S.in)) return false;
+  list.splice(i, 1); return true;
+}
+export function upgrade(S, k) {
+  const c = UPGRADES[k].cost[S.up[k]];
+  if (!c || !canPay(S, c)) return false;
+  const old = maxHull(S);
+  pay(S, c); S.up[k]++;
+  S.boat.hp += maxHull(S) - old;
+  return true;
+}
+export function upgradeHarbor(S, k) {
+  const c = HARBOR_UPGRADES[k].cost[S.hafen[k]];
+  if (!c || !canPay(S, c)) return false;
+  pay(S, c); S.hafen[k]++;
+  return true;
+}
+export function upgradeGear(S, k) {
+  const c = GEAR[k].cost[S.gear[k]];
+  if (!c || !canPay(S, c)) return false;
+  pay(S, c); S.gear[k]++; S.life = maxLife(S);
+  return true;
+}
+export function repair(S) {
+  if (S.store.holz < 1 || S.boat.hp >= maxHull(S)) return false;
+  S.store.holz--; S.boat.hp = Math.min(maxHull(S), S.boat.hp + 25); return true;
+}
+export function refuel(S) {
+  if (S.store.kanister < 1 || S.boat.fuel > 99) return false;
+  S.store.kanister--; S.boat.fuel = Math.min(100, S.boat.fuel + 50); return true;
+}
+export function feedGen(S) {
+  if (S.store.kanister < 1 || S.gen >= NIGHT) return false;
+  S.store.kanister--; S.gen = Math.min(NIGHT, S.gen + genSec(S)); return true;
+}
+// In der Schutzzone am Hafen bis zum Morgen warten
+export function sleep(S, ev) {
+  if (S.mode !== 'play' || !canWait(S)) return false;
+  S.gen = 0; S.t = CYCLE;
+  morning(S, ev);
+  return true;
+}
+function morning(S, ev) {
+  S.mode = 'dawn'; S.salv = null; S.unl = null;
+  if (S.in) leave(S, ev); S.sea = []; S.kraken = null; S.life = Math.min(maxLife(S), S.life + 40); S.gen = 0; S.bandits = []; S.balls = [];
+  // Der Bergungstrupp bringt vor allem das, was im Lager am knappsten ist
+  S.brought = {};
+  for (let i = 0; i < CREW[S.hafen.trupp]; i++) {
+    const k = rnd() < 0.5 ? Object.keys(ITEMS).sort((a, b) => S.store[a] - S.store[b])[0] : pick(Object.keys(ITEMS));
+    S.store[k]++; S.brought[k] = (S.brought[k] || 0) + 1;
+  }
+  ev.push({ k: 'dawn' });
+}
+export function nextDay(S) {
+  S.day++; S.t = 0; S.mode = 'play'; 
+  for (const i in S.houses) { // gesäuberte Etagen bleiben, wie sie sind
+    const h = S.houses[i]; if (!h.gate) delete S.houses[i]; for (const f in h.up) if (!h.up[f].gate) delete h.up[f];
+  }
+  S.seaT = 6; S.krakenT = 14; S.knock = 12;
+  S.boat.fuel = Math.max(40, S.boat.fuel); // nie mit leerem Tank in den Tag
+  S.before = { ...S.stats }; S.news = [];
+  fillSpots(S);
+}
+
+// Tür oder Treppe, die man gerade benutzen kann
+export const way = S => threat(S, 70) ? '' : atStairs(S) ? 'up' : atExit(S) ? (S.in.f ? 'down' : 'out') : '';
+
+// Tasten
+export function action(S, ev) {
+  if (S.mode !== 'play') return;
+  if (S.in) { if (way(S)) { if (way(S) === 'up') climb(S, 1, ev); else if (S.in.f) climb(S, -1, ev); else leave(S, ev); } else attack(S, isNight(S), ev); return; }
+  if (S.salv) {
+    const v = S.salv;
+    if (v.lock > 0) return;
+    if (Math.abs(wrap(v.ang - v.zone)) < v.half) {
+      v.p += 0.3; v.zone = wrap(v.ang + 1.8 + rnd() * 2.4); v.good = 0.35;
+      ev.push({ k: 'good' });
+    } else {
+      v.p = Math.max(0, v.p - 0.08); v.lock = 0.55;
+      ev.push({ k: 'miss' });
+      if (isNight(S)) S.seaT -= 4; // Lärm lockt an
+    }
+    return;
+  }
+  const i = nearSpot(S);
+  if (i >= 0 && S.cargo.length < maxCargo(S)) {
+    S.salv = { i, p: 0, ang: -Math.PI / 2, zone: 0.6 + rnd() * 2, half: 0.42, lock: 0, good: 0 };
+    ev.push({ k: 'start' });
+  } else if (nearDoor(S) >= 0) enter(S, nearDoor(S), ev);
+}
+export function inBeam(S, x, y) {
+  const b = S.boat, L = lamp(S), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy);
+  if (d > L.range || d < 8) return false;
+  const a = Math.atan2(dy, dx);
+  return Math.abs(wrap(a - b.a)) < L.half && ray(b.x, b.y, a, d) >= d - 2;
+}
+
+// Überfall: Piraten fahren zum Hafen, plündern das Lager und fliehen mit der Beute
+// Erst werden Piraten gesichtet, zwei Tage später kommen sie. Danach ist lange Ruhe.
+function planRaid(S, sight) { S.raid = { sight, day: sight + 2, at: 80 + rnd() * 100, seen: false }; }
+export const pirates = S => S.raid.seen || S.bandits.length > 0;
+function startRaid(S, ev) {
+  const side = rnd() < 0.5 ? 0 : 1, n = Math.round(Math.min(4, 2 + Math.floor((S.day - 1) / 4)) * level(S).many), hp = (60 + S.day * 5) * level(S).life;
+  planRaid(S, S.day + 3 + Math.floor(rnd() * 3)); S.raidLost = 0; S.raidBeat = false;
+  for (let i = 0; i < n; i++) S.bandits.push({
+    x: world.exits[side][0] + (side ? -1 : 1) * (i % 2) * 34, y: world.exits[side][1] - 60 + i * 46, a: side ? Math.PI : 0,
+    vx: 0, vy: 0, hp, max: hp, mode: 'raid', loot: [], wait: 3, cool: 1 + rnd(), bash: 0, side });
+  ev.push({ k: 'raid' });
+}
+function bandits(S, dt, ev) {
+  const b = S.boat, sp = speedOf(b), size = boatSize(S), out = !S.in; // im Haus ist nur das Boot da
+  const r = S.raid;
+  if (!r.seen && S.day >= r.sight && S.t > 30 && S.t < DAY - 25) { r.seen = true; ev.push({ k: 'sighted' }); }
+  if (r.seen && S.day >= r.day && S.t >= r.at && S.t < DAY - 25 && !S.bandits.length) startRaid(S, ev);
+  if (!S.bandits.length) return;
+  for (const q of S.bandits) {
+    q.cool -= dt; q.bash = Math.max(0, q.bash - dt);
+    if (S.t > DAY - 6) q.mode = 'flee';
+    const dH = Math.hypot(q.x - HARBOR.x, q.y - HARBOR.y), dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy) || 1;
+    let [ux, uy] = q.mode === 'flee' ? flowDir(toExit[q.side], q.x, q.y) : flowDir(toHarbor, q.x, q.y), v = q.mode === 'flee' ? 104 : 112;
+    if (q.mode === 'raid' && dH < 85) { // am Kai: Lager plündern
+      const o = Math.atan2(q.y - HARBOR.y, q.x - HARBOR.x) + 1.2; ux = Math.cos(o); uy = Math.sin(o); v = 34;
+      q.wait -= dt;
+      if (q.wait <= 0) {
+        q.wait = 3.2;
+        const have = Object.keys(ITEMS).filter(k => S.store[k] > (k === 'kanister' ? 2 : 0)); // zwei Kanister bleiben immer übrig
+        if (have.length) { const k = pick(have); S.store[k]--; q.loot.push(k); ev.push({ k: 'steal', x: q.x, y: q.y, item: k }); }
+        if (q.loot.length >= 2 || !have.length) q.mode = 'flee';
+      }
+    }
+    for (const o of S.bandits) if (o !== q) { const l = Math.hypot(q.x - o.x, q.y - o.y); if (l > 0 && l < 46) { ux += (q.x - o.x) / l; uy += (q.y - o.y) / l; } }
+    q.a += clamp(wrap(Math.atan2(uy, ux) - q.a), -3 * dt, 3 * dt);
+    const k = 1 - Math.exp(-2.4 * dt);
+    q.vx += (Math.cos(q.a) * v - q.vx) * k; q.vy += (Math.sin(q.a) * v - q.vy) * k;
+    q.x += q.vx * dt; q.y += q.vy * dt; pushOut(q, 16);
+    if (out && d < 215 && q.cool <= 0 && ray(q.x, q.y, Math.atan2(dy, dx), d) >= d - 2) { // schießen, die Kugel ist langsam genug zum Ausweichen
+      q.cool = 2.1 + rnd() * 0.8;
+      const a = Math.atan2(dy, dx) + (rnd() - 0.5) * 0.16;
+      S.balls.push({ x: q.x + Math.cos(a) * 18, y: q.y + Math.sin(a) * 18, vx: Math.cos(a) * 205, vy: Math.sin(a) * 205, t: 1.7 });
+      ev.push({ k: 'shot', x: q.x, y: q.y });
+    }
+    const touch = 18 + 18 * size;
+    if (d < touch) {
+      const front = Math.abs(wrap(Math.atan2(-dy, -dx) - b.a)) < 0.85;
+      if (front && sp > 90 && !q.bash) { // rammen
+        q.hp -= 45; q.bash = 0.8; harm(S, ev, 4, 'bandit');
+        q.vx -= (dx / d) * 150; q.vy -= (dy / d) * 150; b.vx *= 0.45; b.vy *= 0.45;
+        ev.push({ k: 'ram', x: q.x, y: q.y });
+      }
+      q.x -= (dx / d) * (touch - d); q.y -= (dy / d) * (touch - d); pushOut(q, 16);
+    }
+  }
+  S.bandits = S.bandits.filter(q => {
+    if (q.hp <= 0) {
+      S.stats.sunk++; S.raidBeat = true;
+      S.spots.push({ x: q.x, y: q.y, rot: rnd() * 6, type: 'beute', loot: [...q.loot, pick(['schrott', 'holz']), pick(['kanister', 'technik'])] });
+      ev.push({ k: 'sunk', x: q.x, y: q.y }); return false;
+    }
+    if (q.mode === 'flee' && Math.hypot(q.x - world.exits[q.side][0], q.y - world.exits[q.side][1]) < 60) {
+      S.raidLost += q.loot.length;
+      if (q.hp < (q.max ?? 60 + S.day * 5)) S.raidBeat = true;
+      return false;
+    }
+    return true;
+  });
+  if (!S.bandits.length) ev.push({ k: 'raidend', lost: S.raidLost, beat: S.raidBeat });
+}
+function balls(S, dt, ev) {
+  const b = S.boat, r = 15 * boatSize(S);
+  S.balls = S.balls.filter(q => {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt;
+    if (Math.hypot(q.x - b.x, q.y - b.y) < r) { harm(S, ev, 5, 'bandit'); ev.push({ k: 'hit', x: q.x, y: q.y }); return false; }
+    return q.t > 0 && !inSolid(q.x, q.y);
+  });
+}
+// Harpune und Wachturm nehmen sich den nächsten Feind in Sicht
+function shootNearest(S, x, y, gun, list, ev, from) {
+  let best = null, bd = gun.range;
+  for (const q of [...S.bandits, ...S.sea, ...(S.kraken?.t > KRAKEN.warn ? [S.kraken] : [])]) {
+    const d = Math.hypot(q.x - x, q.y - y);
+    if (d < bd && ray(x, y, Math.atan2(q.y - y, q.x - x), d, list) >= d - 2) { best = q; bd = d; }
+  }
+  if (!best) return false;
+  best.hp -= gun.dmg;
+  if (from === 'hand' && (best.mode === 'aim' || best.mode === 'charge')) { best.mode = 'flee'; best.t = 2.6; ev.push({ k: 'hiss', x: best.x, y: best.y }); }
+  ev.push({ k: 'bolt', x, y, x2: best.x, y2: best.y, from });
+  return Math.atan2(best.y - y, best.x - x);
+}
+
+// Handharpune: hat jedes Boot von Anfang an, bis eine bessere von allein schießt
+export const handGun = S => !S.in && S.up.harpune === 0;
+export const reload = S => clamp(1 - S.gun / GUN[0].wait, 0, 1);
+export const inRange = S => [...S.bandits, ...S.sea, ...(S.kraken?.t > KRAKEN.warn ? [S.kraken] : [])].some(q => Math.hypot(q.x - S.boat.x, q.y - S.boat.y) < GUN[0].range);
+export function harpoon(S, ev) {
+  if (S.mode !== 'play' || !handGun(S) || S.gun > 0) return false;
+  const a = shootNearest(S, S.boat.x, S.boat.y, GUN[0], undefined, ev, 'hand');
+  if (a === false) return false;
+  S.gun = GUN[0].wait; S.boat.aim = a; return true;
+}
+
+// inp: { x, y } Lenkrichtung mit Länge 0..1
+export function step(S, inp, dt, ev) {
+  if (S.mode !== 'play') return;
+  const b = S.boat, wasNight = isNight(S);
+  S.t += dt;
+  const past = t => S.t >= t && S.t - dt < t;
+  if (past(EVENING)) ev.push({ k: 'evening' });
+  if (past(DAWNING)) ev.push({ k: 'dawning' });
+  if (!wasNight && isNight(S)) { addNightCrates(S); ev.push({ k: 'night', inside: !!S.in }); }
+  if (S.t >= CYCLE) { S.t = CYCLE; morning(S, ev); return; }
+  if (isNight(S) && S.gen > 0) { S.gen = Math.max(0, S.gen - dt); if (!S.gen) ev.push({ k: 'genout' }); }
+  bandits(S, dt, ev);
+  balls(S, dt, ev);
+  S.gun -= dt; S.tower -= dt;
+  const g1 = GUN[S.up.harpune], g2 = TURRET[S.hafen.turm];
+  if (g2 && S.tower <= 0) { const a = shootNearest(S, TOWER.x, TOWER.y, g2, buildings, ev, 'turm'); S.tower = a === false ? 0.15 : g2.wait; if (a !== false) S.towerAim = a; }
+
+  if (S.in) {
+    S.sea = []; S.kraken = null; // ein vertäutes, dunkles Boot lässt das Meer in Ruhe
+    stepHouse(S, inp, dt, ev, { night: isNight(S), room: maxPack(S), items: ITEMS });
+    if (S.life <= 0) { S.life = 0; S.mode = 'dead'; ev.push({ k: 'dead', x: S.in.x, y: S.in.y }); }
+    return;
+  }
+  if (!handGun(S) && S.gun <= 0) { const a = shootNearest(S, b.x, b.y, g1, undefined, ev, 'boot'); S.gun = a === false ? 0.15 : g1.wait; if (a !== false) b.aim = a; }
+  stow(S, ev);
+  const grip = isNight(S) ? stepSea(S, dt, ev, {
+    harm: (n, why) => harm(S, ev, n, why), beam: (x, y) => inBeam(S, x, y), burn: lamp(S).burn, zone: zoneR(S),
+    safe: (x, y) => inZone(S, x, y), left: CYCLE - S.t }) : 1;
+  sail(S, inp, dt, ev, grip);
+  if (S.salv) salvage(S, dt, ev);
+  unloading(S, inp, dt, ev);
+  if (b.hp <= 0) { b.hp = 0; S.mode = 'dead'; S.salv = null; ev.push({ k: 'dead', x: b.x, y: b.y }); }
+}
+
+function sail(S, inp, dt, ev, grip) {
+  const b = S.boat, mag = Math.min(1, Math.hypot(inp.x, inp.y));
+  if (mag > 0.15) {
+    if (S.salv) S.salv = null;
+    b.a = wrap(b.a + clamp(wrap(Math.atan2(inp.y, inp.x) - b.a), -3.4 * dt, 3.4 * dt));
+    const dry = b.fuel <= 0, top = maxSpeed(S) * (dry ? 0.35 : 1) * grip, k = 1 - Math.exp(-2.1 * dt);
+    b.vx += (Math.cos(b.a) * top * mag - b.vx) * k;
+    b.vy += (Math.sin(b.a) * top * mag - b.vy) * k;
+    if (!dry) { b.fuel = Math.max(0, b.fuel - mag * 0.52 * dt); if (!b.fuel) ev.push({ k: 'dry' }); }
+  } else {
+    const k = Math.exp(-2.4 * dt); b.vx *= k; b.vy *= k;
+  }
+  b.x += b.vx * dt; b.y += b.vy * dt;
+  b.hurt = Math.max(0, b.hurt - dt);
+  const n = pushOut(b, 15 + 2 * boatSize(S));
+  if (!n) return;
+  const into = -(b.vx * n[0] + b.vy * n[1]);
+  if (into <= 0) return;
+  b.vx += n[0] * into * 1.25; b.vy += n[1] * into * 1.25;
+  if (into > 85 && b.hurt <= 0 && !inZone(S, b.x, b.y)) { harm(S, ev, 5, 'wand'); b.hurt = 0.8; ev.push({ k: 'bump', x: b.x, y: b.y }); }
+}
+
+// Bergen läuft von allein, gutes Timing beschleunigt
+function salvage(S, dt, ev) {
+  const b = S.boat, v = S.salv, s = S.spots[v.i];
+  b.vx *= 0.9; b.vy *= 0.9;
+  v.ang = wrap(v.ang + 4.1 * dt); v.lock = Math.max(0, v.lock - dt); v.good = Math.max(0, v.good - dt);
+  v.p += 0.15 * dt;
+  if (v.p < 1) return;
+  const got = [];
+  while (s.loot.length && S.cargo.length < maxCargo(S)) { const it = s.loot.pop(); S.cargo.push(it); got.push(it); }
+  S.stats.found += got.length; S.salv = null;
+  ev.push({ k: 'loot', x: s.x, y: s.y, got });
+}
+function harm(S, ev, n, why) { S.boat.hp -= n; S.why = why; S.hit = 0.25; }
