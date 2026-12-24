@@ -1,8 +1,9 @@
 // Im Haus: Grundriss, Männchen, Zombies. Zustand liegt in S.in und ist reines JSON,
 // der Grundriss entsteht jedes Mal gleich aus Haus und Tag.
 import { level } from './level.js';
-import { ARMS, SHARP, equipped, isBlue, bestMelee, drop, treasure, MAX_BAGS } from './arms.js';
+import { ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier } from './arms.js';
 import { buildings, rng } from './world.js';
+import { GREENS } from './harbour.js';
 
 export const TILE = 36;
 /* ---------- Gegner im Haus ----------
@@ -18,7 +19,7 @@ export const kindOf = z => KINDS[z.kind] ?? KINDS.laeufer;
 const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life * (kind === 'knaeuel' ? Math.min(1, 0.55 + S.day * 0.09) : 1); // in den ersten Tagen ist das Knäuel noch schwächer
   return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
 export const VEST = [100, 130, 165, 210];
-export const maxLife = S => VEST[S.gear.weste];
+export const maxLife = S => VEST[S.gear.weste] + GREENS[S.hafen?.garten | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
 
 /* ---------- Grundriss: 0 Boden, 1 Wand, 2 Ausgang, 3 Möbel ----------
@@ -96,7 +97,7 @@ export function plan(i, day, f = 0, n = 0) { // n: weiterer Versuch, wenn der Ra
     for (let y = end.y; y < end.y + end.h; y++) for (let x = end.x; x < end.x + end.w; x++) if (d[y * C + x] > best && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => at(x + p, y + q) === 1)) { best = d[y * C + x]; bx = x; by = y; }
     set(bx, by, 3); items.push({ x: bx, y: by, w: 1, box: true, big: true, look: 11, loot: [], id: items.length });
   }
-  const far = reach().d, zombies = [], want = small ? 1 + (day > 3) + (day > 8) : large ? Math.min(7, (top ? 3 : 4) + Math.floor(day / 3)) : Math.min(9, 1 + Math.floor(area / 75) + Math.floor(day / 2));
+  const far = reach().d, zombies = [], want = small ? 2 + (day > 2) + (day > 6) + (day > 11) : large ? Math.min(11, (top ? 4 : 7) + Math.floor(day / 2)) : Math.min(10, 3 + Math.floor(area / 80) + Math.floor(day / 2));
   const kr = rng(seed + day * 31 + 7), spit = day < 2 ? 0.16 : 0.26, tank = day < 2 ? 0 : large ? 0.24 : small ? 0 : 0.12;
   for (let n = 0; n < 400 && zombies.length < Math.ceil(want * 1.5); n++) {
     const x = int(1, C - 2), y = int(1, R - 2);
@@ -175,11 +176,13 @@ export const atStairs = S => { const u = planOf(S).up; return !!u && Math.hypot(
 export function climb(S, step, ev) { arrive(S, S.in.i, (S.in.f | 0) + step, step < 0, ev); ev.push({ k: 'stairs', f: S.in.f, of: buildings[S.in.i].floors }); }
 export const atExit = S => { const P = planOf(S); return Math.hypot(S.in.x - P.exit[0], S.in.y - P.exit[1]) < 44; };
 export const threat = (S, r) => S.in.z.some(z => z.awake && Math.hypot(z.x - S.in.x, z.y - S.in.y) < r);
+export const SINK = 0.25;
 export function leave(S, ev) {
   const i = S.in.i; S.in = null; ev.push({ k: 'door' });
   if (!S.houses[i].clear) return;
   S.clean[i] = S.day; delete S.houses[i]; S.stats.houses++; // geschafft: es stürzt ein und bleibt für immer sauber
-  ev.push({ k: 'collapse', i, n: Object.keys(S.clean).length, all: buildings.length });
+  const gone = rnd() < SINK; if (gone) (S.gone ??= {})[i] = S.day; // eines von vieren versinkt und gibt den Platz frei
+  ev.push({ k: 'collapse', i, gone, n: Object.keys(S.clean).length, all: buildings.length });
 }
 
 /* ---------- Kampf ---------- */
@@ -220,17 +223,19 @@ function swing(S, w, night, ev) {
 function pickup(S, room, items, ev) {
   const m = S.in, done = floorOf(S);
   done.drops = (done.drops ?? []).filter(q => {
+    if (q.hold) { if (Math.hypot(q.x - m.x, q.y - m.y) > 46) q.hold = 0; return true; } // liegen gelassen: erst nach dem Weggehen wieder anbieten
     q.t = (q.t ?? 0) + 1; // erst kurz liegen lassen, damit man es sieht
     if (q.t < 14 || Math.hypot(q.x - m.x, q.y - m.y) > 34) return true;
+    if (q.k in ARMS || q.k === 'tasche') { if (S.look || threat(S, 90)) return true; S.look = { from: 'drop', x: q.x, y: q.y, items: [{ k: q.k, n: 1, tier: itemTier(q) }], got: [] }; return false; } // das Spiel hält an
     if (q.k in items) { if (S.pack.length >= room) { m.full = true; return true; } S.pack.push(q.k); S.stats.found++; }
     else if (q.k === 'munition') S.ammo += q.n;
     else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
-    else if (q.k === 'tasche') { S.bags = Math.min(MAX_BAGS, S.bags + 1); S.news.push(q.k); }
-    else { S.arms[q.k] = 1; if (q.blue) (S.rare ??= {})[q.k] = 1; S.weapon = q.k; S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.blue ? '+' : '')); }
-    ev.push({ k: 'pick', x: q.x, y: q.y, item: q.k + (q.blue ? '+' : ''), n: q.n });
+    ev.push({ k: 'pick', x: q.x, y: q.y, item: q.k, n: q.n });
     return false;
   });
 }
+// Gleiche Teile zusammenfassen: ['holz', 'holz'] wird zu zwei Holz
+export const group = l => { const n = {}; for (const k of l) n[k] = (n[k] || 0) + 1; return Object.entries(n).map(([k, n]) => ({ k, n })); };
 let field = null, fieldAge = 0;
 function flow(P, tx, ty) {
   const d = new Int16Array(P.C * P.R).fill(-1), s = clamp(Math.floor(ty / TILE), 0, P.R - 1) * P.C + clamp(Math.floor(tx / TILE), 0, P.C - 1), q = [s];
@@ -268,34 +273,24 @@ export function stepHouse(S, inp, dt, ev, { night, room, items }) {
   if (night) intruder(S, P, dt, ev);
 
   // Stehen bleiben genügt zum Durchsuchen
-  const free = chestFree(S); let box = null, bd = 50;
-  for (const it of P.items) if (it.box && !done.open.includes(it.id) && (!it.big || free)) { const d = Math.hypot((it.x + 0.5) * TILE - m.x, (it.y + 0.5) * TILE - m.y); if (d < bd) { bd = d; box = it; } }
+  const free = chestFree(S), away = P.items.find(it => it.id === m.skip); let box = null, bd = 50;
+  if (away && Math.hypot((away.x + 0.5) * TILE - m.x, (away.y + 0.5) * TILE - m.y) > 74) m.skip = null; // eine Kiste mit Rest geht erst wieder auf, wenn man kurz weg war
+  for (const it of P.items) if (it.box && it.id !== m.skip && !done.open.includes(it.id) && (!it.big || free)) { const d = Math.hypot((it.x + 0.5) * TILE - m.x, (it.y + 0.5) * TILE - m.y); if (d < bd) { bd = d; box = it; } }
   m.full = false;
-  const inside = box && (done.rest?.[box.id] ?? box.loot); // was beim letzten Mal nicht mehr in den Rucksack passte, bleibt liegen
   if (box && mag <= 0.15 && !m.swing && !threat(S, 80)) {
-    if (!box.big && S.pack.length >= room && inside.every(k => k !== 'verband')) m.full = true;
-    else {
-      if (m.search?.id !== box.id) { m.search = { id: box.id, p: 0 }; ev.push({ k: 'start' }); }
-      m.search.p += dt / (box.big ? 2.4 : 1.5);
-      if (m.search.p >= 1) {
-        const got = [], rest = [];
-        for (const k of inside) {
-          if (k === 'verband') { S.life = Math.min(maxLife(S), S.life + 35); got.push(k); }
-          else if (S.pack.length < room) { S.pack.push(k); got.push(k); }
-          else rest.push(k);
-        }
-        S.stats.found += got.filter(k => k in items).length; m.search = null;
-        if (rest.length) (done.rest ??= {})[box.id] = rest; else done.open.push(box.id);
-        if (box.big) for (const q of treasure(S, !!P.boss)) { let p; do p = { x: m.x + (rnd() - 0.5) * 60, y: m.y + (rnd() - 0.5) * 60 }; while (cell(P, p.x, p.y)); push(P, p, 9); done.drops = [...(done.drops ?? []), { ...p, ...q }]; }
-        ev.push({ k: box.big ? 'treasure' : 'loot', x: (box.x + 0.5) * TILE, y: (box.y + 0.5) * TILE, got });
-      }
+    if (m.search?.id !== box.id) { m.search = { id: box.id, p: 0 }; ev.push({ k: 'start' }); }
+    m.search.p += dt / (box.big ? 2.4 : 1.5);
+    if (m.search.p >= 1) { // Deckel auf: das Spiel hält an, bis man sich etwas genommen hat. Der Rest bleibt für später liegen
+      const rest = done.rest?.[box.id], x = (box.x + 0.5) * TILE, y = (box.y + 0.5) * TILE; m.search = null;
+      S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : box.big ? treasure(S, !!P.boss) : group(box.loot) };
+      if (box.big) { (done.rest ??= {})[box.id] = S.look.items; ev.push({ k: 'treasure', x, y }); }
     }
   } else m.search = null;
 
   pickup(S, room, items, ev);
   // Geschafft ist ein Haus, wenn es gesäubert, durchsucht und alles aufgehoben ist. Verbandszeug zählt nicht, das braucht man nicht immer.
   const h = S.houses[m.i], was = done.fin;
-  done.fin = !!done.gate && (!P.boss || !!done.boss) && P.items.every(it => !it.box || done.open.includes(it.id)) && (done.drops ?? []).every(q => q.k === 'verband');
+  done.fin = !!done.gate && (!P.boss || !!done.boss) && P.items.every(it => !it.box || done.open.includes(it.id)) && (done.drops ?? []).every(q => q.k === 'verband' || q.left);
   h.clear = all(S, m.i, q => q.fin);
   if (done.fin && !was) ev.push(h.clear ? { k: 'rumble' } : { k: 'floor', f: m.f });
 

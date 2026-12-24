@@ -106,6 +106,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;text-align:left;marg
 #tabs button{background:none;clip-path:none;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px}
 #tabs [aria-pressed=true]{background:#2a4a4f;color:var(--paper);box-shadow:inset 0 -4px var(--gold)}
 #tabs i{font-style:normal;font-size:14px;background:var(--gold);color:#22190a;min-width:21px;line-height:21px;padding:0 5px}
+#shop{margin:10px 2px 3px;font-size:15px;color:var(--dim)}.sec{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800;margin:10px 2px 0}.sec small{margin:0}.why{color:#ffb489}
 #ups{display:grid;gap:7px;margin-top:7px}
 #brought .cost{color:var(--paper);vertical-align:-3px}
 .up{display:flex;align-items:center;gap:12px;text-align:left;padding:9px 14px 9px 10px;width:100%}
@@ -128,7 +129,23 @@ small{display:block;font-size:14px;font-weight:500;color:var(--dim);line-height:
 @media (max-width:360px){#arm{right:calc(var(--r) + 27px);bottom:calc(var(--b) + 232px)}} /* sonst liegt sie auf der Karte */
 
 /* Blaue Beute */
-.ic.blue{filter:drop-shadow(0 0 2px #6cc0ff) drop-shadow(0 0 5px #2f8fff)}
-#arm.blue{background:#1d4a7a}#arm.blue .ic{filter:drop-shadow(0 0 4px #6cc0ff)}
 #alarm.blue{background:#1d4a7a}#alarm.blue .ic{filter:drop-shadow(0 0 3px #8fd0ff) drop-shadow(0 0 7px #2f8fff)}
 #alpha{margin-top:10px;background:var(--gold);color:#22190a;font-weight:800;font-size:16px;padding:3px 14px;clip-path:polygon(0 4%,100% 0,97% 100%,2% 95%)}
+
+/* Farbstufen der Waffen */
+.t0{--c:#e9e4d2;--d:#4a5350}.t1{--c:#7fd45f;--d:#26501f}.t2{--c:#6cc0ff;--d:#1d4a7a}.t3{--c:#c58bff;--d:#4b2475}.t4{--c:#ffa347;--d:#7d3c0d}.t5{--c:#b9f3ff;--d:#3b7f96}
+em[class^=t]{font-style:normal;font-weight:800;color:var(--c)}
+.ic.tier{filter:drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 5px var(--c))}
+#arm[data-tier="1"]{background:#26501f}#arm[data-tier="2"]{background:#1d4a7a}#arm[data-tier="3"]{background:#4b2475}#arm[data-tier="4"]{background:#7d3c0d}#arm[data-tier="5"]{background:#3b7f96}
+#lootp{display:flex;align-items:center;gap:7px}#lootp .ic{width:22px;height:22px}
+#lootlist{display:grid;gap:8px;margin:12px 0 16px}
+.item{display:flex;align-items:center;gap:14px;text-align:left;padding:9px 14px 9px 9px;width:100%;--c:#8fb5a6;--d:#14272c}
+.item i{flex:none;width:54px;height:54px;display:grid;place-items:center;background:var(--d);box-shadow:inset 0 0 0 2px var(--c)}
+.item .ic{width:36px;height:36px}.item b{font-size:20px}.item em{margin-left:9px}.item:disabled{background:#22393e}.item:disabled i{opacity:.55}.item:disabled small{color:#ffb489}
+.item.arm.t0{--c:#e9e4d2;--d:#4a5350}.item.arm.t1{--c:#7fd45f;--d:#26501f}.item.arm.t2{--c:#6cc0ff;--d:#1d4a7a}.item.arm.t3{--c:#c58bff;--d:#4b2475}.item.arm.t4{--c:#ffa347;--d:#7d3c0d}.item.arm.t5{--c:#b9f3ff;--d:#3b7f96}
+.item.arm{background:linear-gradient(90deg,var(--d),#2a4a4f)}.item.arm i{background:#0e1c20}
+#loot.shine{box-shadow:inset 0 5px var(--c),0 0 60px var(--c)}
+#loot.shine .item.arm{animation:glint 1.6s ease-in-out infinite alternate}
+@keyframes glint{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+@media(prefers-reduced-motion:reduce){#loot.shine .item.arm{animation:none}}
+@media (max-height:520px) and (min-width:600px){#lootlist{grid-template-columns:1fr 1fr;margin:8px 0 10px}#loot{max-width:680px;padding-top:14px;padding-bottom:12px}#loot h2{font-size:28px;margin:0}.item{padding:5px 10px 5px 6px}.item i{width:42px;height:42px}.item b{font-size:17px}#loot .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:none}}

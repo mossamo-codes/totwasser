@@ -2,8 +2,12 @@
 import * as G from './game.js';
 import * as W from './world.js';
 const $ = id => document.getElementById(id);
-export const NAME = { ...G.ITEMS, verband: 'Verband', munition: 'Munition', tasche: 'Tasche', ...Object.fromEntries(Object.entries(G.ARMS).map(([k, w]) => [k, w.name])), 'axt+': 'Blaue Axt', 'messer+': 'Blaues Messer', 'pistole+': 'Blaue Pistole', 'gewehr+': 'Blaues Sturmgewehr' };
-const icon = k => `<svg class="ic${k.endsWith('+') ? ' blue' : ''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${k.replace('+', '')}"/></svg>`; // ein Plus steht für blaue Beute
+export const NAME = { ...G.ITEMS, verband: 'Verband', munition: 'Munition', tasche: 'Tasche', ...Object.fromEntries(Object.entries(G.ARMS).map(([k, w]) => [k, w.name])) };
+// 'axt+3' ist eine lila Axt: hinter dem Plus steht die Farbstufe, ältere Stände kennen nur 'axt+' für Blau
+const split = k => { const [a, t] = k.split('+'); return [a, t === undefined ? 0 : +t || 2]; };
+const label = k => { const [a, t] = split(k); return NAME[a] + (t ? ` <em class="t${t}">${G.TIERS[t].name}</em>` : ''); };
+const mine = (S, k) => k + (G.tierOf(S, k) ? '+' + G.tierOf(S, k) : '');
+const icon = k => { const [a, t] = split(k); return `<svg class="ic${t ? ' tier t' + t : ''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${a}"/></svg>`; };
 const costHtml = (S, c) => Object.entries(c).map(([k, n]) => `<span class="cost ${S.store[k] < n ? 'no' : ''}">${icon(k)}${n}<span class="sr"> ${G.ITEMS[k]}</span></span>`).join('');
 
 const sorted = l => Object.keys(G.ITEMS).map(k => [k, l.filter(q => q === k).length]).filter(q => q[1]);
@@ -37,7 +41,7 @@ export function hud(S) {
   arm.hidden = !S.in && (!hand || !(night || S.bandits.length));
   if (!arm.hidden) {
     const pic = '#i-' + (S.in ? S.weapon : 'harpune'); if ($('armpic').getAttribute('href') !== pic) $('armpic').setAttribute('href', pic);
-    arm.classList.toggle('blue', !!S.in && G.isBlue(S)); arm.setAttribute('aria-label', S.in ? `${NAME[S.weapon + (G.isBlue(S) ? '+' : '')]}, Waffe wechseln` : 'Harpune abfeuern');
+    const tier = S.in ? G.tierOf(S) : 0; arm.dataset.tier = tier; arm.setAttribute('aria-label', S.in ? `${NAME[S.weapon]}, ${G.TIERS[tier].name}, Waffe wechseln` : 'Harpune abfeuern');
     set('ammo', S.in && (S.arms.pistole || S.arms.gewehr) ? String(S.ammo) : '');
     const p = S.in ? 0 : G.reload(S); $('load').style.height = p * 100 + '%';
     arm.classList.toggle('ready', p >= 1); arm.classList.toggle('aim', !S.in && p >= 1 && G.inRange(S));
@@ -72,10 +76,12 @@ function hint(S) {
   if (S.kraken && S.kraken.t < 1.6) return 'Etwas taucht auf. Weg aus dem Ring!';
   if (S.unl) return '';
   if (S.cargo.length >= G.maxCargo(S)) return S.up.laderaum ? 'Schiff voll. Bring alles ins Lager am Hafen.' : 'Schiff voll. Lade am Hafen aus, dort kannst du es auch vergrößern.';
-  if (S.sea.length && S.day <= 2) return S.sea.some(q => q.mode === 'aim') ? 'Sie greift an! Harpune oder ausweichen!' : 'Eine Seeschlange. Halte sie im Scheinwerfer und schieß mit der Harpune.';
+  if (S.slime > 0) return 'Schleim klebt am Rumpf, du bist langsam.';
+  if (S.sea.some(q => q.kind === 'spucker' && q.mode === 'aim')) return 'Sie würgt etwas hoch. Fahr quer zu ihr weg!';
+  if (S.sea.length && S.day <= 2) return S.sea.some(q => q.mode === 'aim') ? 'Sie greift an! Harpune oder ausweichen!' : 'Eine tote Seeschlange. Halte sie im Scheinwerfer und schieß mit der Harpune.';
   const door = G.nearDoor(S), size = W.buildings[door]?.size;
   if (door >= 0 && G.cleaned(S, door)) return 'Dieses Haus hast du gesäubert. Drinnen liegt noch etwas.';
-  if (size === 'gross' && speed(S) < 60) return 'Großes Haus mit drei Etagen. Ganz oben wartet etwas Starkes und blaue Beute.';
+  if (size === 'gross' && speed(S) < 60) return 'Großes Haus mit drei Etagen. Ganz oben wartet etwas Starkes und seltene Beute.';
   if (S.day > 1) return '';
   if (S.salv) return S.t < 120 ? 'Tippe, wenn der Zeiger im hellen Feld ist' : '';
   if (night) return S.t < G.DAY + 9 ? 'Nachts jagt etwas im Wasser. Sicher bist du am Hafen, innerhalb der Bojen.' : '';
@@ -92,30 +98,44 @@ export function show(name) {
   document.body.classList.toggle('menu', !!name);
 }
 
-const kit = S => [...Object.keys(G.ARMS).filter(k => S.arms[k]).map(k => k + (G.isBlue(S, k) ? '+' : '')).map(k => [k, NAME[k]]), ['munition', S.ammo + ' Schuss'], ['tasche', S.bags ? `${S.bags} von 3, +${S.bags * 2} Plätze im Rucksack` : 'keine Tasche']].map(([k, t]) => `<span>${icon(k)}${t}</span>`).join('');
+const kit = S => [...Object.keys(G.ARMS).filter(k => S.arms[k]).map(k => [mine(S, k), label(mine(S, k))]), ['munition', S.ammo + ' Schuss'], ['tasche', S.bags ? `${S.bags} von 3, +${S.bags * 2} Plätze im Rucksack` : 'keine Tasche']].map(([k, t]) => `<span>${icon(k)}${t}</span>`).join('');
+// Plattform: Pontons auf dem Wasser und Stockwerke in die Höhe
+const places = S => { const n = G.room(S); return `${n === 1 ? 'Ein Bauplatz' : n > 0 ? n + ' Bauplätze' : 'Kein Bauplatz'} frei, ${G.taken(S)} von ${G.sites(S).length} belegt`; };
+function platform(S) {
+  if (!S.hafen.werkstatt) return '<h3 class="sec">Plattform<small>Mit einer Werkstatt kannst du aufs Wasser und in die Höhe bauen</small></h3>';
+  const row = (act, k, pic, name, info, cost, ok, tag = '') => `<button class="up" data-do="${act}" data-k="${k}" ${ok ? '' : 'disabled'}><svg class="pic" viewBox="0 0 48 48" aria-hidden="true"><use href="#u-h-${pic}"/></svg><span class="t"><b>${name}</b><small>${info}</small></span><span class="r">${tag ? `<small>${tag}</small>` : ''}${cost ? `<span>${costHtml(S, cost)}</span>` : ''}</span></button>`;
+  const cost = G.raftCost(S), pay = cost && G.canPay(S, cost), rows = G.rafts(S).filter(q => q.state !== 'gebaut' && q.state !== 'zu').map(q =>
+    q.state === 'frei' ? row('raft', q.k, 'ponton', q.name, 'Ein Bauplatz mehr', cost, pay)
+      : q.state === 'ruine' ? row('ruin', q.k, 'ponton', q.name, S.hafen.kran > 1 ? 'Der Kran räumt die Ruine weg' : 'Dort liegt eine Ruine. Ein Kran der Stufe 2 räumt sie weg', G.CLEAR, S.hafen.kran > 1 && G.canPay(S, G.CLEAR))
+        : row('raft', q.k, 'ponton', q.name, 'Dort steht noch ein Haus. Räum es leer, vielleicht versinkt es', null, false));
+  const s = S.hafen.stock, up = G.STORY[s]; if (up) rows.push(row('story', '', 'stock', s ? 'Zweites Stockwerk' : 'Stockwerk', 'Baut in die Höhe, ein Bauplatz mehr', up, G.canPay(S, up)));
+  return `<h3 class="sec">Plattform<small>Mehr Platz zum Bauen</small></h3>${rows.join('') || '<small>Größer geht es nicht.</small>'}`;
+}
 let tab = 'boot';
 export const setTab = t => { tab = t; };
 export function dock(S, msg = '', added = null) {
   const night = G.isNight(S), dusk = S.t > G.EVENING, raid = S.bandits.length;
-  $('dockmsg').textContent = msg || (raid ? 'Piraten greifen an!' : G.pirates(S) ? 'Piraten wurden gesichtet. Beschütze dein Lager!' : night ? 'Draußen kratzt es am Kai.' : dusk ? 'Die Sonne steht tief.' : 'Bring Material her und bau Boot und Hafen aus.');
+  $('dockmsg').textContent = msg || (raid ? 'Piraten greifen an!' : !S.hafen.kran ? 'Bau zuerst einen Kran, dann kannst du dein Boot reparieren.' : !S.hafen.werkstatt ? 'Mit einer Werkstatt wird der Ausbau billiger.' : G.pirates(S) ? 'Piraten wurden gesichtet. Beschütze dein Lager!' : night ? 'Draußen kratzt es am Kai.' : dusk ? 'Die Sonne steht tief.' : 'Bring Material her und bau Boot und Hafen aus.');
   $('store').innerHTML = Object.keys(G.ITEMS).map(k => `<div>${icon(k)}<b>${S.store[k]}</b>${added?.[k] ? `<em>+${added[k]}</em>` : ''}<span>${G.ITEMS[k]}</span></div>`).join('');
   $('store').classList.toggle('fresh', !!added);
-  const [levels, list, act, pre] = { boot: [S.up, G.UPGRADES, 'up', ''], hafen: [S.hafen, G.HARBOR_UPGRADES, 'hup', 'h-'], mann: [S.gear, G.GEAR, 'gup', 'g-'] }[tab];
-  const ready = (all, lv) => Object.keys(all).filter(k => all[k].cost[lv[k]] && G.canPay(S, all[k].cost[lv[k]])).length;
-  $('tabs').innerHTML = [['boot', 'Boot', ready(G.UPGRADES, S.up)], ['hafen', 'Hafen', ready(G.HARBOR_UPGRADES, S.hafen)], ['mann', 'Ausrüstung', ready(G.GEAR, S.gear)]].map(([k, n, r]) =>
+  const shop = S.hafen.werkstatt, [levels, list, act, pre] = { boot: [S.up, G.UPGRADES, 'up', ''], hafen: [S.hafen, G.HARBOR_UPGRADES, 'hup', 'h-'], mann: [S.gear, G.GEAR, 'gup', 'g-'] }[tab];
+  const can = (tab, k) => { const o = G.offer(S, tab, k); return o.cost && !o.why && G.canPay(S, o.cost); }, ready = (all, tab) => Object.keys(all).filter(k => can(tab, k)).length;
+  $('tabs').innerHTML = [['boot', 'Boot', ready(G.UPGRADES, 'up')], ['hafen', 'Hafen', ready(G.HARBOR_UPGRADES, 'hup')], ['mann', 'Ausrüstung', ready(G.GEAR, 'gup')]].map(([k, n, r]) =>
     `<button data-do="tab" data-k="${k}" aria-pressed="${tab === k}">${n}${r ? `<i aria-label="${r} möglich">${r}</i>` : ''}</button>`).join('');
-  $('ups').innerHTML = Object.entries(list).map(([k, u]) => {
-    const l = levels[k], c = u.cost[l], pic = pre + k;
-    return `<button class="up" data-do="${act}" data-k="${k}" ${!c || !G.canPay(S, c) ? 'disabled' : ''}>
+  const note = tab === 'hafen' ? '' : ['Nur die Grundausstattung, und die ist teuer. Mit einer Werkstatt wird alles billiger, und du bekommst mehr Auswahl.', 'Die Werkstatt baut bis Stufe 2.', 'Die Werkstatt baut alles, 15 % billiger.', 'Die Werkstatt baut alles zum besten Preis.'][shop];
+  $('shop').hidden = !note; $('shop').textContent = note;
+  $('ups').innerHTML = (tab === 'hafen' ? `<h3 class="sec">Gebäude<small>${places(S)}</small></h3>` : '') + Object.entries(list).map(([k, u]) => {
+    const l = levels[k], { cost: c, why } = G.offer(S, act, k), pic = pre + k;
+    return `<button class="up" data-do="${act}" data-k="${k}" ${!c || why || !G.canPay(S, c) ? 'disabled' : ''}>
       <svg class="pic" viewBox="0 0 48 48" aria-hidden="true"><use href="#u-${pic}"/></svg>
-      <span class="t"><b>${u.name}</b><small>${u.info(l)}</small></span>
+      <span class="t"><b>${u.name}</b><small>${u.info(l)}</small>${why ? `<small class="why">${why}</small>` : ''}</span>
       <span class="r"><span class="pips" aria-label="Stufe ${l} von 3">${[0, 1, 2].map(i => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>${c ? `<span>${costHtml(S, c)}</span>` : '<small>Voll ausgebaut</small>'}</span></button>`;
-  }).join('');
+  }).join('') + (tab === 'hafen' ? platform(S) : '');
   $('kit').hidden = tab !== 'mann';
   $('kit').innerHTML = kit(S);
   const row = (act, title, val, cost, ok) => `<button class="mini" data-do="${act}" ${ok ? '' : 'disabled'}><b>${title}</b><small>${val}</small><span>${costHtml(S, cost)}</span></button>`;
   $('care').innerHTML =
-    row('repair', 'Flicken', `Rumpf ${Math.ceil(S.boat.hp)}/${G.maxHull(S)}`, { holz: 1 }, S.store.holz && S.boat.hp < G.maxHull(S)) +
+    row('repair', 'Reparieren', S.hafen.kran ? `Rumpf ${Math.ceil(S.boat.hp)}/${G.maxHull(S)}` : `Rumpf ${Math.ceil(S.boat.hp)}/${G.maxHull(S)}. Braucht einen Kran`, { holz: 1 }, S.hafen.kran && S.store.holz && S.boat.hp < G.maxHull(S)) +
     row('refuel', 'Tanken', `Tank ${Math.round(S.boat.fuel)} %`, { kanister: 1 }, S.store.kanister && S.boat.fuel <= 99);
   $('nightbox').hidden = !dusk;
   if (dusk) {
@@ -131,15 +151,29 @@ export function dawn(S) {
   const was = S.before, one = (k, n) => `<div><b>${S.stats[k] - was[k]}</b><span>${n}</span><small>gesamt ${S.stats[k]}</small></div>`;
   $('dawns').innerHTML = one('found', 'Teile') + one('kills', 'Zombies') + one('houses', 'Häuser') + one('monsters', 'Seemonster') + (S.stats.sunk ? one('sunk', 'Piraten') : '');
   $('newarms').hidden = !S.news.length;
-  $('newarms').innerHTML = 'Neu dabei: ' + S.news.map(k => `<span>${icon(k)}${NAME[k]}</span>`).join('');
+  $('newarms').innerHTML = 'Neu dabei: ' + S.news.map(k => `<span>${icon(k)}${label(k)}</span>`).join('');
   $('warn').hidden = !G.pirates(S);
   const got = Object.entries(S.brought || {});
   $('brought').hidden = !got.length;
-  $('brought').innerHTML = got.length ? 'Dein Trupp bringt ' + got.map(([k, n]) => `<span class="cost">${icon(k)}${n}<span class="sr"> ${G.ITEMS[k]}</span></span>`).join('') : '';
+  $('brought').innerHTML = got.length ? 'Für dich bereit: ' + got.map(([k, n]) => `<span class="cost">${icon(k)}${n}<span class="sr"> ${NAME[k]}</span></span>`).join('') : '';
 }
 export function dead(S) {
   $('deadt').textContent = S.why === 'wand' ? 'An der Wand zerschellt' : S.why === 'bandit' ? 'Von Piraten versenkt' : S.why === 'haus' ? 'Du bist jetzt einer von ihnen' : 'In die Tiefe gezogen';
   $('deadp').textContent = `Du hast bis ${G.clock(S)} Uhr durchgehalten, ${G.isNight(S) ? 'Nacht' : 'Tag'} ${S.day}.`;
+}
+
+// Beute ansehen: das Spiel steht, man tippt an, was in die Tasche soll
+export function loot(S) {
+  const L = S.look, arms = L.items.filter(q => q.k in G.ARMS), best = Math.max(-1, ...arms.map(q => q.tier | 0));
+  $('loott').textContent = L.from === 'drop' ? (L.items[0]?.k === 'tasche' ? 'Tasche gefunden!' : 'Waffe gefunden!') : L.from === 'spot' ? 'Geborgen' : L.big ? 'Große Truhe' : 'Kiste';
+  $('loot').className = 'sheet card small mid' + (best > 0 ? ' shine t' + best : '');
+  const n = G.space(S); $('lootp').innerHTML = `${icon('tasche')}${S.in ? 'Rucksack' : 'Schiff'}: ${n > 0 ? `noch ${n} ${n === 1 ? 'Platz' : 'Plätze'}` : 'voll'}`;
+  $('lootlist').innerHTML = L.items.map((q, i) => {
+    const w = q.k in G.ARMS, t = q.tier | 0, no = G.blocked(S, q), have = w && S.arms[q.k] ? G.damage(q.k, G.tierOf(S, q.k)) : 0;
+    const text = no || (w ? `Schaden ${G.damage(q.k, t)}` + (have ? `, deine hat ${have}` : q.k in { pistole: 1, gewehr: 1 } ? `, dazu ${G.ARMS[q.k].with} Schuss` : '') : q.k === 'verband' ? '+35 Leben' : q.k === 'tasche' ? '2 Plätze mehr im Rucksack' : q.k === 'munition' ? 'Für Pistole und Gewehr' : 'Material fürs Lager');
+    return `<button class="item${w ? ' arm t' + t : ''}" data-do="take" data-k="${i}" ${no ? 'disabled' : ''}><i>${icon(w && t ? q.k + '+' + t : q.k)}</i><span><b>${q.n > 1 ? q.n + ' × ' : ''}${NAME[q.k]}</b>${w ? `<em class="t${t}">${G.TIERS[t].name}</em>` : ''}<small>${text}</small></span></button>`;
+  }).join('');
+  $('takeall').hidden = L.items.length < 2; $('takeall').disabled = L.items.every(q => G.blocked(S, q));
 }
 
 // Inventar: Rucksack und Schiff getrennt, jedes Teil lässt sich wegwerfen

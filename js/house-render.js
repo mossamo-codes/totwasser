@@ -4,8 +4,9 @@ import { rng } from './world.js';
 import { ARMS } from './arms.js';
 import { planOf, sight, TILE as T } from './house.js';
 import { man, zombie, eyes, corpse, glob } from './figures.js';
+const TINT = ['255,200,90', '110,215,90', '80,165,255', '185,110,255', '255,150,50', '170,240,255']; // Schein der Farbstufen
 import { growth, wallGrowth, curtain, spores } from './fungus.js';
-import { dark, isNight, floorOf, chestFree, isBlue } from './game.js';
+import { dark, isNight, floorOf, chestFree, tierOf } from './game.js';
 
 const FLOORS = [['#6b5138', '#7f6345', '#533d2a'], ['#5f6f69', '#768781', '#495752'], ['#6d3f38', '#80504a', '#55302b'], ['#665f4d', '#7a725d', '#504a3b']];
 const PAPER = ['#8f8463', '#74857f', '#9a6a55', '#837a62'];
@@ -171,7 +172,7 @@ export function drawHouse(R, S, dt) {
     if (q.flash > 0) R.glow(q.x, q.y, size * 1.3, '255,190,150', q.flash * 4);
     if (q.hp < (q.max ?? 60)) { const w = boss ? 62 : 28, y = q.y - size - 8; g.fillStyle = 'rgba(8,14,16,.9)'; g.fillRect(q.x - w / 2 - 1, y - 1, w + 2, boss ? 8 : 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - w / 2, y, w * Math.max(0, q.hp) / (q.max ?? 60), boss ? 6 : 4); }
   }
-  if (S.mode !== 'dead') man(g, m, S, isBlue(S));
+  if (S.mode !== 'dead') man(g, m, S, tierOf(S));
   for (const q of m.spit ?? []) glob(g, q, time);
   R.boltsFx(dt); R.particles(dt);
 
@@ -212,8 +213,8 @@ export function drawHouse(R, S, dt) {
   }
   for (const q of done.drops ?? []) {
     const big = q.k === 'tasche' || q.k in ARMS, z2 = big ? 1.35 : 1, y = q.y - 3 + Math.sin(time * 4 + q.x) * 2.5;
-    if (q.blue) { g.save(); g.translate(q.x, q.y); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) { g.rotate(TAU / 7 + time * 0.02); g.fillStyle = 'rgba(70,150,255,.16)'; poly(g, [[0, 0], [64, -9], [64, 9]]); g.fill(); } g.restore(); }
-    R.glow(q.x, q.y, big ? 52 : 32, q.blue ? '80,165,255' : big ? '255,200,90' : '220,235,200', big ? 0.75 : 0.45);
+    const t = q.tier ?? (q.blue ? 2 : 0), hue = TINT[t]; if (t) { g.save(); g.translate(q.x, q.y); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) { g.rotate(TAU / 7 + time * 0.02); g.fillStyle = `rgba(${hue},.17)`; poly(g, [[0, 0], [64, -9], [64, 9]]); g.fill(); } g.restore(); }
+    R.glow(q.x, q.y, big ? 52 : 32, t ? hue : big ? '255,200,90' : '220,235,200', big ? 0.75 : 0.45);
     g.save(); g.translate(q.x - 12 * z2, y - 12 * z2); g.scale(z2, z2); item(g, q.k); g.restore();
     if (big) { g.fillStyle = '#fffbe8'; const f = (time * 1.3) % 1; g.globalAlpha = Math.sin(f * Math.PI); star(g, q.x + 12, y - 12, 4 + f * 5); g.globalAlpha = 1; }
   }

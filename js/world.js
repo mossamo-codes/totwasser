@@ -1,9 +1,10 @@
 // Die Karte: ein überflutetes Stadtviertel mit Hafen. Jedes Spiel hat einen eigenen Startwert (S.map),
-// daraus entsteht immer dieselbe Karte. Startwert 0 ist das erste, von Hand gelegte Viertel.
-export const W = 2480, H = 2760;
+// daraus entsteht immer dieselbe Karte. Startwert 0 ist das erste, von Hand gelegte Viertel, bis BIG sind es
+// die kleinen Karten der ersten Alpha, ab BIG die großen. Alte Spielstände behalten so ihre Stadt.
+export const BIG = 1e7;
+export let W = 2480, H = 2760;
 export const HARBOR = { x: 1240, y: 2500, lampX: 1240, lampY: 2585, dockR: 95 };
-export const TOWER = { x: 1368, y: 2590 };
-export const world = { seed: -1, edge: true, exits: [] }; // edge: der Kai liegt am unteren Kartenrand
+export const world = { seed: -1, land: '', edge: true, cols: 5, rows: 6, exits: [] }; // edge: der Kai liegt am unteren Kartenrand
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -32,9 +33,9 @@ export function inSolid(x, y, pad = 0) {
 }
 
 // Wegfeld: Abstand jeder Wasserzelle zum Ziel. Zombies laufen darin bergab.
-export const CELL = 40, GW = Math.ceil(W / CELL), GH = Math.ceil(H / CELL);
-const blocked = new Uint8Array(GW * GH);
-const queue = new Int32Array(GW * GH);
+export const CELL = 40;
+export let GW, GH;
+let blocked, queue;
 export const cellOf = (x, y) =>
   Math.max(0, Math.min(GH - 1, Math.floor(y / CELL))) * GW + Math.max(0, Math.min(GW - 1, Math.floor(x / CELL)));
 
@@ -100,6 +101,55 @@ export function ray(x, y, a, max, list = solids) {
 }
 
 /* ---------- Karte bauen ---------- */
+function resize(cols, rows, w, h) {
+  Object.assign(world, { cols, rows }); if (GW && w === W && h === H) return;
+  W = w; H = h; GW = Math.ceil(W / CELL); GH = Math.ceil(H / CELL); blocked = new Uint8Array(GW * GH); queue = new Int32Array(GW * GH);
+}
+// Was gerade im Weg steht: Häuser ohne die versunkenen, der Kai und seine Anbauten
+export function terrain(gone = [], decks = []) {
+  buildings.forEach((b, i) => { b.gone = gone.includes(i); });
+  solids.length = 0; solids.push(...buildings.filter(b => !b.gone), pier, ...decks);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) blocked[y * GW + x] = inSolid(x * CELL + 20, y * CELL + 20, 14) ? 1 : 0;
+}
+// Stege liegen oft in einer Zelle am Haus, deshalb zählen auch die Nachbarzellen
+export const reaches = (f, q) => !!q && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => f[cellOf(q.x + i * CELL, q.y + j * CELL)] >= 0);
+
+/* Große Karte: 7 mal 8 Felder mit vielen kleinen, einigen mittleren und wenigen großen Häusern.
+   Q = vier kleine, D = zwei kleine über Eck, N = ein mittleres mit zwei kleinen, V und S = zwei mittlere,
+   C = Kirche, G = großes Haus, H = Krankenhaus, P = Park, . = offenes Wasser,
+   K = Hafen, links und rechts davon Wasser zum Anbauen, darunter X = zwei kleine Häuser auf künftigem Baugrund */
+const MIX_BIG = [...'HGGGGCC' + 'VVVVSSSS' + 'NNNNNN' + 'QQQQQQQQQ' + 'DDDDDD' + 'PPPPPPPPP' + '.......'];
+function layBig(seed) {
+  const cols = 7, rows = 8, r = rng(seed * 3 + 1), mix = rng(seed), l = [...MIX_BIG];
+  resize(cols, rows, 2 * X0 + cols * CW, Y0 + rows * CH + 110);
+  for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(mix() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; }
+  const ki = 1 + Math.floor(mix() * (cols - 2)), kj = 1 + Math.floor(mix() * (rows - 2)), at = Array(cols * rows).fill(''), put = (i, j, c) => { at[j * cols + i] = c; };
+  put(ki, kj, 'K'); put(ki - 1, kj, '.'); put(ki + 1, kj, '.'); put(ki, kj + 1, 'X');
+  l.splice(l.indexOf('Q'), 1); put(ki, kj - 1, 'Q'); // gegenüber vom Hafen stehen kleine Häuser für den Anfang
+  for (let n = 0; n < at.length; n++) if (!at[n]) at[n] = l.pop();
+
+  buildings.length = parks.length = spots.length = 0; world.edge = false;
+  const add = (x, y, w, h, size, kind = 'block') => { const b = { x, y, w, h, kind, size, tall: size === 'gross' ? 175 : size === 'klein' ? 44 + r() * 26 : kind === 'church' ? 90 : 84 + r() * 46, seed: Math.floor(r() * 1e9) }; floorsOf(b); buildings.push(b); };
+  Object.assign(pier, { x: X0 + ki * CW + 60, y: Y0 + kj * CH + 150 });
+  at.forEach((c, n) => {
+    const i = n % cols, j = (n - i) / cols, q = m => r() * m, x = X0 + i * CW + 75 + q(20), y = Y0 + j * CH + 75 + q(20), w = CW - 150 - q(20), h = CH - 150 - q(20);
+    const small = (px, py) => add(px + q(8), py + q(8), 92 + q(18), 80 + q(16), 'klein');
+    if (c === 'G') add(x, y, w, h, 'gross');
+    if (c === 'H') add(x, y, w, h, 'gross', 'hospital');
+    if (c === 'C') add(x + 55, y, w - 110, h, 'normal', 'church');
+    if (c === 'V') { add(x - 14, y, w / 2 - 34, h, 'normal'); add(x + w / 2 + 48, y, w / 2 - 34, h, 'normal'); }
+    if (c === 'S') { add(x, y - 12, w, h / 2 - 34, 'normal'); add(x, y + h / 2 + 46, w, h / 2 - 34, 'normal'); }
+    if (c === 'N') { const left = r() < 0.5, X = X0 + i * CW + 58; add(X + (left ? 0 : 186), y, 132, h, 'normal'); small(X + (left ? 212 : 0), y - 6); small(X + (left ? 212 : 0), y + h / 2 + 34); }
+    if (c === 'Q') for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) small(X0 + i * CW + 62 + a * 204, Y0 + j * CH + 62 + b * 190);
+    if (c === 'D') { const f = r() < 0.5; small(X0 + i * CW + (f ? 80 : 240), Y0 + j * CH + 80); small(X0 + i * CW + (f ? 240 : 80), Y0 + j * CH + 230); }
+    if (c === 'X') { small(pier.x + 6, pier.y + 288); small(pier.x + 200, pier.y + 288); }
+    if (c === 'P') parks.push({ x, y, w, h, seed: Math.floor(r() * 1e9) });
+  });
+  Object.assign(HARBOR, { x: pier.x + 160, y: pier.y - 60, lampX: pier.x + 160, lampY: pier.y + 25 });
+  const front = Y0 + kj * CH; world.exits = [[60, front], [W - 60, front]];
+  terrain();
+  const free = flow(HARBOR.x, HARBOR.y); doors(rng(seed * 5 + 2), q => reaches(free, q)); finds(rng(seed * 7 + 3), seed, 46, free);
+}
 // Zufallskarte: 5 mal 6 Felder, eines davon ist die Hafeninsel. Immer 29 Häuser.
 const MIX = [...'HC' + 'F'.repeat(11) + 'VVVVSSSS' + 'PPPPPP' + '..'];
 function shuffled(r) {
@@ -108,8 +158,10 @@ function shuffled(r) {
   return Array.from({ length: 6 }, (_, j) => l.slice(j * 5, j * 5 + 5));
 }
 function lay(seed) {
+  if (seed >= BIG) { layBig(seed); return; }
+  resize(5, 6, 2480, 2760);
   const r = rng(seed ? seed * 3 + 1 : 77);
-  buildings.length = parks.length = spots.length = solids.length = 0;
+  buildings.length = parks.length = spots.length = 0;
   Object.assign(pier, { x: 1080, y: 2560 }); world.edge = !seed; let front = 2330;
   const add = (x, y, w, h, kind) =>
     buildings.push({ x, y, w, h, kind, tall: kind === 'church' ? 90 : 80 + r() * 80, seed: Math.floor(r() * 1e9) });
@@ -126,32 +178,31 @@ function lay(seed) {
     if (c === 'P') parks.push({ x, y, w, h, seed: Math.floor(r() * 1e9) });
   }));
   Object.assign(HARBOR, { x: pier.x + 160, y: pier.y - 60, lampX: pier.x + 160, lampY: pier.y + 25 });
-  Object.assign(TOWER, { x: pier.x + 288, y: pier.y + 30 });
   world.exits = [[60, front], [W - 60, front]]; // hier kommen Piraten herein
-  sizes(); solids.push(...buildings, pier);
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) blocked[y * GW + x] = inSolid(x * CELL + 20, y * CELL + 20, 14) ? 1 : 0;
+  sizes(); terrain();
   doors(rng(seed ? seed * 5 + 2 : 515)); finds(rng(seed ? seed * 7 + 3 : 4242), seed);
 }
 // Drei Größen: das Krankenhaus und drei Blöcke sind groß und gehen über drei Etagen, schmale Häuser sind oft klein
+const floorsOf = b => { b.floors = b.size === 'gross' ? 3 : 1; };
 function sizes() {
   const by = [...buildings].sort((a, b) => a.seed - b.seed), narrow = b => Math.min(b.w, b.h) < 140, big = by.filter(b => b.kind === 'block' && !narrow(b)).slice(0, 3);
   for (const b of buildings) {
     b.size = b.kind === 'hospital' || big.includes(b) ? 'gross' : narrow(b) && b.seed % 5 < 3 ? 'klein' : 'normal';
-    b.floors = b.size === 'gross' ? 3 : 1; b.tall = b.size === 'gross' ? 175 : b.size === 'klein' ? b.tall * 0.6 : b.tall;
+    floorsOf(b); b.tall = b.size === 'gross' ? 175 : b.size === 'klein' ? b.tall * 0.6 : b.tall;
   }
 }
 // Jedes Haus hat einen Steg vor einem Einstieg. side: 0 oben, 1 unten, 2 links, 3 rechts
-function doors(r) {
+function doors(r, ok = () => true) {
   for (const b of buildings) {
     const o = 24, u = 0.42 + r() * 0.16;
     const sides = [[b.x + b.w * u, b.y - o], [b.x + b.w * u, b.y + b.h + o], [b.x - o, b.y + b.h * u], [b.x + b.w + o, b.y + b.h * u]];
     const order = r() < 0.6 ? [1, 2, 3, 0] : r() < 0.5 ? [2, 3, 1, 0] : [3, 1, 2, 0];
-    const side = order.find(i => !inSolid(...sides[i], 20) && sides[i][0] > 60 && sides[i][0] < W - 60);
+    const side = order.find(i => !inSolid(...sides[i], 20) && sides[i][0] > 60 && sides[i][0] < W - 60 && ok({ x: sides[i][0], y: sides[i][1] }));
     if (side !== undefined) b.door = { side, x: sides[side][0], y: sides[side][1] };
   }
 }
 // Fundstellen: am Hausrand, in Parks und auf Kreuzungen
-function finds(r, seed) {
+function finds(r, seed, max = 28, free = null) {
   const cand = [];
   for (const b of buildings) for (let k = 0; k < 5; k++) {
     const s = Math.floor(r() * 4), f = 0.15 + r() * 0.7, o = 36;
@@ -159,13 +210,13 @@ function finds(r, seed) {
       : s === 2 ? { x: b.x - o, y: b.y + b.h * f, wall: 1 } : { x: b.x + b.w + o, y: b.y + b.h * f, wall: 1 });
   }
   for (const p of parks) for (let k = 0; k < 4; k++) cand.push({ x: p.x + p.w * r(), y: p.y + p.h * r() });
-  for (let k = 0; k < 40; k++) cand.push({ x: 90 + r() * (W - 180), y: 90 + r() * (seed ? H - 180 : 2250) });
+  for (let k = 0; k < max + 12; k++) cand.push({ x: 90 + r() * (W - 180), y: 90 + r() * (seed ? H - 180 : 2250) });
   cand.sort(() => r() - 0.5);
   for (const c of cand) {
-    if (spots.length >= 28) break;
-    if (c.x < 50 || c.y < 50 || c.x > W - 50 || c.y > H - 50 || inSolid(c.x, c.y, 26)) continue;
+    if (spots.length >= max) break;
+    if (c.x < 50 || c.y < 50 || c.x > W - 50 || c.y > H - 50 || inSolid(c.x, c.y, 26) || (free && free[cellOf(c.x, c.y)] < 0)) continue;
     if (seed && Math.hypot(c.x - HARBOR.x, c.y - HARBOR.y) < 175) continue; // Anlegestelle frei halten
-    if (buildings.some(b => Math.hypot(b.door?.x - c.x, b.door.y - c.y) < 105)) continue; // Einstiege frei halten
+    if (buildings.some(b => b.door && Math.hypot(b.door.x - c.x, b.door.y - c.y) < (free ? 80 : 105))) continue; // Einstiege frei halten
     if (spots.some(s => Math.hypot(s.x - c.x, s.y - c.y) < 165)) continue;
     const q = r();
     spots.push({ x: c.x, y: c.y, rot: r() * 6.28, type: q < 0.38 ? 'auto' : q < 0.74 ? 'container' : 'tonne' });
@@ -174,12 +225,12 @@ function finds(r, seed) {
 
 
 const sound = () => { // alles muss mit dem Boot erreichbar sein
-  const f = flow(HARBOR.x, HARBOR.y), ok = q => q && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => f[cellOf(q.x + i * CELL, q.y + j * CELL)] >= 0); // Stege liegen oft in einer Zelle am Haus
+  const f = flow(HARBOR.x, HARBOR.y), ok = q => reaches(f, q);
   return spots.length >= 24 && spots.every(ok) && buildings.every(b => ok(b.door)) && world.exits.every(([x, y]) => ok({ x, y }));
 };
 export function build(seed) {
   if (seed === world.seed) return;
   lay(seed); for (let n = 1; seed && !sound() && n < 20; n++) lay(seed + n * 1000003);
-  world.seed = seed;
+  world.seed = seed; world.land = '';
 }
 build(0);

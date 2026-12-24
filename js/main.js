@@ -38,7 +38,7 @@ let onYes = null;
 function confirm_(text, yes, fn) { $('conft').textContent = text; $('yes').textContent = yes; onYes = fn; open('confirm'); }
 const slot = n => { const q = store.get('-platz' + n); return q && valid(q.S) ? q : null; };
 const showSlots = saving => { U.slots([1, 2, 3].map(slot), saving, S); };
-function start(state, from) { S = state; check = from; G.useMap(S.map); saved = true; R.scene(); R.fall = null; R.inCam = null; R.cam.x = S.boat.x; R.cam.y = S.boat.y; trail.length = 0; resume(); save(); U.quiet(); if (S.t < 1) hello(); }
+function start(state, from) { S = state; check = from; G.useMap(S); saved = true; R.scene(); R.fall = null; R.inCam = null; R.cam.x = S.boat.x; R.cam.y = S.boat.y; trail.length = 0; resume(); save(); U.quiet(); if (S.t < 1) hello(); }
 const hello = () => U.alarm(`Tag ${S.day}`, G.pirates(S) ? 'Piraten wurden gesichtet. Beschütze dein Lager!' : 'Die Sonne geht auf. Sammle Vorräte, bevor es dunkel wird.', 'sonne', 'day');
 
 // Einstellungen gelten für das Gerät, die Schwierigkeit steckt zusätzlich im Spielstand
@@ -63,7 +63,7 @@ function begin(data) {
   saved = valid(old);
   S = saved ? G.migrate(copy(old)) : G.newGame(opt.level);
   check = valid(check) ? G.migrate(check) : copy(S);
-  G.useMap(S.map); R.scene();
+  G.useMap(S); R.scene();
   R.cam.x = S.boat.x; R.cam.y = S.boat.y;
   if (data?.live) resume(); else go('title');
 }
@@ -77,12 +77,15 @@ const DO = {
   level: b => { setLevel(b.dataset.k); A.play('tap'); },
   menu: () => { save(); trail.length = 0; go('title'); },
   new: () => { const fresh = () => { const n = G.newGame(opt.level, window.dev?.map); start(n, copy(n)); }; if (saved) confirm_('Dein laufendes Spiel wird ersetzt. Gespeicherte Spielstände bleiben erhalten.', 'Neues Spiel', fresh); else fresh(); },
-  retry: () => { S = copy(check); R.scene(); R.fall = null; go(''); save(); U.quiet(); hello(); },
+  retry: () => { S = copy(check); G.useMap(S); R.scene(); R.fall = null; go(''); save(); U.quiet(); hello(); },
   next: () => { G.nextDay(S); go(''); checkpoint(); hello(); },
   tab: b => { U.setTab(b.dataset.k); U.dock(S); A.play('tap'); },
   bag: () => { if (screen !== '' || S.mode !== 'play') return; A.start(); open('bag'); U.bag(S, true); A.play('tap'); },
   toss: b => { if (!G.toss(S, b.dataset.from, b.dataset.k)) return; U.bag(S); A.play('swing'); save(); },
   leave: () => { go(''); save(); },
+  take: b => { if (!G.take(S, +b.dataset.k)) return; A.play('pick'); looted(); },
+  takeall: () => { if (G.takeAll(S)) A.play('pick'); looted(); },
+  lootclose: () => shut(),
   mute: b => setMute(b.getAttribute('aria-pressed') !== 'true'),
   yes: () => { const f = onYes; onYes = null; trail.pop(); f(); },
   slotsave: () => { open('slots'); showSlots(true); },
@@ -96,7 +99,11 @@ const DO = {
     if (saved && S.mode !== 'dead') confirm_('Dein laufendes Spiel wird durch diesen Spielstand ersetzt.', 'Laden', load); else load();
   },
 };
-const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
+// Beutefenster: geht von allein auf, sobald S.look gesetzt ist, und zu, wenn alles genommen ist
+function look() { go('loot'); mute_(350); U.loot(S); const t = Math.max(-1, ...S.look.items.filter(q => q.k in G.ARMS).map(q => q.tier | 0)); A.play(t > 1 ? 'blue' : t >= 0 ? 'build' : 'good'); }
+function looted() { save(); if (S.look.items.length) U.loot(S); else shut(); }
+function shut() { G.closeLook(S, ev); go(''); mute_(200); save(); }
+const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), ruin: k => G.clearRuin(S, k, ev), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (performance.now() < deaf) { mute_(700); return; } // wer weitertippt, verlängert die Sperre
@@ -105,9 +112,9 @@ document.addEventListener('click', e => {
   if (DO[d]) DO[d](b);
   else if (HARBOR_ACTIONS[d]) {
     if (!HARBOR_ACTIONS[d](k)) return;
-    const built = { up: G.UPGRADES, hup: G.HARBOR_UPGRADES, gup: G.GEAR }[d];
-    A.play(built ? 'build' : d === 'sleep' ? 'dawn' : 'tap');
-    if (d === 'sleep') go('dawn'); else U.dock(S, built ? `${built[k].name} ausgebaut.` : '');
+    const built = { up: G.UPGRADES, hup: G.HARBOR_UPGRADES, gup: G.GEAR }[d], done = built ? built[k].name + (built === G.HARBOR_UPGRADES && S.hafen[k] === 1 && k !== 'licht' ? ' gebaut.' : ' ausgebaut.') : { raft: 'Ponton gebaut. Dort ist jetzt Platz für ein Gebäude.', story: 'Stockwerk gebaut. Dort ist jetzt Platz für ein Gebäude.', ruin: 'Der Platz ist frei.' }[d];
+    A.play(done ? 'build' : d === 'sleep' ? 'dawn' : 'tap');
+    if (d === 'sleep') go('dawn'); else U.dock(S, done ?? '');
     save();
   }
 });
@@ -156,7 +163,7 @@ for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventLi
 const CODES = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
 addEventListener('keydown', e => {
   if (CODES[e.code]) { keys[CODES[e.code]] = 1; if (!screen) e.preventDefault(); }
-  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (['pause', 'help', 'options', 'bag', 'slots', 'confirm'].includes(screen)) back(); return; }
+  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (screen === 'loot') shut(); else if (['pause', 'help', 'options', 'bag', 'slots', 'confirm'].includes(screen)) back(); return; }
   if (!e.repeat && (e.code === 'KeyI' || e.code === 'Tab') && (screen === '' || screen === 'bag')) { e.preventDefault(); if (screen) back(); else DO.bag(); return; }
   if (e.repeat || screen) return;
   if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); held.act = true; if (!S.in && $('act').hidden) { held.arm = true; arm(); } else act(); }
@@ -179,10 +186,7 @@ function effects() {
     if (e.k === 'whack') { R.burst(e.x, e.y, 9, ['#7a2a22', '#a9b886', '#5c7154'], 110, 4, 0.5); R.shake = 0.35; }
     if (e.k === 'gun') { R.shake = 0.3; R.bolts.push({ ...e, t: 0, c: '#ffe9a8' }); R.burst(e.x, e.y, 4, ['#ffd58a', '#fff3cf'], 90, 3, 0.18); }
     if (e.k === 'empty') R.say(e.x, e.y - 26, 'Munition leer', '#ffb489');
-    if (e.k === 'pick') {
-      const blue = e.item.endsWith('+'), gear = blue || G.ARMS[e.item] || e.item === 'tasche', t = e.item === 'verband' ? '+35 Leben' : e.item === 'tasche' ? 'Tasche: 2 Plätze mehr im Rucksack!' : gear ? `${U.NAME[e.item]} gefunden!` : `+${e.n} ${U.NAME[e.item]}`;
-      R.say(e.x, e.y - 12, t, blue ? '#8fd0ff' : gear ? '#ffd58a' : e.item === 'verband' ? '#8fe0bd' : undefined); R.burst(e.x, e.y, blue ? 44 : gear ? 26 : 8, blue ? ['#8fd0ff', '#3f8fe0', '#eaf6ff'] : ['#ffe9a8', '#e3bd55', '#fffbe8'], gear ? 110 : 60, 3, blue ? 1 : 0.6); if (gear) A.play(blue ? 'blue' : 'build'); if (blue) U.alarm(U.NAME[e.item], 'Blaue Waffe: trifft um die Hälfte härter und schneller.', e.item.slice(0, -1), 'blue');
-    }
+    if (e.k === 'pick') { const heal = e.item === 'verband'; R.say(e.x, e.y - 12, heal ? '+35 Leben' : `+${e.n} ${U.NAME[e.item]}`, heal ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 8, ['#ffe9a8', '#e3bd55', '#fffbe8'], 60, 3, 0.6); }
     if (e.k === 'sighted') U.alarm('Piraten wurden gesichtet!', 'Achtung, beschütze dein Lager.');
     if (e.k === 'raid') U.alarm('Die Piraten greifen an!', 'Sie wollen dein Lager am Hafen plündern.');
     if (e.k === 'knock') { R.shake = 0.4; R.say(e.x, e.y - 20, 'Etwas hämmert an der Tür!', '#ffb489'); }
@@ -192,14 +196,18 @@ function effects() {
     if (e.k === 'splat') { R.burst(e.x, e.y, 12, ['#b9d24a', '#6d8a2c', '#dff08a'], 90, 4, 0.6); R.splat(e.x, e.y); }
     if (e.k === 'thud') { R.shake = 1; R.burst(e.x, e.y, 16, ['#8d8a78', '#c9c1a0', '#5a564a'], 100, 5, 0.8); }
     if (e.k === 'tear') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#7a2a22', '#a8432c', '#8b9c70'], 170, 6, 0.9); R.say(e.x, e.y - 24, 'Einer reißt sich los!', '#ffb489'); }
-    if (e.k === 'bossdead') { R.shake = 1.3; R.burst(e.x, e.y, 70, ['#7a2a22', '#a8432c', '#8b9c70', '#3f4a45', '#8fd0ff'], 200, 8, 1.4); R.ring(e.x, e.y, 130, '#8fd0ff'); U.alarm('Knäuel besiegt!', 'Die Truhe mit der blauen Beute ist frei.', 'truhe', 'blue'); }
+    if (e.k === 'bossdead') { R.shake = 1.3; R.burst(e.x, e.y, 70, ['#7a2a22', '#a8432c', '#8b9c70', '#3f4a45', '#8fd0ff'], 200, 8, 1.4); R.ring(e.x, e.y, 130, '#8fd0ff'); U.alarm('Knäuel besiegt!', 'Die Truhe mit der seltenen Beute ist frei.', 'truhe', 'blue'); }
     if (e.k === 'slain' && e.kind !== 'knaeuel') R.mark({ x: e.x, y: e.y, kind: e.kind, v: Math.floor(Math.random() * 6), a: Math.random() * 6.3 });
     if (e.k === 'slain') R.burst(e.x, e.y, 20, ['#7a2a22', '#8b9c70', '#3f4a45'], 120, 6, 0.8);
     if (e.k === 'bite') { R.shake = 0.8; R.burst(e.x, e.y, 10, ['#c9402a', '#7a2a22'], 100, 4, 0.5); }
     if (e.k === 'chomp') { R.shake = 1.2; R.burst(e.x, e.y, 18, ['#b58a5a', '#d5e2cf', '#a8432c'], 140, 6, 0.8); }
+    if (e.k === 'spew') R.burst(e.x, e.y, 10, ['#b9d24a', '#6d8a2c', '#dff08a'], 100, 4, 0.5);
+    if (e.k === 'slimed') { R.shake = 0.7; R.burst(e.x, e.y, 26, ['#b9d24a', '#6d8a2c', '#dff08a'], 130, 6, 0.9); }
+    if (e.k === 'plop') { R.burst(e.x, e.y, 7, ['#b9d24a', '#6d8a2c'], 60, 4, 0.6); R.ring(e.x, e.y, 30, '#b9d24a', 0.9); }
+    if (e.k === 'haul') R.fall = { i: e.i, t: 2, gone: 1 };
     if (e.k === 'lunge') R.burst(e.x, e.y, 10, ['#d5e2cf', '#8fb5a6'], 110, 5, 0.6);
     if (e.k === 'erupt') { R.shake = 1; R.burst(e.x, e.y, 40, ['#d5e2cf', '#8fb5a6', '#8f3d52'], 190, 7, 1); R.ring(e.x, e.y, 130); }
-    if (e.k === 'slayn') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#3a6a68', '#c9603f', '#d5e2cf'], 150, 7, 1.3); R.say(e.x, e.y, e.kraken ? 'Krake vertrieben!' : 'Seeschlange erlegt!', '#8fe0bd'); }
+    if (e.k === 'slayn') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#3a6a68', '#c9603f', '#d5e2cf'], 150, 7, 1.3); R.say(e.x, e.y, e.kraken ? 'Krake vertrieben!' : { spucker: 'Spuckerschlange erlegt!', brut: 'Brut erlegt!' }[e.kind] ?? 'Seeschlange erlegt!', '#8fe0bd'); }
     if (e.k === 'loot') { const n = {}; e.got.forEach(k => n[k] = (n[k] || 0) + 1); for (const k in n) R.say(e.x, e.y, k === 'verband' ? '+35 Leben' : `+${n[k]} ${G.ITEMS[k]}`, k === 'verband' ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 14, ['#d5e2cf', '#8fb5a6'], 80, 4); R.ring(e.x, e.y, 60); }
     if (e.k === 'good') R.burst(b.x, b.y, 6, ['#ffe9a8', '#d5e2cf'], 60, 3, 0.5);
     if (e.k === 'miss') R.shake = 0.35;
@@ -208,7 +216,9 @@ function effects() {
     if (e.k === 'clean') { R.shake = 0.7; R.burst(e.x, e.y, 34, ['#b8622a', '#f0c987', '#5a3216'], 120, 7, 1.1); U.alarm(e.boss || e.more ? 'Etage gesäubert' : 'Haus gesäubert', e.boss ? S.ammo > 0 && (S.arms.pistole || S.arms.gewehr) ? 'Der Durchgang ist frei. Dahinter bewegt sich etwas Großes!' : 'Dahinter wartet etwas Großes. Ohne Schusswaffe hast du kaum eine Chance. Du kannst umkehren und später wiederkommen.' : e.more ? 'Such alles ab und nimm die Treppe nach oben.' : e.end ? 'Der Durchgang zum Endraum ist frei.' : 'Hier kommt nichts mehr nach.', 'brechstange', e.boss ? 'nox' : 'day'); }
     if (e.k === 'treasure') { R.shake = 0.4; R.burst(e.x, e.y, 40, ['#ffe9a8', '#e3bd55', '#fffbe8'], 150, 4, 0.9); R.ring(e.x, e.y, 90, '#ffe9a8'); }
     if (e.k === 'rumble') { R.shake = 1; R.say(me.x, me.y - 30, 'Das Haus bröckelt. Raus hier!', '#ffb489'); }
-    if (e.k === 'collapse') { R.fall = { i: e.i, t: 0 }; U.alarm(e.n < e.all ? 'Haus geschafft' : 'Die Stadt ist sauber!', e.n < e.all ? `Es stürzt ein und bleibt sauber. ${e.n} von ${e.all} Häusern.` : `Alle ${e.all} Häuser sind geschafft.`, 'brechstange', 'day'); }
+    if (e.k === 'collapse' && e.gone) { R.fall = { i: e.i, t: 0, gone: 1 }; setTimeout(() => A.play('sink'), 1500); }
+    if (e.k === 'collapse' && e.gone && e.n < e.all) U.alarm('Das Haus versinkt!', `Es verschwindet im Meer und macht Platz. ${e.n} von ${e.all} Häusern.`, 'brechstange', 'day');
+    else if (e.k === 'collapse') { R.fall ??= { i: e.i, t: 0 }; U.alarm(e.n < e.all ? 'Haus geschafft' : 'Die Stadt ist sauber!', e.n < e.all ? `Es stürzt ein und bleibt sauber. ${e.n} von ${e.all} Häusern.` : `Alle ${e.all} Häuser sind geschafft.`, 'brechstange', 'day'); }
     if (e.k === 'aboard') R.say(b.x, b.y - 14, e.rest ? `Schiff voll, ${e.rest} im Rucksack` : `${e.n} ${e.n === 1 ? 'Teil' : 'Teile'} aufs Schiff`, e.rest ? '#ffb489' : '#8fe0bd');
     if (e.k === 'stow') R.fly.push({ x: b.x, y: b.y, k: e.item, t: 0, i: e.n });
     if (e.k === 'unloaded') {
@@ -263,6 +273,7 @@ function tick(dt) {
     if (kx || ky) { const l = Math.hypot(kx, ky); i = { x: kx / l, y: ky / l }; }
     repeat();
     if (dt) G.step(S, i, dt, ev);
+    if (S.look && S.mode === 'play') look();
     if ((saveT += dt) > 4) { saveT = 0; save(); }
     A.engine(S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, G.dark(S.t), S.in ? 'haus' : G.isNight(S) ? 'nacht' : 'tag');
   } else A.engine(0, G.dark(S.t), S.in && screen !== 'title' ? 'haus' : G.isNight(S) ? 'nacht' : 'tag');

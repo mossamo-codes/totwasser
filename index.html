@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Totwasser</title>
-<meta name="claude:search" content="Totwasser ist ein Survival-Spiel fürs Handy, gesehen von oben: Mit einem Bergungsboot durch eine überflutete Stadt fahren, Vorräte bergen, das Boot im Hafen ausbauen, in Häusern Zombies bekämpfen und nachts Seemonster vertreiben, dazu Überfälle durch Piraten. Kantig gemalter, düsterer Look. Browser game, boat, zombie survival, ähnlich wie Dredge.">
+<meta name="claude:search" content="Totwasser ist ein Survival-Spiel fürs Handy, gesehen von oben: Mit einem Bergungsboot durch eine überflutete Stadt fahren, Vorräte bergen, das Boot im Hafen ausbauen, in Häusern Zombies bekämpfen und nachts tote Seeschlangen vertreiben, dazu Überfälle durch Piraten. Kantig gemalter, düsterer Look. Browser game, boat, zombie survival, ähnlich wie Dredge.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14272c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,6 +47,16 @@
   <symbol id="u-h-licht" viewBox="0 0 48 48"><path fill="#ffeeb0" opacity=".35" d="M24 14 2 2v26zM24 14 46 2v26z"/><path fill="#3a4240" d="M20 20h8l4 26H16z"/><path fill="#6f7b79" d="M20 20h8L17 40z"/><path fill="#4a4130" d="M15 7h18v14H15z"/><path fill="#ffeeb0" d="M18 10h12v8H18z"/></symbol>
   <symbol id="u-h-turm" viewBox="0 0 48 48"><path fill="#4c3826" d="M12 22h5l-4 24H8zM31 22h5l4 24h-5zM12 32h24v3H12z"/><path fill="#93693f" d="M8 14h32v11H8z"/><path fill="#c4945a" d="M8 14h32L8 21z"/><path fill="#e8dcb4" d="m22 11 16-6 4-3-1 5-17 8z"/><path fill="#2f3a3c" d="M18 7h9v8h-9z"/></symbol>
   <symbol id="u-h-trupp" viewBox="0 0 48 48"><path fill="#4f6a63" d="M2 30h44l-8 12H10z"/><path fill="#8fb5a6" d="M2 30h44L9 38z"/><path fill="#c9603f" d="M9 18h11v12H9z"/><path fill="#d9a57c" d="M10 9h9v9h-9z"/><path fill="#e3bd55" d="M27 18h11v12H27z"/><path fill="#8a5d43" d="M28 9h9v9h-9z"/><path fill="#7a2a1c" d="M9 7h11v4H9z"/></symbol>
+  <symbol id="u-tank" viewBox="0 0 48 48"><path fill="#7a2a1c" d="M8 14h26v30H8z"/><path fill="#c9502f" d="M8 14h26L8 38z"/><path fill="#4a3324" d="M12 6h12v8H12z"/><path fill="#e3bd55" d="M34 20h6v16h-3V24h-3z"/><path fill="#5f1f16" d="m14 22 14 14-3 3-14-14z"/></symbol>
+  <symbol id="u-ramme" viewBox="0 0 48 48"><path fill="#4c5553" d="M4 14h16v20H4z"/><path fill="#8d9994" d="M4 14h16L4 28z"/><path fill="#2f3a3c" d="m20 12 26 12-26 12z"/><path fill="#c9d2c6" d="m20 12 26 12-26 1z"/><path fill="#a8432c" d="M8 18h4v12H8z"/></symbol>
+  <symbol id="u-h-kran" viewBox="0 0 48 48"><path fill="#4a4130" d="M14 40h18v6H14z"/><path fill="#7a5a1c" d="M20 12h7v30h-7z"/><path fill="#e3bd55" d="M20 12h4v30h-4z"/><path fill="#b98c2b" d="M4 8h40v6H4z"/><path fill="#e3bd55" d="M4 8h40L4 12z"/><path fill="#2f3533" d="M4 12h8v9H4z"/><path fill="#d8cda9" d="M39 14h2v14h-2z"/><path fill="#7f5a34" d="M34 28h12v9H34z"/><path fill="#c4945a" d="M34 28h12l-12 7z"/></symbol>
+  <symbol id="u-h-werkstatt" viewBox="0 0 48 48"><path fill="#4a524e" d="M4 20h40v26H4z"/><path fill="#6f7a74" d="M4 20 24 6l20 14z"/><path fill="#9aa69e" d="M4 20 24 6v14z"/><path fill="#1a2224" d="M12 26h24v20H12z"/><path fill="#e3bd55" d="M14 38h20v3H14z"/><path fill="#c9d2c6" d="m18 28 4 4-2 3 8 6 3-3-7-8 1-4-4 1z"/></symbol>
+  <symbol id="u-h-destille" viewBox="0 0 48 48"><path fill="#8d5638" d="M8 20c0-12 20-12 20 0v18H8z"/><path fill="#d58a55" d="M8 20c0-12 13-11 15-6L8 34z"/><path fill="none" d="M18 11c4-10 20-6 20 8v12" stroke="#d58a55" stroke-width="4"/><path fill="#9c3524" d="M32 30h12v15H32z"/><path fill="#d9653f" d="M32 30h12L32 41z"/><path fill="#d9653f" d="m10 46 4-9 4 5 4-6 4 10z"/><path fill="#ffd58a" d="m14 46 3-4 3 4z"/></symbol>
+  <symbol id="u-h-garten" viewBox="0 0 48 48"><path fill="#6b4a2f" d="M4 30h40v14H4z"/><path fill="#93693f" d="M4 30h40L4 39z"/><path fill="#3c5140" d="M8 30c-4-12 6-16 8-8 2-14 12-14 12-2 4-10 14-4 12 10z"/><path fill="#7f9a4d" d="M10 28c-2-8 4-10 6-4 2-10 8-10 8 0z"/><path fill="#c9402a" d="M30 20h5v5h-5zm-12 4h4v4h-4z"/></symbol>
+  <symbol id="u-h-presse" viewBox="0 0 48 48"><path fill="#2f3a3c" d="M6 34h36v10H6z"/><path fill="#6f7b79" d="M6 34h36L6 41z"/><path fill="#4c5553" d="M10 6h8v28h-8zM10 6h24v7H10z"/><path fill="#8d9994" d="M26 13h6v10h-6z"/><path fill="#e3bd55" d="m22 34v-6l3-4 3 4v6zm8 0v-6l3-4 3 4v6z"/></symbol>
+  <symbol id="u-h-palisade" viewBox="0 0 48 48"><path fill="#4c3826" d="M4 16 9 8l5 8v30H4zm15 0 5-8 5 8v30H19zm15 0 5-8 5 8v30H34z"/><path fill="#93693f" d="m4 16 5-8v38H4zm15 0 5-8v38h-5zm15 0 5-8v38h-5z"/><path fill="#6b7674" d="M2 24h44v3H2zM2 36h44v3H2z"/></symbol>
+  <symbol id="u-h-ponton" viewBox="0 0 48 48"><path fill="#4c3826" d="M3 22h42v12H3z"/><path fill="#a57e53" d="M3 14h42v12H3z"/><path fill="#c4945a" d="M3 14h42L3 21z"/><path fill="#4c3826" d="M13 14h2v12h-2zm10 0h2v12h-2zm10 0h2v12h-2z"/><path fill="#4f6a63" d="M7 32h9v9H7zm13 0h9v9h-9zm13 0h9v9h-9z"/><path fill="#8fb5a6" d="M2 40h44v3H2z"/></symbol>
+  <symbol id="u-h-stock" viewBox="0 0 48 48"><path fill="#4c3826" d="M8 22h4v24H8zm28 0h4v24h-4zM14 6h3v14h-3zm17 0h3v14h-3z"/><path fill="#93693f" d="M4 20h40v7H4zM10 4h28v6H10z"/><path fill="#c4945a" d="M4 20h40L4 24zM10 4h28l-28 4z"/><path fill="#e8dcb4" d="m22 40v-6h-4l6-7 6 7h-4v6z"/></symbol>
   <symbol id="u-licht" viewBox="0 0 48 48"><path fill="#ffeeb0" opacity=".45" d="M20 22 48 4v38z"/><path fill="#4a4130" d="M6 14h12l6 4v10l-6 4H6z"/><path fill="#8a7a55" d="M6 14h12l6 4L6 25z"/><path fill="#ffeeb0" d="m24 16 4-3v20l-4-3z"/><path fill="#2f3a3c" d="M10 32h6v12h-6z"/></symbol>
 </svg>
 
@@ -74,9 +84,8 @@
 <div id="stick" hidden><i id="knob"></i></div>
 
 <section class="sheet" id="title">
-
   <h1>Totwasser</h1>
-  <b id="alpha">Alpha 1.1</b>
+  <b id="alpha">Alpha 2</b>
   <p>In den Häusern warten die Toten. Und nachts gehört das Wasser etwas anderem.</p>
   <div class="btns">
     <button class="main" id="cont" data-do="cont" hidden>Weiterspielen<small id="contsub"></small></button>
@@ -96,6 +105,7 @@
   <div id="care" class="row two"></div>
   <div id="tabs"></div>
   <div id="kit" class="kit" hidden></div>
+  <p id="shop" hidden></p>
   <div id="ups"></div>
 </section>
 
@@ -103,6 +113,11 @@
   <header><h2>Inventar</h2><button class="main" data-do="back">Schließen</button></header>
   <div id="bags"></div>
   <div id="bagkit" class="kit"></div>
+</section>
+<section class="sheet card small mid" id="loot" hidden>
+  <h2 id="loott"></h2><p id="lootp" role="status"></p>
+  <div id="lootlist"></div>
+  <div class="btns"><button class="main" id="takeall" data-do="takeall">Alles nehmen</button><button data-do="lootclose">Weiter</button></div>
 </section>
 <section class="sheet card small" id="dawn" hidden>
   <h2 id="dawnt"></h2><p>Mit dem ersten Licht wird das Wasser ruhig. Die Strömung hat neue Vorräte angespült, und auch die Häuser lohnen sich wieder.</p>
@@ -150,11 +165,14 @@
     <dt>Bewegen</dt><dd>Daumen auflegen und ziehen, am Rechner WASD oder Pfeiltasten</dd>
     <dt>Handeln</dt><dd>Gelbe Taste oder Leertaste: bergen, reingehen, kämpfen, ausladen. Gedrückt halten schlägt und schießt weiter.</dd>
     <dt>Waffe</dt><dd>Taste darüber oder Q: im Haus die Waffe wechseln, auf dem Boot die Harpune abfeuern</dd>
-    <dt>Häuser</dt><dd>Wehen Sporen aus der Tür, hausen dort noch Zombies. Besiegst du alle, ist das Haus gesäubert und der Endraum mit der großen Truhe geht auf. Hast du alles geholt, stürzt das Haus hinter dir ein und bleibt für immer sauber. Was glitzert, kannst du durchsuchen: einfach davor stehen bleiben. Zombies lassen Waffen, Munition und Material fallen. Nachts sind die Zombies stärker und schneller, und durch die Tür kommen neue nach.</dd>
-    <dt>Hausgrößen</dt><dd>Kleine Häuser sind schnell erledigt. Große haben drei Etagen, und ganz oben bewacht ein Knäuel aus verwachsenen Zombies eine blaue Waffe.</dd>
+    <dt>Häuser</dt><dd>Wehen Sporen aus der Tür, hausen dort noch Zombies. Besiegst du alle, ist das Haus gesäubert und der Endraum mit der großen Truhe geht auf. Hast du alles geholt, stürzt das Haus hinter dir ein und bleibt für immer sauber. Jedes vierte versinkt sogar ganz. Was glitzert, kannst du durchsuchen: einfach davor stehen bleiben. Zombies lassen Waffen, Munition und Material fallen. Nachts sind die Zombies stärker und schneller, und durch die Tür kommen neue nach.</dd>
+    <dt>Beute</dt><dd>Öffnest du eine Kiste oder findest du eine Waffe, hält das Spiel an. Tippe an, was du mitnehmen willst.</dd>
+    <dt>Waffenfarben</dt><dd>Von schwach bis stark: Weiß, Grün, Blau, Lila, Orange und Platin. Die besten bewachen die Knäuel in den großen Häusern.</dd>
+    <dt>Hausgrößen</dt><dd>Kleine Häuser sind schnell erledigt, mittlere haben mehr Räume und mehr Zombies. Große haben drei Etagen, und ganz oben bewacht ein Knäuel aus verwachsenen Zombies eine Waffe, die mindestens blau ist.</dd>
     <dt>Gegner</dt><dd>Läufer kommen direkt auf dich zu. Spucker halten Abstand, weich dem Schleim aus und geh nah heran. Brocken sind langsam, treffen aber hart. Leuchtet etwas rot auf, geh weg.</dd>
-    <dt>Nacht</dt><dd>Der Abend wird angekündigt, dann bleibt noch etwas Zeit. Der Scheinwerfer vertreibt die Seeschlange mit der Zeit. Ihren Angriff bricht nur ein Harpunentreffer ab. Fahr aus dem Ring, wenn der Krake kommt. </dd>
+    <dt>Nacht</dt><dd>Der Abend wird angekündigt, dann bleibt noch etwas Zeit. Der Scheinwerfer vertreibt die Seeschlange mit der Zeit. Ihren Angriff bricht nur ein Harpunentreffer ab. Manche Schlangen spucken Schleim, der das Boot bremst: Fahr quer zu ihnen. Die kleine Brut kommt im Schwarm. Fahr aus dem Ring, wenn der Krake kommt.</dd>
     <dt>Hafen</dt><dd>Innerhalb der Bojen greift dich kein Monster an, nur Piraten kommen bei einem Überfall. Halte am Kai, dann wird von allein ausgeladen.</dd>
+    <dt>Plattform</dt><dd>Am Anfang ist der Hafen fast leer. Ein Kran repariert dein Boot, eine Werkstatt macht Ausbauten billiger und schaltet neue frei. Jedes Gebäude braucht einen Bauplatz. Mehr Platz schaffen Pontons auf dem Wasser und Stockwerke in die Höhe. Steht am Hafen ein Haus im Weg, räum es leer: Es versinkt vielleicht, sonst holt ein Kran der Stufe 2 die Ruine weg.</dd>
     <dt>Inventar</dt><dd>Leiste oben antippen, am Rechner I. Im Haus zählt der Rucksack, am Boot wandert alles aufs Schiff. Was du nicht brauchst, kannst du wegwerfen.</dd>
     <dt>Pause</dt><dd>Escape oder die Taste oben rechts</dd>
   </dl>

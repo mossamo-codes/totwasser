@@ -65,16 +65,18 @@ const hat = () => part('hut', 30, 30, (g, r) => {
   for (const a of [-0.9, 0, 0.9]) curve(g, 'rgba(110,70,14,.65)', 0.7, [-7.4, Math.sin(a) * 2], [-2, Math.sin(a) * 4.6], [4.2, Math.sin(a) * 5]); curve(g, 'rgba(80,48,8,.7)', 0.8, [4.4, -3.2], [6, 0], [4.4, 3.2]);
 });
 const STEEL = ['#8d9994', '#a9b4ac', '#c9d2c6', '#e8dcb4'];
-const weaponArt = (k, sharp, blue) => part(['w', k, sharp, blue ? 1 : 0].join('-'), 72, 30, (g, r) => { // Griff bei 0, zeigt nach rechts
-  const steel = blue ? '#5fb2f5' : STEEL[sharp], edge = blue ? '#e2f4ff' : '#f4f6ea', dark = blue ? '#1c4f86' : '#3d4845', wood = blue ? '#2b3f55' : '#8a6039', form = (c, pts, o) => solid(g, r, () => poly(g, pts), c, { R: 16, grain: 12, x: 10, ...o });
+// Farbstufen: Klinge, Schneide, Schatten, Griff
+const HUES = [null, ['#63a94e', '#d6f5c4', '#2c5a24', '#5a4a2a'], ['#5fb2f5', '#e2f4ff', '#1c4f86', '#2b3f55'], ['#a56be0', '#efdcff', '#4d2480', '#3b2c4a'], ['#f0902e', '#ffe7c0', '#8a3f0c', '#4a2c1a'], ['#a9ecff', '#ffffff', '#4f93ad', '#3a5560']];
+const weaponArt = (k, sharp, tier) => part(['w', k, sharp, tier | 0].join('-'), 72, 30, (g, r) => { // Griff bei 0, zeigt nach rechts
+  const hue = HUES[tier | 0], steel = hue?.[0] ?? STEEL[sharp], edge = hue?.[1] ?? '#f4f6ea', dark = hue?.[2] ?? '#3d4845', wood = hue?.[3] ?? '#8a6039', form = (c, pts, o) => solid(g, r, () => poly(g, pts), c, { R: 16, grain: 12, x: 10, ...o });
   if (k === 'messer') { form(wood, [[-3, -1.8], [6, -2], [6, 2], [-3, 1.8]]); form(dark, [[6, -3.2], [8, -3.2], [8, 3.2], [6, 3.2]]); form(steel, [[8, -2.3], [18, -2], [23, 1.2], [8, 2.2]]); line(g, edge, 0.8, [[8.5, 1.7], [16, 1.6], [22, 1]]); for (const x of [0, 3]) { g.fillStyle = '#d8b25a'; g.fillRect(x, -0.5, 1, 1); } }
   else if (k === 'brechstange') { form('#5b6967', [[-3, -1.4], [24, -1.4], [29, -6.5], [31.5, -4.4], [26, 1.4], [-3, 1.4]]); line(g, '#b9c6bf', 0.7, [[-2, -0.6], [24.4, -0.6], [29.4, -5.4]]); line(g, '#a8432c', 2.4, [[2, 0], [9, 0]]); }
   else if (k === 'axt') { form(wood, [[-4, -1.6], [25, -1.4], [25, 1.4], [-4, 1.6]]); for (const x of [0, 4, 8]) line(g, 'rgba(30,16,6,.6)', 0.6, [[x, -1.4], [x + 2, 1.4]]); form(steel, [[17, -1.8], [25.5, -1.8], [26, 1.8], [17, 1.8]]); form(steel, [[17.6, -1.6], [24.6, -1.6], [28.6, -9 - sharp], [22, -10.6 - sharp], [14.4, -8.4 - sharp]]); line(g, edge, 1.1, [[14.6, -8.2 - sharp], [22, -10.2 - sharp], [28.4, -8.8 - sharp]]); }
-  else if (k === 'pistole') { form('#23292b', [[1, -2.3], [16, -2.3], [16, 1.9], [1, 1.9]]); line(g, blue ? '#5fb2f5' : '#7b8886', 1.1, [[2, -1.3], [15.4, -1.3]]); for (const x of [2.6, 3.8, 5]) line(g, '#0c1012', 0.5, [[x, -2], [x, 1.6]]); g.fillStyle = '#0c1012'; g.fillRect(15.2, -1, 1.6, 1.6); }
-  else { form(wood, [[-9, -2.4], [1, -2], [1, 2], [-9, 2.8]]); form('#23292b', [[0, -2.6], [17, -2.6], [17, 2.4], [0, 2.4]]); form('#39433f', [[17, -1.9], [25, -1.7], [25, 1.7], [17, 1.9]]); line(g, '#15191b', 1.8, [[25, 0], [32, 0]]); line(g, blue ? '#5fb2f5' : '#7b8886', 1, [[1, -1.7], [24, -1.3]]); form('#15191b', [[8, 2], [12, 2], [13.4, 8], [9.6, 8.4]]); form('#15191b', [[5, -4.6], [12, -4.6], [12, -2.4], [5, -2.4]]); g.fillStyle = '#8fe0bd'; g.fillRect(11.4, -4.2, 0.9, 1.4); }
+  else if (k === 'pistole') { form('#23292b', [[1, -2.3], [16, -2.3], [16, 1.9], [1, 1.9]]); line(g, hue?.[0] ?? '#7b8886', 1.1, [[2, -1.3], [15.4, -1.3]]); for (const x of [2.6, 3.8, 5]) line(g, '#0c1012', 0.5, [[x, -2], [x, 1.6]]); g.fillStyle = '#0c1012'; g.fillRect(15.2, -1, 1.6, 1.6); }
+  else { form(wood, [[-9, -2.4], [1, -2], [1, 2], [-9, 2.8]]); form('#23292b', [[0, -2.6], [17, -2.6], [17, 2.4], [0, 2.4]]); form('#39433f', [[17, -1.9], [25, -1.7], [25, 1.7], [17, 1.9]]); line(g, '#15191b', 1.8, [[25, 0], [32, 0]]); line(g, hue?.[0] ?? '#7b8886', 1, [[1, -1.7], [24, -1.3]]); form('#15191b', [[8, 2], [12, 2], [13.4, 8], [9.6, 8.4]]); form('#15191b', [[5, -4.6], [12, -4.6], [12, -2.4], [5, -2.4]]); g.fillStyle = '#8fe0bd'; g.fillRect(11.4, -4.2, 0.9, 1.4); }
 });
 const SCALE = 1.24;
-export function man(g, m, S, blue) {
+export function man(g, m, S, tier) {
   const { gear } = S, k = S.weapon, step = Math.sin(m.walk * 1.6), s = step * 5, sw = m.swing > 0 ? 1 - m.swing / 0.24 : -1, gun = k === 'pistole' || k === 'gewehr', kick = (m.recoil ?? 0) * 50, hold = m.search ? Math.sin(m.search.p * 30) * 2 : 0;
   g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.scale(SCALE, SCALE); shadow(g, 14, 14);
   put(g, boot('#2d302d'), 1 + s, -5); put(g, boot('#2d302d'), 1 - s, 5);
@@ -84,14 +86,14 @@ export function man(g, m, S, blue) {
   arm(g, [-1, -11], [6, -13], torch, 5.4, OIL, ['#4a3a2a', '#7d6248']);
   if (k !== 'gewehr') { g.fillStyle = '#15191b'; g.fillRect(11 + hold, -11.4, 9, 4); g.fillStyle = '#4c5a58'; g.fillRect(11 + hold, -11.4, 9, 1.2); g.fillStyle = '#2b3537'; g.fillRect(18 + hold, -12.2, 3, 5.6); g.fillStyle = '#fff3cf'; g.fillRect(20.4 + hold, -11.8, 1.2, 4.8); }
   g.save();
-  if (gun) { g.translate(-kick * 0.6, 0); arm(g, [-1, 11], [5, 12], [10, 6], 5.4, OIL, ['#4a3a2a', '#7d6248']); put(g, weaponArt(k, 0, blue), k === 'gewehr' ? 9 : 10, 5.4); }
-  else { const w = sw >= 0 ? lerp(1.35, -1.55, sw) : 0.3 + step * 0.06; g.translate(-1, 9); g.rotate(w); arm(g, [0, 2], [7, 4.4], [13, 0], 5.4, OIL, ['#4a3a2a', '#7d6248']); put(g, weaponArt(k, gear.axt, blue), 13, 0, -0.15 - (sw >= 0 ? 0.3 : 0)); }
+  if (gun) { g.translate(-kick * 0.6, 0); arm(g, [-1, 11], [5, 12], [10, 6], 5.4, OIL, ['#4a3a2a', '#7d6248']); put(g, weaponArt(k, 0, tier), k === 'gewehr' ? 9 : 10, 5.4); }
+  else { const w = sw >= 0 ? lerp(1.35, -1.55, sw) : 0.3 + step * 0.06; g.translate(-1, 9); g.rotate(w); arm(g, [0, 2], [7, 4.4], [13, 0], 5.4, OIL, ['#4a3a2a', '#7d6248']); put(g, weaponArt(k, gear.axt, tier), 13, 0, -0.15 - (sw >= 0 ? 0.3 : 0)); }
   g.restore();
   put(g, jacket()); if (gear.weste) put(g, vest(gear.weste)); put(g, hat(), 1, 0, -step * 0.05);
   g.restore();
   if (sw >= 0) { // Schwungspur
     g.save(); g.translate(m.x, m.y); g.rotate(m.a); const e = lerp(1.2, -1.2, sw), f = Math.min(1.2, e + 1.2);
-    for (let n = 0; n < 6; n++) { g.globalAlpha = 0.16 * (1 - sw); g.strokeStyle = blue ? '#a9dcff' : '#fffbe8'; g.lineWidth = 3 + n * 2.4; g.beginPath(); g.arc(0, 0, 44 - n * 1.6, e, lerp(e, f, 1 - n / 7)); g.stroke(); } g.restore();
+    for (let n = 0; n < 6; n++) { g.globalAlpha = 0.16 * (1 - sw); g.strokeStyle = HUES[tier | 0]?.[1] ?? '#fffbe8'; g.lineWidth = 3 + n * 2.4; g.beginPath(); g.arc(0, 0, 44 - n * 1.6, e, lerp(e, f, 1 - n / 7)); g.stroke(); } g.restore();
   }
 }
 

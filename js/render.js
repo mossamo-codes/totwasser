@@ -1,10 +1,12 @@
 // Zeichnet die Welt auf ein Canvas. Stil: kantige, matte Farbflächen wie mit dem Spachtel gemalt.
-import { world, W, H, HARBOR, TOWER, buildings, parks, pier, solids, ray, rng } from './world.js';
+import { world, W, H, HARBOR, buildings, parks, pier, solids, ray, rng } from './world.js';
 import { KRAKEN } from './sea.js';
 import { dark, lamp, DAY, genOn, speedOf, boatSize, lightR, zoneR, cleaned } from './game.js';
 
 import { TAU, clamp, lerp, mix, canvas, blob, slab, poly } from './paint.js';
 import { drawHouse, item } from './house-render.js';
+import { harbour, heights, CARGO_COLORS } from './dock-render.js';
+import { drawSerpent, serpentGlow, globs } from './sea-render.js';
 
 /* ---------- vorgezeichnete Teile ---------- */
 const S1 = 2; // Auflösung der Dächer
@@ -22,7 +24,8 @@ function roof(b) {
     g.fill();
   }
   g.globalAlpha = 1;
-  if (b.kind === 'church') { churchRoof(g, w, h, r); return c; }
+  if (b.kind === 'church') { churchRoof(g, w, h, r); grime(g, w, h, r); return c; }
+  if (b.size === 'klein' && world.cols > 5) { gable(g, w, h, r, ROOFS[b.hue]); grime(g, w, h, r); return c; }
 
   g.strokeStyle = lo; g.globalAlpha = 0.5; g.lineWidth = 1.5; // Fugen
   for (let x = 50 + r() * 20; x < w - 20; x += 55 + r() * 20) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x + r() * 4, h - 8); g.stroke(); }
@@ -114,7 +117,7 @@ function roof(b) {
       blob(g, x + (r() - 0.5) * 26, y + (r() - 0.5) * 26, 9, 7, 6, r, 0.4); g.fill();
     }
   }
-  grain(g, w, h);
+  grime(g, w, h, r); grain(g, w, h);
   for (const [x, y, x2, y2] of [[6, 0, 22, 0], [0, 6, 0, 22], [w - 6, 0, w - 16, 0], [0, h - 6, 0, h - 16]]) { const q = g.createLinearGradient(x, y, x2, y2); q.addColorStop(0, 'rgba(10,16,18,.42)'); q.addColorStop(1, 'rgba(10,16,18,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } // Schatten der Brüstung
   g.fillStyle = hi; g.fillRect(0, 0, w, 6); g.fillRect(0, 0, 6, h); // Brüstung, Licht von links oben
   g.fillStyle = lo; g.fillRect(0, h - 6, w, 6); g.fillRect(w - 6, 0, 6, h);
@@ -123,6 +126,26 @@ function roof(b) {
   return c;
 }
 
+// Kleines Wohnhaus: Satteldach mit Ziegeln, Schornstein und einem Loch
+function gable(g, w, h, r, [base, hi, lo]) {
+  const wide = w >= h, L = wide ? w : h, D = wide ? h : w; g.save(); if (!wide) { g.translate(w, 0); g.rotate(Math.PI / 2); }
+  g.fillStyle = hi; g.fillRect(0, 0, L, D / 2); g.fillStyle = base; g.fillRect(0, D / 2, L, D / 2);
+  for (let y = 0; y < D; y += 7) { const low = y >= D / 2; g.fillStyle = low ? 'rgba(12,16,18,.3)' : 'rgba(12,16,18,.2)'; g.fillRect(0, y, L, 1.3); for (let x = (y / 7 % 2) * 5; x < L; x += 10) { g.fillRect(x, y, 1, 7); if (r() < 0.22) { g.globalAlpha = 0.45; g.fillStyle = r() < 0.5 ? lo : hi; g.fillRect(x + 1, y + 1, 9, 6); g.globalAlpha = 1; g.fillStyle = low ? 'rgba(12,16,18,.3)' : 'rgba(12,16,18,.2)'; } } }
+  g.fillStyle = 'rgba(10,14,16,.35)'; g.fillRect(0, D / 2, L, 4); g.fillStyle = lo; g.fillRect(0, D / 2 - 3, L, 5); g.fillStyle = hi; g.fillRect(0, D / 2 - 3, L, 1.6);
+  const x = L * (0.2 + r() * 0.5), y = D * (r() < 0.5 ? 0.16 : 0.6); g.fillStyle = lo; blob(g, x + 12, y + 9, 17, 13, 9, r, 0.35); g.fill(); g.fillStyle = '#12191b'; blob(g, x + 12, y + 9, 13, 9, 8, r, 0.35); g.fill(); g.strokeStyle = '#6b4a2f'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x + 3 + k * 9, y); g.lineTo(x + 4 + k * 9, y + 18); g.stroke(); }
+  const cx = L * (x < L / 2 ? 0.76 : 0.14), cy = D * 0.3; g.fillStyle = 'rgba(8,14,16,.5)'; g.fillRect(cx + 5, cy + 6, 15, 15); g.fillStyle = '#6e4335'; g.fillRect(cx, cy, 15, 15); g.fillStyle = '#935a45'; g.fillRect(cx, cy, 15, 5); g.fillStyle = '#14191a'; g.fillRect(cx + 4, cy + 4, 7, 7);
+  g.fillStyle = 'rgba(255,240,205,.2)'; g.fillRect(0, 0, L, 1.6); g.fillStyle = 'rgba(8,14,16,.5)'; g.fillRect(0, D - 3, L, 3); g.restore(); weather(g, w, h, r, lo, hi); grain(g, w, h);
+}
+// Schmutz, Ruß und Pilzmatten machen die Dächer düster
+function grime(g, w, h, r) {
+  g.fillStyle = 'rgba(18,24,27,.24)'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2 + w * h / 9000; i++) { const x = r() * w, y = r() * h, q = 18 + r() * 40, f = g.createRadialGradient(x, y, 0, x, y, q); f.addColorStop(0, 'rgba(8,12,13,.42)'); f.addColorStop(1, 'rgba(8,12,13,0)'); g.fillStyle = f; g.fillRect(x - q, y - q, q * 2, q * 2); }
+  for (let i = 0; i < Math.floor(r() * 2.3); i++) { // Pilzmatte
+    const e = r() * 4 | 0, X = e < 2 ? r() * w : e === 2 ? 6 : w - 6, Y = e < 2 ? (e ? 6 : h - 6) : r() * h;
+    for (let k = 0; k < 11; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 21, x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d, q = 3 + r() * 5; g.fillStyle = '#3d2413'; blob(g, x + 1, y + 1.5, q * 1.15, q, 8, r, 0.25); g.fill(); g.fillStyle = ['#6b3f22', '#8a5a32', '#52301b'][k % 3]; blob(g, x, y, q, q * 0.85, 8, r, 0.25); g.fill(); if (k % 3 === 0) { g.fillStyle = '#b08a58'; blob(g, x - 0.6, y - 0.8, q * 0.4, q * 0.35, 7, r, 0.2); g.fill(); } }
+    g.strokeStyle = 'rgba(150,98,50,.5)'; g.lineWidth = 0.9; for (let k = 0; k < 7; k++) { const a = r() * TAU, l = 26 + r() * 26; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + Math.cos(a) * l * 0.5 + (r() - 0.5) * 14, Y + Math.sin(a) * l * 0.5 + (r() - 0.5) * 14, X + Math.cos(a) * l, Y + Math.sin(a) * l); g.stroke(); }
+  }
+}
 // Wind und Wetter: Risse, Flicken, Wasserränder, Moos, Laub und Kies auf den Dächern
 function weather(g, w, h, r, lo, hi) {
   g.lineCap = 'round';
@@ -189,19 +212,19 @@ function seabed() {
   g.scale(0.5, 0.5);
   g.fillStyle = '#2c4a4a'; g.fillRect(0, 0, W, H);
   g.globalAlpha = 0.16;
-  for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? '#1f393c' : '#3f6260'; blob(g, r() * W, r() * H, 30 + r() * 90, 14 + r() * 40, 6, r, 0.5, r()); g.fill(); }
+  for (let i = 0; i < W * H / 7600; i++) { g.fillStyle = r() < 0.5 ? '#1f393c' : '#3f6260'; blob(g, r() * W, r() * H, 30 + r() * 90, 14 + r() * 40, 6, r, 0.5, r()); g.fill(); }
   g.globalAlpha = 0.3; g.fillStyle = '#b9b48e'; // Fahrbahnmarkierung
-  for (let i = 0; i <= 5; i++) for (let y = 40; y < (world.edge ? 2240 : H); y += 62) g.fillRect(142 + i * 440, y, 7, 30);
-  for (let j = 0; j <= 5; j++) for (let x = 40; x < W; x += 62) g.fillRect(x, 130 + j * 420, 30, 7);
+  for (let i = 0; i <= world.cols; i++) for (let y = 40; y < (world.edge ? 2240 : H); y += 62) g.fillRect(142 + i * 440, y, 7, 30);
+  for (let j = 0; j < world.rows; j++) for (let x = 40; x < W; x += 62) g.fillRect(x, 130 + j * 420, 30, 7);
   for (let i = 0; i < 90; i++) { // versunkene Autos
-    const v = r() < 0.5, k = Math.floor(r() * 6);
+    const v = r() < 0.5, k = Math.floor(r() * (v ? world.cols + 1 : world.rows));
     const x = v ? 140 + k * 440 + (r() < 0.5 ? -34 : 34) : r() * W, y = v ? r() * (world.edge ? 2240 : H) : 130 + k * 420 + (r() < 0.5 ? -30 : 30);
     g.save(); g.translate(x, y); g.rotate((v ? Math.PI / 2 : 0) + (r() - 0.5) * 0.5);
     g.globalAlpha = 0.45; g.fillStyle = ['#7a4a3c', '#8c8a70', '#3b5c66', '#22353a'][Math.floor(r() * 4)]; g.fillRect(-24, -11, 48, 22);
     g.fillStyle = '#16282c'; g.fillRect(-12, -9, 8, 18); g.fillRect(8, -9, 7, 18); g.restore();
   }
   g.globalAlpha = 0.55; g.fillStyle = '#142a2e';
-  for (const b of solids) g.fillRect(b.x - 12, b.y - 10, b.w + 30, b.h + 34);
+  for (const b of [...buildings, pier]) g.fillRect(b.x - 12, b.y - 10, b.w + 30, b.h + 34);
   return c;
 }
 
@@ -223,7 +246,7 @@ function waves(seed, color) {
 function depth() {
   const n = 512, c = canvas(n, n), g = c.getContext('2d'), r = rng(8);
   for (let i = 0; i < 16; i++) {
-    const x = r() * n, y = r() * n, q = 60 + r() * 110, col = i % 2 ? '150,196,170' : '10,34,40';
+    const x = r() * n, y = r() * n, q = 60 + r() * 110, col = i % 2 ? '92,124,92' : '4,20,25';
     for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
       const f = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q);
       f.addColorStop(0, `rgba(${col},.5)`); f.addColorStop(1, `rgba(${col},0)`); g.fillStyle = f; g.fillRect(x + ox - q, y + oy - q, q * 2, q * 2);
@@ -248,7 +271,7 @@ function litter() {
     if (r() < 0.5) props.posts.push({ x: b.x - 13, y: b.y + b.h * (0.5 + r() * 0.5), tilt: (r() - 0.5) * 0.7, kind: r() < 0.7 ? 0 : 1 });
     if (r() < 0.42 && b.kind === 'block' && b.w > 110) b.fire = { x: b.x + b.w * (0.25 + r() * 0.5), y: b.y + b.h * (0.25 + r() * 0.5) };
   }
-  for (let i = 0; i < 130; i++) props.junk.push({ x: r() * W, y: r() * (world.edge ? 2520 : H), k: Math.floor(r() * 4), a: r() * 6.28, s: 0.7 + r() * 0.6 });
+  for (let i = 0; i < W * H / 46000; i++) props.junk.push({ x: r() * W, y: r() * (world.edge ? 2520 : H), k: Math.floor(r() * 6), a: r() * 6.28, s: 0.7 + r() * 0.6 });
 }
 
 const treeArt = () => [1, 2, 3].map(s => {
@@ -291,6 +314,8 @@ function boatArt(up) {
     const y = up.motor ? -8 + (16 / up.motor) * i : 0;
     g.fillStyle = '#2f3636'; g.fillRect(-31, y - 2.4, 8, 4.8); g.fillStyle = '#5a6462'; g.fillRect(-31, y - 2.4, 5, 2);
   }
+  if (up.ramme) { const q = 4 + up.ramme * 2.4; g.fillStyle = '#2f3a3c'; poly(g, [[14, -8 - up.ramme], [24, -5], [29 + q, 0], [24, 5], [14, 8 + up.ramme], [21, 0]]); g.fill(); g.fillStyle = '#98a39c'; poly(g, [[14, -8 - up.ramme], [24, -5], [29 + q, 0], [21, -1]]); g.fill(); g.fillStyle = '#7a2a1c'; g.fillRect(26, -0.8, q, 1.4); } // Rammsporn
+  for (let i = 0; i < (up.tank | 0); i++) { g.fillStyle = '#7a2a1c'; g.fillRect(-23, -8.5 + i * 6, 5, 5); g.fillStyle = '#c9502f'; g.fillRect(-23, -8.5 + i * 6, 5, 2); }
   if (up.harpune) { g.fillStyle = '#3a4240'; blob(g, 6, 0, 5, 5, 8, r, 0); g.fill(); }
   const L = 2.2 + up.licht * 0.9;
   g.fillStyle = '#4a4130'; blob(g, 17, 0, L + 1.6, L + 1.6, 7, r, 0); g.fill();
@@ -311,7 +336,6 @@ function banditArt() {
   return c;
 }
 
-const CARGO_COLORS = { holz: ['#7f5a34', '#b1824c'], schrott: ['#5a6462', '#98a39c'], technik: ['#2f6b5c', '#7fcfae'], kanister: ['#9c3524', '#d9653f'] };
 
 /* ---------- Renderer ---------- */
 export class Renderer {
@@ -332,7 +356,7 @@ export class Renderer {
     this.z = clamp(Math.sqrt(w * h) / 590, 0.72, 2.2);
     this.dark.width = Math.ceil(w / 2); this.dark.height = Math.ceil(h / 2);
     this.vig = this.g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.hypot(w, h) * 0.55);
-    this.vig.addColorStop(0, 'rgba(8,16,20,0)'); this.vig.addColorStop(1, 'rgba(8,16,20,.48)');
+    this.vig.addColorStop(0, 'rgba(8,16,20,0)'); this.vig.addColorStop(1, 'rgba(5,10,13,.74)');
   }
   burst(x, y, n, cols, sp = 60, size = 4, life = 0.8) {
     for (let i = 0; i < n && this.parts.length < 260; i++) {
@@ -343,10 +367,16 @@ export class Renderer {
   ring(x, y, r, c = '#bcd3c2', l = 1.4) { if (this.rings.length < 60) this.rings.push({ x, y, r, c, t: 0, l }); }
   say(x, y, s, c = '#f1e6c2') { this.texts.push({ x, y: y - (this.texts.length % 4) * 14, s, c, t: 0 }); }
 
+  // Dächer malen, bevor man sie sieht, höchstens eines je Bild
+  ready(cx, cy) {
+    let near = null, nd = 1100;
+    for (const b of buildings) { if (b.img || b.gone && !this.fall) continue; const d = Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy); if (d < nd) { nd = d; near = b; } }
+    if (near) near.img = roof(near);
+  }
   // Neue Karte: Dächer, Grund und Treibgut neu malen
   scape() {
     this.map = world.seed; this.fall = null; this.zone = 0;
-    for (const b of buildings) { b.hue = b.seed % ROOFS.length; b.img = roof(b); }
+    for (const b of buildings) { b.hue = b.seed % ROOFS.length; b.img = b.ruin = null; }
     this.bed = seabed(); litter(); this.cam.x = HARBOR.x; this.cam.y = HARBOR.y - 60;
   }
 
@@ -364,9 +394,10 @@ export class Renderer {
     const flat = () => g.setTransform(this.d, 0, 0, this.d, 0, 0);
     const view = () => g.setTransform(this.d * z, 0, 0, this.d * z, this.d * (w / 2 - cx * z), this.d * (h / 2 - cy * z));
 
-    flat(); g.fillStyle = mix([104, 146, 134], [22, 48, 58], dk); g.fillRect(0, 0, w, h);
+    flat(); g.fillStyle = mix([62, 88, 86], [14, 32, 40], dk); g.fillRect(0, 0, w, h);
     view(); this.water(S, T, cx, cy, vw, vh);
-    const vis = buildings.filter(q => see(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h)));
+    this.ready(cx, cy);
+    const vis = buildings.filter((q, i) => (!q.gone || this.fall?.i === i) && see(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h)));
     this.sinking(S, dt);
     this.shadows(vis, S.t, dk);
     this.junk(see, T);
@@ -374,23 +405,23 @@ export class Renderer {
 
     S.spots.forEach(s => { if (s.loot.length && see(s.x, s.y, 60)) this.spot(s, T); });
     for (const p of parks) if (see(p.x + p.w / 2, p.y + p.h / 2, 260)) this.park(p, b, T);
-    this.pier(S, T);
+    harbour(this, S, T);
     for (const q of vis) this.door(q, S, T);
     this.buoys(S, T);
     if (S.kraken) this.kraken(S.kraken, T);
-    for (const q of S.sea) this.snake(q, T);
+    for (const q of S.sea) drawSerpent(this, q, T);
     for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T);
     if (S.mode !== 'dead') this.boat(S, T);
 
     const far = q => Math.hypot(q.x + q.w / 2 - cx, q.y + q.h / 2 - cy);
     for (const q of props.posts) if (see(q.x, q.y, 60)) this.post(q, cx, cy);
     vis.sort((p, q) => far(q) - far(p)).forEach(q => this.building(q, cx, cy));
-    this.tower(S, cx, cy);
-    this.shotsFx(S, dt); this.particles(dt);
+    heights(this, S, cx, cy, T);
+    this.gloom(dk, cx, cy, vw, vh, T); this.shotsFx(S, dt); this.particles(dt);
     if (dk < 0.6) this.birds(T, cx, cy, 1 - dk / 0.6);
 
     // Morgen- und Nachtdunst zieht über das Wasser
-    const haze = Math.max(clamp(1 - S.t / 70, 0, 1) * 0.65, dk * 0.5);
+    const haze = Math.max(clamp(1 - S.t / 70, 0, 1) * 0.8, dk * 0.5, 0.42 + Math.sin(T * 0.05) * 0.14);
     if (haze > 0) for (let i = 0; i < 9; i++) {
       const n = 620, x = ((i * 271 + T * (7 + i % 3 * 4)) % (vw * 2 + n * 2)) - vw - n, y = ((i * 397) % (vh * 2 + 200)) - vh - 100;
       g.globalAlpha = haze; g.drawImage(this.mist, cx + x, cy + y, n, n * 0.42);
@@ -401,16 +432,10 @@ export class Renderer {
     if (K && K.t < KRAKEN.warn) { // Warnring liegt über der Dunkelheit, sonst sieht man ihn nicht
       g.globalAlpha = 0.65 + Math.sin(T * 14) * 0.3; g.strokeStyle = '#ff9b7d'; g.lineWidth = 3.5; g.setLineDash([14, 10]); g.beginPath(); g.arc(K.x, K.y, KRAKEN.r, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
-    for (const q of S.sea) { // Rücken schimmert schwach
-      g.fillStyle = '#7fc4b4'; q.trail.forEach(([x, y], i) => { if (i % 2) return; g.globalAlpha = 0.3 * (1 - i / 16); blob(g, x, y, 6 - i * 0.28, 4 - i * 0.18, 5, () => 0, 0, q.a); g.fill(); }); g.globalAlpha = 1;
-    }
+    for (const q of S.sea) serpentGlow(this, q, T);
+    globs(this, S, T);
     for (const q of [...S.sea, ...(K?.t > KRAKEN.warn ? [K] : [])]) if (q.max && q.hp < q.max) { // Lebensbalken nach dem ersten Treffer
       g.fillStyle = '#10201f'; g.fillRect(q.x - 24, q.y - 34, 48, 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - 23, q.y - 33, 46 * Math.max(0, q.hp) / q.max, 4);
-    }
-    for (const q of S.sea) { // Augen der Schlange glimmen auch außerhalb des Lichts
-      const c = Math.cos(q.a), k = Math.sin(q.a), hot = q.mode === 'aim' || q.mode === 'charge';
-      this.glow(q.x, q.y, hot ? 46 : 26, hot ? '255,90,60' : '140,240,200', hot ? 0.6 : 0.35);
-      g.fillStyle = hot ? '#ffb489' : '#c9f7de'; for (const o of [-5, 5]) { blob(g, q.x + c * 6 - k * o, q.y + k * 6 + c * o, 2.4, 2.4, 5, () => 0, 0); g.fill(); }
     }
     S.spots.forEach((s, i) => { if (s.type === 'leucht' && s.loot.length && see(s.x, s.y, 80)) this.glow(s.x, s.y, 46 + Math.sin(T * 3 + i) * 7, '120,235,190', 0.5); });
 
@@ -419,14 +444,15 @@ export class Renderer {
     this.fog(dk, cx, cy, vw, vh);
     flat();
     if (dk < 1) { // warmes Licht von links oben
-      const q = g.createLinearGradient(0, 0, w * 0.8, h * 0.8); q.addColorStop(0, `rgba(255,220,150,${0.17 * (1 - dk)})`); q.addColorStop(1, 'rgba(255,220,150,0)');
+      const q = g.createLinearGradient(0, 0, w * 0.8, h * 0.8); q.addColorStop(0, `rgba(214,200,140,${0.1 * (1 - dk)})`); q.addColorStop(1, 'rgba(214,200,140,0)');
       g.fillStyle = q; g.fillRect(0, 0, w, h);
     }
-    if (dk > 0.4) { // Regen
-      g.strokeStyle = 'rgba(190,214,205,.22)'; g.lineWidth = 1; g.beginPath();
-      for (let i = 0; i < 46; i++) { const x = (i * 97.3 + T * 90) % (w + 40) - 20, y = (i * 61.7 + T * (640 + (i % 5) * 60)) % (h + 40) - 20; g.moveTo(x, y); g.lineTo(x + 2.5, y + 15); }
+    { // Tagsüber nieselt es, nachts regnet es
+      g.strokeStyle = `rgba(180,204,198,${dk > 0.4 ? 0.24 : 0.13})`; g.lineWidth = 1; g.beginPath();
+      for (let i = 0; i < (dk > 0.4 ? 62 : 26); i++) { const x = (i * 97.3 + T * 90) % (w + 40) - 20, y = (i * 61.7 + T * (640 + (i % 5) * 60)) % (h + 40) - 20; g.moveTo(x, y); g.lineTo(x + 2.5, y + 15); }
       g.stroke();
     }
+    if (dk > 0.6) { const f = (T + 9) % 31; if (f < 0.09 || (f > 0.17 && f < 0.3)) { g.fillStyle = 'rgba(176,204,214,.13)'; g.fillRect(0, 0, w, h); } } // Wetterleuchten
     g.fillStyle = this.vig; g.fillRect(0, 0, w, h);
     if (S.hit > 0) { S.hit = Math.max(0, S.hit - dt); g.fillStyle = `rgba(150,32,20,${S.hit * 0.75})`; g.fillRect(0, 0, w, h); }
     this.toScreen = (x, y) => [(x - cx) * z + w / 2, (y - cy) * z + h / 2];
@@ -440,9 +466,9 @@ export class Renderer {
       const x0 = Math.floor((cx - vw - ox) / n) * n + ox, y0 = Math.floor((cy - vh - oy) / n) * n + oy;
       for (let y = y0; y < cy + vh; y += n) for (let x = x0; x < cx + vw; x += n) g.drawImage(img, x, y);
     };
-    tile(this.deep, T * 3, T * 2, 0.55);
-    tile(this.w2, Math.sin(T * 0.23) * 22 + T * 5, T * 3.2, 0.34);
-    tile(this.w1, -T * 7 + Math.sin(T * 0.4) * 12, T * 4 + Math.cos(T * 0.31) * 10, 0.22);
+    tile(this.deep, T * 3, T * 2, 0.7);
+    tile(this.w2, Math.sin(T * 0.23) * 22 + T * 5, T * 3.2, 0.46);
+    tile(this.w1, -T * 7 + Math.sin(T * 0.4) * 12, T * 4 + Math.cos(T * 0.31) * 10, 0.15);
     g.globalAlpha = 1;
     // Abend- und Morgenrot
     const dusk = clamp(1 - Math.abs(S.t - (DAY - 18)) / 50, 0, 1) + clamp(1 - S.t / 45, 0, 1) * 0.6;
@@ -459,7 +485,7 @@ export class Renderer {
         poly(g, X > 0 ? [[x2, y], [x2 + X, y + Y], [x2 + X, y2 + Y], [x + X, y2 + Y], [x, y2], [x, y]] : [[x, y], [x + X, y + Y], [x + X, y2 + Y], [x2 + X, y2 + Y], [x2, y2], [x2, y]]); g.fill();
       }
     }
-    g.fillStyle = '#d5e2cf'; g.globalAlpha = 0.42 * (1 - dk * 0.4);
+    g.fillStyle = '#a9b8a4'; g.globalAlpha = 0.38 * (1 - dk * 0.4);
     for (const b of [...vis, pier]) { // Schaum aus unregelmäßigen Splittern
       const r = rng(Math.floor(b.x * 3 + b.y));
       g.beginPath();
@@ -481,8 +507,9 @@ export class Renderer {
 
   // Geschaffte Häuser: das frische fällt gerade zusammen, die anderen sind Ruinen
   sinking(S, dt) {
-    const f = this.fall; if (f && (f.t += dt) > 3) this.fall = null;
+    const f = this.fall; if (f && (f.t += dt) > (f.gone ? 5.4 : 3)) this.fall = null;
     buildings.forEach((b, i) => { b.sink = !S.clean[i] ? 0 : f?.i === i ? clamp((f.t - 0.5) / 1.7, 0, 1) ** 2 : 1; });
+    if (f?.gone && f.t > 2.2) { const b = buildings[f.i]; b.fade = clamp((f.t - 2.4) / 2.8, 0, 1); for (let k = 0; k < 2; k++) if (Math.random() < 0.6) this.ring(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 20 + Math.random() * 26, '#b9cdbb', 1.1); if (Math.random() < 0.5) this.burst(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 2, ['#d5e2cf', '#8fb5a6'], 40, 6, 0.9); }
     if (!f || f.t > 2.4) return;
     const b = buildings[f.i]; this.shake = Math.max(this.shake, f.t < 0.5 ? 0.4 : 1.1);
     for (let k = 0; k < 4; k++) this.burst(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 2, ['#8d8a78', '#c9c1a0', '#5a564a', '#a7aba0'], 70, 13, 1.1);
@@ -497,12 +524,21 @@ export class Renderer {
       if (q.k === 0) { g.fillStyle = '#6b4a2f'; g.fillRect(-13, -2, 26, 5); g.fillStyle = '#93693f'; g.fillRect(-13, -2, 26, 2); }
       else if (q.k === 1) for (const [a, b, c] of [[-7, 0, '#5f7f4a'], [5, -5, '#7f9a52'], [4, 6, '#4b6b44'], [15, 2, '#6f8a48']]) { g.fillStyle = c; poly(g, [[a - 6, b], [a - 2, b - 5], [a + 5, b - 3], [a + 6, b + 3], [a, b + 5], [a, b]]); g.fill(); }
       else if (q.k === 2) { g.fillStyle = '#c9c1a0'; g.fillRect(-4, -3, 8, 6); g.fillStyle = '#c9603f'; g.fillRect(8, 3, 5, 4); g.fillStyle = '#8fa9a0'; g.fillRect(-14, 5, 7, 3); }
-      else { g.fillStyle = 'rgba(28,62,54,.6)'; for (let i = 0; i < 4; i++) poly(g, [[-14 + i * 7, 8], [-12 + i * 7, -9 - i % 2 * 4], [-8 + i * 7, 7]]), g.fill(); }
+      else if (q.k === 4) { // eine Leiche treibt mit dem Gesicht nach unten
+        g.fillStyle = 'rgba(70,24,20,.35)'; blob(g, 0, 0, 24, 16, 10, () => 0, 0); g.fill(); g.fillStyle = '#3f4a45'; blob(g, 0, 0, 11, 7, 9, () => 0, 0); g.fill(); g.strokeStyle = '#7d8a72'; g.lineWidth = 3.4; g.lineCap = 'round'; for (const [a, b, c, d] of [[7, -6, 15, -13], [7, 6, 13, 14]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } g.strokeStyle = '#2a3436'; g.lineWidth = 4.4; for (const s of [-3, 3]) { g.beginPath(); g.moveTo(-9, s); g.lineTo(-23, s * 2.2); g.stroke(); } g.fillStyle = '#8b9c70'; blob(g, 14, 0, 5, 4.6, 8, () => 0, 0); g.fill(); g.fillStyle = '#2b2018'; blob(g, 13, 0, 4, 4.2, 8, () => 0, 0); g.fill();
+      } else if (q.k === 5) { // Fischgerippe und Ölfilm
+        g.fillStyle = 'rgba(12,16,20,.4)'; blob(g, 0, 0, 26, 15, 11, () => 0, 0); g.fill(); g.strokeStyle = '#b9b08c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-12, 0); g.lineTo(11, 0); for (let i = 0; i < 6; i++) { g.moveTo(-9 + i * 3.4, -4.5 + i * 0.3); g.lineTo(-8 + i * 3.4, 4.5 - i * 0.3); } g.stroke(); g.fillStyle = '#b9b08c'; poly(g, [[11, -4], [18, 0], [11, 4]]); g.fill(); poly(g, [[-12, 0], [-18, -5], [-18, 5]]); g.fill();
+      } else { g.fillStyle = 'rgba(28,62,54,.6)'; for (let i = 0; i < 4; i++) poly(g, [[-14 + i * 7, 8], [-12 + i * 7, -9 - i % 2 * 4], [-8 + i * 7, 7]]), g.fill(); }
       g.restore();
     }
     g.globalAlpha = 1;
   }
 
+  // Grauer Schleier über allem: der Himmel ist immer bedeckt, Wolkenschatten ziehen durch
+  gloom(dk, cx, cy, vw, vh, T) {
+    if (dk > 0.95) return; const g = this.g, k = 1 - dk; g.fillStyle = `rgba(20,30,35,${0.24 * k})`; g.fillRect(cx - vw, cy - vh, vw * 2, vh * 2);
+    for (let i = 0; i < 3; i++) { const n = 1500, x = ((i * 1130 + T * 11 - cx) % (n * 2) + n * 2) % (n * 2) - n + cx - vw * 0.5, y = cy - 420 + i * 330; const q = g.createRadialGradient(x, y, 40, x, y, 430); q.addColorStop(0, `rgba(6,14,18,${0.3 * k})`); q.addColorStop(1, 'rgba(6,14,18,0)'); g.fillStyle = q; g.fillRect(x - 430, y - 430, 860, 860); }
+  }
   post(q, cx, cy) { // Laterne oder Schild ragt aus dem Wasser
     const g = this.g, x = q.x + (q.x - cx) * 0.1 + q.tilt * 30, y = q.y + (q.y - cy) * 0.1 - 6;
     g.strokeStyle = 'rgba(8,24,28,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x + 20, q.y + 14); g.stroke();
@@ -516,7 +552,7 @@ export class Renderer {
     const g = this.g;
     for (const q of this.gulls) {
       const p = q.o + T * q.s, x = cx + Math.cos(p) * q.r * 1.4 + Math.sin(T * 0.1 + q.o) * 60, y = cy - 60 + Math.sin(p * 1.3) * q.r, f = Math.sin(T * 5 + q.o * 3) * 5, d = Math.atan2(Math.cos(p * 1.3) * 1.3, -Math.sin(p) * 1.4);
-      for (const [ox, oy, c, k] of [[26, 34, '#0a2026', 0.22], [0, 0, '#e8e6d4', 0.95]]) {
+      for (const [ox, oy, c, k] of [[26, 34, '#0a2026', 0.22], [0, 0, '#0d1213', 0.95]]) {
         g.save(); g.translate(x + ox, y + oy); g.rotate(d); g.globalAlpha = k * a; g.fillStyle = c;
         poly(g, [[6, 0], [1, -3], [-4, -11 - f], [-5, -11 - f], [-3, -2], [-8, 0], [-3, 2], [-5, 11 + f], [-4, 11 + f], [1, 3]]); g.fill(); g.restore();
       }
@@ -551,14 +587,6 @@ export class Renderer {
     this.bolts = this.bolts.filter(q => q.t < 0.24); g.globalAlpha = 1;
   }
 
-  tower(S, cx, cy) { // Wachturm am Kai, wächst mit der Stufe
-    const l = S.hafen.turm; if (!l) return;
-    const g = this.g, { x, y } = TOWER, k = 1 + 0.06 + l * 0.03, X = cx + (x - cx) * k, Y = cy + (y - cy) * k - 10, q = 13 + l * 2.5;
-    g.fillStyle = 'rgba(10,18,20,.45)'; g.fillRect(x - q + 8, y - q + 10, q * 2, q * 2);
-    g.strokeStyle = '#4c3826'; g.lineWidth = 4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(x + a * q, y + b * q); g.lineTo(X + a * q * 0.9, Y + b * q * 0.9); g.stroke(); }
-    g.fillStyle = l > 2 ? '#5a6462' : '#6b4a2f'; g.fillRect(X - q, Y - q, q * 2, q * 2); g.fillStyle = l > 2 ? '#8d9994' : '#a57e53'; for (let i = 0; i < 5; i++) g.fillRect(X - q, Y - q + i * q * 0.4, q * 2, q * 0.32);
-    g.save(); g.translate(X, Y); g.rotate(S.towerAim ?? -Math.PI / 2); this.gunArt(1.25 + l * 0.12); g.restore();
-  }
   gunArt(s) {
     const g = this.g; g.scale(s, s);
     g.fillStyle = '#23292b'; g.fillRect(-4, -3, 10, 6); g.fillStyle = '#6f7b79'; g.fillRect(-4, -3, 10, 2.4);
@@ -602,6 +630,7 @@ export class Renderer {
 
   // Wände kippen von der Bildmitte weg, dadurch wirken die Häuser hoch
   building(b, cx, cy) {
+    b.img ??= roof(b);
     const g = this.g, sink = b.sink ?? 0, k = 1 + tallOf(b) * 0.00095, X = x => cx + (x - cx) * k, Y = y => cy + (y - cy) * k;
     const { x, y } = b, x2 = x + b.w, y2 = y + b.h;
     const face = (p, q, shade) => {
@@ -613,8 +642,13 @@ export class Renderer {
         const u = (i + 0.28) / n, u2 = (i + 0.72) / n;
         g.fillStyle = (b.seed + i * 7 + (v > 0.5 ? 3 : 0)) % 11 === 0 ? '#c99a4e' : 'rgba(18,30,34,.72)';
         poly(g, [at(u, v), at(u2, v), at(u2, v + 0.24), at(u, v + 0.24)]); g.fill();
+        const m = (b.seed + i * 13 + (v > 0.5 ? 5 : 0)) % 7;
+        if (m === 2) { g.fillStyle = '#6b4a2f'; for (const o of [0.03, 0.14]) { poly(g, [at(u - 0.05 / n, v + o), at(u2 + 0.05 / n, v + o + 0.03), at(u2 + 0.05 / n, v + o + 0.09), at(u - 0.05 / n, v + o + 0.06)]); g.fill(); } } // vernagelt
+        else if (m === 4) { g.fillStyle = 'rgba(126,150,146,.55)'; poly(g, [at(u, v), at(u + 0.2 / n, v), at(u + 0.08 / n, v + 0.24), at(u, v + 0.24)]); g.fill(); } // Scherben
+        if (m < 3) { g.fillStyle = 'rgba(10,16,16,.3)'; poly(g, [at(u + 0.06 / n, v), at(u2 - 0.1 / n, v), at(u2 - 0.2 / n, v - 0.17), at(u + 0.14 / n, v - 0.13)]); g.fill(); } // Schlieren
       }
       g.fillStyle = 'rgba(60,92,72,.55)'; poly(g, [p, q, at(1, 0.12), at(0, 0.12)]); g.fill(); // Algenrand
+      if (!sink) for (let i = 0; i < n; i++) if ((b.seed + i * 5) % 7 === 0) { const u = (i + 0.5) / n, z = 0.12 + ((b.seed >> i % 9) & 3) * 0.05; for (const [c, k2] of [['#2f1d12', 1.2], ['#6d4122', 0.95], ['#9a6a3c', 0.5]]) { g.fillStyle = c; poly(g, [0, 1, 2, 3, 4, 5, 6].map(m => { const a = m / 7 * TAU; return at(clamp(u + Math.cos(a) * 0.3 / n * k2, 0, 1), clamp(0.1 + z * 0.4 + Math.sin(a) * z * k2, 0, 1)); })); g.fill(); } } // Pilz wuchert aus dem Wasser
       const v = b.seed % 5; // Ranken hängen vom Dach
       for (let i = 0; i < n; i++) if ((b.seed >> (i % 20)) & 1 && (i + v) % 3 === 0) {
         const u = (i + 0.02) / n, l = 0.3 + ((b.seed >> (i % 13)) & 3) * 0.16;
@@ -623,7 +657,8 @@ export class Renderer {
     };
     if (cy < y) face([x, y], [x2, y], 'rgba(235,205,150,.12)'); else if (cy > y2) face([x, y2], [x2, y2], 'rgba(8,16,20,.32)');
     if (cx < x) face([x, y], [x, y2], 'rgba(235,205,150,.06)'); else if (cx > x2) face([x2, y], [x2, y2], 'rgba(8,16,20,.2)');
-    g.drawImage(sink > 0.45 ? (b.ruin ??= ruinArt(b)) : b.img, X(x), Y(y), b.w * k, b.h * k);
+    const drop = this.fall?.gone && buildings[this.fall.i] === b ? b.fade ?? 0 : 0; g.globalAlpha = 1 - drop;
+    g.drawImage(sink > 0.45 ? (b.ruin ??= ruinArt(b)) : b.img, X(x) + b.w * drop * 0.06, Y(y) + b.h * drop * 0.06, b.w * k * (1 - drop * 0.12), b.h * k * (1 - drop * 0.12)); g.globalAlpha = 1;
     if (b.fire && !sink) { // Feuerstelle mit Zelt
       const fx = X(b.fire.x), fy = Y(b.fire.y), f = Math.sin(this.time * 11 + b.x) * 1.5;
       g.fillStyle = 'rgba(16,20,20,.5)'; blob(g, fx, fy, 13, 11, 8, () => 0, 0); g.fill(); g.fillStyle = '#4a3324'; g.fillRect(fx - 8, fy - 2, 16, 4); g.fillRect(fx - 2, fy - 7, 4, 14);
@@ -657,70 +692,6 @@ export class Renderer {
       for (const [x, y, c, l] of [[-10, -4, '#9c3524', '#cf5b3a'], [9, 5, '#b98c2b', '#e3bd55'], [5, -11, '#9c3524', '#cf5b3a']]) {
         g.fillStyle = c; blob(g, x, y, 10, 10, 9, r, 0.03); g.fill(); g.fillStyle = l; blob(g, x - 2, y - 2, 6, 6, 7, r, 0.1); g.fill();
       }
-    }
-    g.restore();
-  }
-
-  pier(S, T) {
-    const g = this.g, p = { x: 1080, y: 2560, w: 320, h: 200 }, r = rng(12), lampX = 1240, lampY = 2585, more = world.edge ? 90 : 0; // gemalt am alten Platz, dann verschoben
-    g.save(); g.translate(pier.x - p.x, pier.y - p.y);
-    g.fillStyle = 'rgba(8,24,28,.45)'; g.fillRect(p.x - 6, p.y - 4, p.w + 20, p.h + (more ? 60 : 18));
-    g.fillStyle = '#6b665a'; g.fillRect(p.x, p.y, p.w, p.h + more);
-    g.globalAlpha = 0.35;
-    for (let i = 0; i < 60; i++) { g.fillStyle = r() < 0.5 ? '#85806f' : '#514d45'; slab(g, p.x + r() * (p.w - 50), p.y + 6 + r() * (p.h - (more ? -40 : 30)), 22 + r() * 26, 9 + r() * 14, r, 4); g.fill(); }
-    g.globalAlpha = 1; g.fillStyle = '#98917c'; g.fillRect(p.x, p.y, p.w, 7);
-    for (const x of [1130, 1326]) { // Stege
-      g.fillStyle = '#4c3826'; g.fillRect(x, p.y - 62, 24, 66);
-      for (let y = 0; y < 62; y += 9) { g.fillStyle = y % 18 ? '#8f6b45' : '#a57e53'; g.fillRect(x - 1, p.y - 62 + y, 26, 7.4); }
-    }
-    g.fillStyle = 'rgba(12,18,20,.5)'; g.fillRect(1108, 2616, 104, 76); // Hütte
-    g.fillStyle = '#7d3427'; g.fillRect(1098, 2606, 104, 38); g.fillStyle = '#a34a34'; g.fillRect(1098, 2606, 104, 20); g.fillStyle = '#5d251d'; g.fillRect(1098, 2644, 104, 38);
-    g.fillStyle = 'rgba(30,12,10,.35)'; for (let x = 1104; x < 1200; x += 13) g.fillRect(x, 2606, 2, 76);
-    g.fillStyle = '#2a1712'; g.fillRect(1114, 2652, 72, 20); g.fillStyle = '#e8dcb4'; g.font = '800 15px "Alegreya Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LAGER', 1150, 2663); g.textBaseline = 'alphabetic';
-    // Vorrat stapelt sich sichtbar neben der Halle, eine Reihe je Material
-    Object.keys(CARGO_COLORS).forEach((k, row) => {
-      for (let n = 0; n < Math.min(8, S.store[k]); n++) {
-        const x = 1098 + n * 13, y = 2694 + row * 14;
-        g.fillStyle = 'rgba(10,18,20,.4)'; g.fillRect(x + 2, y + 2, 11, 11); g.fillStyle = CARGO_COLORS[k][0]; g.fillRect(x, y, 11, 11); g.fillStyle = CARGO_COLORS[k][1]; poly(g, [[x, y], [x + 11, y], [x, y + 9]]); g.fill();
-      }
-    });
-    for (const [x, y, a, c] of [[1300, 2612, '#7f5a34', '#b1824c'], [1326, 2618, '#4f6a63', '#7d9a8d'], [1306, 2640, '#7f5a34', '#b1824c'], [1352, 2596, '#54534a', '#7d7b6c']]) {
-      g.fillStyle = a; g.fillRect(x, y, 22, 22); g.fillStyle = c; poly(g, [[x, y], [x + 22, y], [x, y + 20]]); g.fill();
-    }
-    // Netze, Seile, Fässer und Leute am Kai
-    g.strokeStyle = 'rgba(200,205,170,.5)'; g.lineWidth = 1;
-    for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(1222 + k * 6, 2640); g.lineTo(1216 + k * 6, 2690); g.stroke(); g.beginPath(); g.moveTo(1218, 2642 + k * 6.6); g.lineTo(1268, 2642 + k * 6.6); g.stroke(); }
-    for (const [x, y, c] of [[1092, 2582, '#b98c2b'], [1106, 2574, '#9c3524'], [1112, 2590, '#4f6a63'], [1282, 2690, '#9c3524']]) { g.fillStyle = 'rgba(10,18,20,.4)'; blob(g, x + 4, y + 4, 9, 9, 9, r, 0); g.fill(); g.fillStyle = c; blob(g, x, y, 9, 9, 9, r, 0); g.fill(); g.fillStyle = 'rgba(255,240,200,.28)'; blob(g, x - 2, y - 2, 5, 5, 7, r, 0); g.fill(); }
-    // Kran
-    const ca = -1.9 + Math.sin(T * 0.18) * 0.35;
-    g.fillStyle = '#39403e'; g.fillRect(1146, 2570, 26, 26); g.fillStyle = '#5c6663'; g.fillRect(1146, 2570, 26, 9);
-    g.save(); g.translate(1159, 2583); g.rotate(ca); g.fillStyle = 'rgba(8,18,20,.35)'; g.fillRect(4, 8, 74, 8);
-    g.fillStyle = '#b98c2b'; g.fillRect(-16, -5, 92, 10); g.fillStyle = '#e3bd55'; g.fillRect(-16, -5, 92, 4); g.fillStyle = '#7a5a1c'; for (let k = 0; k < 7; k++) poly(g, [[4 + k * 10, 4], [9 + k * 10, -1], [14 + k * 10, 4]]), g.fill();
-    g.fillStyle = '#2f3533'; g.fillRect(-22, -7, 12, 14); g.fillStyle = '#d8cda9'; blob(g, 74, 0, 3.5, 3.5, 7, r, 0); g.fill(); g.restore();
-    // Quartier des Bergungstrupps: Zelte und ein Beiboot
-    for (let k = 0; k < S.hafen.trupp; k++) {
-      const x = 1300 + (k % 2) * 46, y = 2672 + Math.floor(k / 2) * 36;
-      g.fillStyle = 'rgba(10,18,20,.4)'; g.fillRect(x + 5, y + 5, 38, 28); g.fillStyle = ['#b0532f', '#5f8f93', '#8a8f4e'][k]; g.fillRect(x, y, 38, 28); g.fillStyle = ['#d07a45', '#86b3b0', '#b0b06a'][k]; poly(g, [[x, y], [x + 38, y], [x + 19, y + 14]]); g.fill(); g.fillStyle = '#1d2524'; poly(g, [[x + 14, y + 28], [x + 19, y + 14], [x + 24, y + 28]]); g.fill();
-    }
-    if (S.hafen.trupp) { g.fillStyle = 'rgba(8,24,28,.4)'; g.fillRect(1366, 2510, 18, 44); g.fillStyle = '#4f6a63'; poly(g, [[1362, 2550], [1362, 2514], [1371, 2498], [1380, 2514], [1380, 2550]]); g.fill(); g.fillStyle = '#93693f'; poly(g, [[1365, 2547], [1365, 2516], [1371, 2505], [1377, 2516], [1377, 2547]]); g.fill(); g.fillStyle = '#d8cda9'; g.fillRect(1364, 2522, 14, 4); g.fillRect(1364, 2536, 14, 4); }
-    const crew = 2 + S.hafen.trupp;
-    for (let k = 0; k < crew; k++) {
-      const w = T * 0.25 + k * 2.1, x = 1190 + k * 34 + Math.sin(w) * 22, y = 2606 + (k % 3) * 11 + Math.cos(w * 0.7) * 6;
-      g.fillStyle = 'rgba(10,18,20,.4)'; blob(g, x + 3, y + 3, 6, 6, 7, r, 0); g.fill(); g.fillStyle = ['#c9603f', '#e3bd55', '#5f8f93', '#8f9f88', '#d8cda9'][k % 5]; blob(g, x, y, 6.5, 5, 7, r, 0.1, w); g.fill(); g.fillStyle = k % 2 ? '#8a5d43' : '#d9a57c'; blob(g, x, y, 3, 3, 7, r, 0); g.fill();
-    }
-    // Hafenlicht: jede Stufe ein weiterer Strahler, dazu eine Lichterkette
-    const on = genOn(S) && dark(S.t) > 0.1, hl = S.hafen.licht;
-    g.strokeStyle = '#2b2a26'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(1142, 2566); g.quadraticCurveTo(1240, 2578, 1338, 2566); g.stroke();
-    for (let k = 0; k <= 10; k++) { const u = k / 10, x = 1142 + 196 * u, y = 2566 + 24 * u * (1 - u); g.fillStyle = on ? ['#ffd58a', '#ff9b6a', '#c9f0c0'][k % 3] : '#8d8a72'; blob(g, x, y + 2, 2.6, 2.6, 6, r, 0); g.fill(); }
-    g.fillStyle = 'rgba(10,18,20,.45)'; g.fillRect(lampX - 8, lampY + 2, 26, 26);
-    g.fillStyle = '#2f3533'; g.fillRect(lampX - 12, lampY - 4, 24, 24); g.fillStyle = '#4c5654'; g.fillRect(lampX - 12, lampY - 4, 24, 6);
-    for (const [ox, oy] of [[0, 8], [-17, 8], [17, 8], [0, 26]].slice(0, hl + 1)) {
-      g.fillStyle = '#23292b'; blob(g, lampX + ox, lampY + oy, 10, 10, 8, r, 0); g.fill();
-      g.fillStyle = on ? '#fff2bd' : '#a39e80'; blob(g, lampX + ox, lampY + oy, 7, 7, 8, r, 0); g.fill();
-    }
-    if (Math.hypot(S.boat.x - HARBOR.x, S.boat.y - HARBOR.y) > 60) { // Anlegestelle
-      g.strokeStyle = '#e6d9a8'; g.globalAlpha = 0.35 + Math.sin(T * 2.5) * 0.15; g.lineWidth = 2.5; g.setLineDash([9, 8]);
-      g.beginPath(); g.arc(1240, 2500, 38, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     g.restore();
   }
@@ -760,7 +731,7 @@ export class Renderer {
   }
 
   boat(S, T) {
-    const g = this.g, b = S.boat, key = [S.up.motor, S.up.rumpf, S.up.licht, S.up.harpune].join();
+    const g = this.g, b = S.boat, key = [S.up.motor, S.up.rumpf, S.up.licht, S.up.harpune, S.up.tank, S.up.ramme].join();
     if (key !== this.boatKey) { this.boatKey = key; this.boatImg = boatArt(S.up); }
     g.save(); g.translate(b.x, b.y); g.rotate(b.a);
     const s = boatSize(S) * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
@@ -772,6 +743,7 @@ export class Renderer {
     });
     { g.translate(6, 0); g.rotate((b.aim ?? b.a) - b.a); this.gunArt(0.62 + S.up.harpune * 0.06); }
     g.restore();
+    if (S.slime > 0) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = 5 + k * 2.6; g.globalAlpha = Math.min(0.85, S.slime); g.fillStyle = k % 2 ? '#8fa838' : '#b9d24a'; blob(g, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.8 + Math.sin(T * 5 + k), 7 - k * 0.5, 5.5 - k * 0.4, 9, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     if (b.hp < 45 && Math.random() < 0.12) this.burst(b.x, b.y, 1, ['#3a4242'], 14, 7, 1.4);
   }
 
@@ -793,30 +765,6 @@ export class Renderer {
       g.globalAlpha = Math.sin(f * Math.PI) * 0.9; g.fillStyle = k % 3 ? '#ffd891' : '#d3e58a'; g.beginPath(); g.arc(x + Math.cos(w) * l, y + Math.sin(w) * l + Math.sin(T + k) * 3, 1.8, 0, TAU); g.fill();
     }
     g.globalAlpha = 1;
-  }
-
-  snake(q, T) {
-    const g = this.g, pts = [[q.x, q.y], ...q.trail], n = pts.length;
-    const w = i => (i < 2 ? 11 : 14 * (1 - i / n) + 2.5) * (1 + Math.sin(T * 4 - i * 0.9) * 0.07);
-    const side = (i, s, k = 1, ox = 0, oy = 0) => { const p = pts[Math.max(0, i - 1)], r = pts[Math.min(n - 1, i + 1)], l = Math.hypot(p[0] - r[0], p[1] - r[1]) || 1, wig = Math.sin(T * 5 - i * 0.8) * i * 0.35; return [pts[i][0] + ox + (r[1] - p[1]) / l * (s * w(i) * k + wig), pts[i][1] + oy - (r[0] - p[0]) / l * (s * w(i) * k + wig)]; };
-    const body = (a, b, ox, oy) => { const p = []; for (let i = 0; i < n; i++) p.push(side(i, a, 1, ox, oy)); for (let i = n - 1; i >= 0; i--) p.push(side(i, b, 1, ox, oy)); poly(g, p); g.fill(); };
-    g.fillStyle = 'rgba(4,16,20,.45)'; body(1, -1, 9, 12);
-    g.fillStyle = '#1f3d42'; body(1, -1, 0, 0); g.fillStyle = '#3a6a68'; body(1, 0, 0, 0);
-    for (let i = 2; i < n - 1; i++) { // Rückenflossen
-      const a = side(i, 0), c = side(i + 1, 0), f = side(i, i % 2 ? 0.95 : -0.95);
-      g.fillStyle = i % 2 ? '#c9603f' : '#8f3a2a'; poly(g, [a, c, f]); g.fill();
-    }
-    const open = q.mode === 'charge' ? 7 : q.mode === 'aim' ? 4 : 1.5;
-    g.save(); g.translate(q.x, q.y); g.rotate(q.a);
-    g.fillStyle = '#7a1f1a'; poly(g, [[4, -8], [22, -open], [22, open], [4, 8]]); g.fill();
-    for (const s of [1, -1]) {
-      g.fillStyle = s > 0 ? '#1f3d42' : '#3a6a68'; poly(g, [[-10, 0], [-6, 13 * s], [8, (12 + open) * s], [30, (1 + open) * s], [6, open * 0.5 * s]]); g.fill();
-      g.fillStyle = '#e8e2c4'; for (let k = 0; k < 4; k++) { const x = 12 + k * 4.4; poly(g, [[x, (open * 0.7 + 2) * s], [x + 3.4, (open * 0.8 + 1.5) * s], [x + 1.6, (open * 0.7 - 2.5) * s]]); g.fill(); }
-      g.fillStyle = '#c9603f'; poly(g, [[-6, 10 * s], [-20, 21 * s], [2, 13 * s]]); g.fill();
-    }
-    g.restore();
-    if (q.lit > 0.1 && Math.random() < 0.25) this.burst(q.x, q.y, 1, ['#f0c46a', '#b0b59a'], 30, 5, 0.7);
-    if (Math.random() < 0.3) this.ring(q.x, q.y, 34, '#9fc4b4', 0.9);
   }
 
   kraken(q, T) {
@@ -914,7 +862,7 @@ export class Renderer {
   }
 
   fog(dk, cx, cy, vw, vh) {
-    const g = this.g, c = mix([148, 166, 152], [20, 34, 40], dk).slice(4, -1);
+    const g = this.g, c = mix([92, 108, 104], [14, 25, 30], dk).slice(4, -1);
     for (const [x, y, x2, y2, rx, ry, rw, rh] of [
       [-60, 0, 70, 0, -700, cy - vh, 770, vh * 2], [W + 60, 0, W - 70, 0, W - 70, cy - vh, 770, vh * 2], [0, -60, 0, 70, cx - vw, -700, vw * 2, 770], ...(world.edge ? [] : [[0, H + 60, 0, H - 70, cx - vw, H - 70, vw * 2, 770]])]) {
       const q = g.createLinearGradient(x, y, x2, y2);
