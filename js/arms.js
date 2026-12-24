@@ -30,6 +30,10 @@ const owned = (S, k) => Math.max(S.arms[k] ? tierOf(S, k) : -1, ...S.rack.filter
 export function drop1(S, k) { const q = { k, n: 1, tier: tierOf(S, k), used: 1 }; delete S.arms[k]; delete S.tier[k]; if (S.weapon === k) { S.weapon = bestMelee(S); if (S.weapon === 'faust') nextWeapon(S); } return q; }
 export function stash(S, k) { if (!S.arms[k]) return false; const q = drop1(S, k); S.rack.push({ k, tier: q.tier }); return true; }
 export function fetchArm(S, i) { const q = S.rack[i]; if (!q || full(S, q.k)) return false; S.rack.splice(i, 1); if (S.arms[q.k]) stash(S, q.k); S.arms[q.k] = 1; S.tier[q.k] = q.tier; S.weapon = q.k; return true; }
+// Zerlegen: Grundteile je Waffe, jede Farbstufe bringt einen Schrott mehr, jede zweite dazu ein Stück Technik. Die Teile gehen direkt ins Lager
+const SCRAP = { brechstange: { schrott: 1 }, messer: { schrott: 1 }, axt: { holz: 1, schrott: 1 }, pistole: { schrott: 1, technik: 1 }, gewehr: { schrott: 2, technik: 1 } };
+export const scrapOf = q => { const c = SCRAP[q.k], t = q.tier | 0, tech = (c.technik | 0) + Math.floor(t / 2); return { ...c, schrott: c.schrott + t, ...(tech ? { technik: tech } : {}) }; };
+export function scrapArm(S, i) { const q = S.rack[i]; if (!q) return null; const got = scrapOf(q); S.rack.splice(i, 1); for (const k in got) S.store[k] += got[k]; return got; }
 const weigh = (list, r = rnd() * list.reduce((n, c) => n + c[1], 0)) => { for (const [k, w] of list) if ((r -= w) < 0) return k; return list.at(-1)[0]; };
 // Eine Waffe, die besser ist als das, was man hat, sonst nichts
 function find(S, from, list, tries = 1) {
@@ -54,6 +58,7 @@ export function drop(S) {
   const r = rnd();
   if (r < 0.36) return { k: 'munition', n: 5 + Math.floor(rnd() * 6) };
   if (r < 0.5) return { k: 'verband', n: 1 };
+  if (r < 0.62) return { k: 'muenzen', n: 1 + Math.floor(rnd() * 4) };
   return { k: pick(['holz', 'holz', 'schrott', 'schrott', 'schrott', 'technik', 'kanister']), n: 1 };
 }
 // Truhe im Endraum: immer Munition und Material, oft eine Waffe, ab und zu eine Tasche.

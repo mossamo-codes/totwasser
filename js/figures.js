@@ -98,6 +98,28 @@ export function man(g, m, S, tier) {
   }
 }
 
+// Überlebende: gleiche Bauart wie das Männchen, eigene Jacke, Haut und Frisur
+const FOLK = { nele: ['#7a3d34', 1, 3], bosse: ['#4f5a3c', 2, 4], yusuf: ['#d8cfb4', 3, 5], ada: ['#c8932b', 4, 1], oda: ['#4d5d73', 1, 3], hinnerk: ['#b98c2b', 0, 3], levke: ['#6f3f58', 2, 5] };
+const FACE = [['#b57b55', '#dca57c'], ['#c98f66', '#e6b58c'], ['#d6a07a', '#f0c6a0'], ['#8a5638', '#b87f57'], ['#5f3f2b', '#8a6044']], COATS = ['#4c6a72', '#6e5a3a', '#5a4a66', '#4f6a48', '#8a4a3c', '#3f5560', '#7d6a48'], HAIR = ['#3a281c', '#1c1816', '#a8854a', '#8b8a82', '#2f3f48', '#8f2d20'];
+const lookOf = q => FOLK[q.k] ?? [COATS[(q.n * 3 + 2) % 7], (q.n * 7 + 1) % 5, (q.n * 5) % 4];
+const coat = c => part('mantel' + c, 34, 40, (g, r) => {
+  solid(g, r, () => { g.beginPath(); g.moveTo(-7.5, -9.5); g.bezierCurveTo(-4, -14.5, 3, -14.5, 5.5, -10.5); g.bezierCurveTo(8, -5, 8, 5, 5.5, 10.5); g.bezierCurveTo(3, 14.5, -4, 14.5, -7.5, 9.5); g.bezierCurveTo(-9.6, 4, -9.6, -4, -7.5, -9.5); }, c, { R: 14, spots: [['#1c1612', 4, 1.5]] });
+  for (const s of [-1, 1]) { curve(g, 'rgba(10,8,6,.5)', 0.8, [-7, s * 8], [-2, s * 6], [4, s * 9.5]); curve(g, 'rgba(255,240,205,.35)', 0.7, [-4, s * 12.4], [0, s * 13.2], [4, s * 10.6]); } line(g, 'rgba(10,8,6,.55)', 0.8, [[-1, 0], [7.6, 0]]);
+});
+const face = (skin, hair) => part('gesicht' + skin + hair, 30, 30, (g, r) => {
+  g.fillStyle = 'rgba(6,8,8,.45)'; g.beginPath(); g.ellipse(-0.4, 0.8, 8.4, 7.9, 0, 0, TAU); g.fill(); const [a, b] = FACE[skin], c = HAIR[hair];
+  solid(g, r, () => { g.beginPath(); g.ellipse(0.6, 0, 7, 6.8, 0, 0, TAU); }, a, { R: 8, x: 2, y: -2, grain: 10 }); g.fillStyle = b; g.beginPath(); g.ellipse(7.2, 0, 1.5, 1, 0, 0, TAU); g.fill();
+  solid(g, r, () => { g.beginPath(); g.moveTo(3.4, -5.8); g.bezierCurveTo(-2, -9.4, -9, -7, -9, 0); g.bezierCurveTo(-9, 7, -2, 9.4, 3.4, 5.8); g.quadraticCurveTo(1.6, 0, 3.4, -5.8); }, c, { R: 9, x: -4, y: -3, grain: 8 });
+  for (let k = 0; k < 26; k++) { const t = Math.PI + (r() - 0.5) * 3, d = 2 + r() * 5; line(g, k % 3 ? 'rgba(0,0,0,.35)' : 'rgba(255,240,210,.28)', 0.5, [[Math.cos(t) * d, Math.sin(t) * d], [Math.cos(t) * (d + 2.4), Math.sin(t) * (d + 2.4)]]); }
+});
+export function person(g, q, T) {
+  const [c, skin, hair] = lookOf(q), step = Math.sin((q.walk ?? 0) * 1.6), idle = Math.sin(T * 1.3 + q.x) * 0.6, s = step * 5, S = FACE[skin];
+  g.save(); g.translate(q.x, q.y); g.rotate(q.a + idle * 0.05); g.scale(SCALE, SCALE); shadow(g, 13, 13); put(g, boot('#2d302d'), 1 + s, -4.6); put(g, boot('#2d302d'), 1 - s, 4.6);
+  for (const o of [-1, 1]) arm(g, [-1, o * 10.5], [5, o * 12], [10 + idle + o * step * 3, o * 6.5], 5, [c, 'rgba(255,240,210,.35)'], S);
+  put(g, coat(c)); if (q.k === 'yusuf') { g.fillStyle = '#efe8d2'; g.fillRect(1, -6, 5, 12); } put(g, face(skin, hair), 1.4, 0, idle * 0.06); if (q.k === 'ada') { g.strokeStyle = '#22333a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(1, -8.6); g.lineTo(1, 8.6); g.stroke(); g.fillStyle = '#5d7a86'; for (const o of [-1, 1]) g.fillRect(-1.6, o * 8.4 - 1.6, 5.4, 3.2); }
+  g.restore();
+}
+
 /* ---------- Untote ---------- */
 const BLOOD = '#6a1712', SKIN = { laeufer: [['#8b9a70', '#b9c494'], ['#97957a', '#c6c2a0'], ['#7c9184', '#aabfac']], spucker: [['#93a04a', '#c9d67a'], ['#8b9a3e', '#bcca6a']], brocken: [['#7d8268', '#a9ac8a'], ['#8a7a68', '#b7a68c']] };
 const CLOTH = [['#5d6b78', '#8796a1'], ['#7a3d34', '#a8604f'], ['#4e5f4b', '#76886c'], ['#8a7a5a', '#b5a47e'], ['#3e4a5e', '#64748c'], ['#6e6a70', '#97929a']];

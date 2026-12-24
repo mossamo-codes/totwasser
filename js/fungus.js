@@ -94,6 +94,23 @@ export function curtain(g, P, open, time) {
   }
 }
 
+// Zugewachsenes Haus von außen: Geflecht über dem Dach, Schleim und Pilze, am dichtesten an den Rändern. PAD ist der Überstand
+export const PAD = 26;
+export function overgrowth(g, w, h, seed) {
+  const r = rng(seed + 61), c = LIVE; g.translate(PAD, PAD);
+  g.fillStyle = 'rgba(52,34,16,.42)'; for (let k = 0; k < w * h / 1500; k++) { blob(g, r() * w, r() * h, 12 + r() * 26, 9 + r() * 18, 9, r, 0.45); g.fill(); }
+  for (let k = 0; k < 5 + w * h / 2600; k++) slime(g, r() * w, r() * h, 9 + r() * 15, r, c);
+  for (let k = 0; k < 7 + (w + h) / 22; k++) { const s = r() < 0.5, x = s ? r() * w : r() < 0.5 ? 0 : w, y = s ? (r() < 0.5 ? 0 : h) : r() * h; web(g, x, y, Math.atan2(h / 2 - y, w / 2 - x) + (r() - 0.5), 50 + r() * Math.min(w, h) * 0.7, 4.2, r, c.web); }
+  for (let k = 0; k < (w + h) / 13; k++) { const s = r() * (w + h) < w, x = s ? r() * w : r() < 0.5 ? 2 : w - 2, y = s ? (r() < 0.5 ? 2 : h - 2) : r() * h; shelves(g, x, y, 7 + r() * 11, r, c); }
+  for (let k = 0; k < 2 + w * h / 5200; k++) { // große Hüte mitten auf dem Dach
+    const x = w * (0.12 + r() * 0.76), y = h * (0.12 + r() * 0.76), q = 9 + r() * 12; g.fillStyle = 'rgba(16,10,6,.5)'; blob(g, x + q * 0.35, y + q * 0.5, q * 1.1, q, 10, r, 0.08); g.fill();
+    for (const [col, o, z] of [['#5a3216', 0, 1], ['#a8501f', -0.06, 0.9], ['#d9853c', -0.2, 0.6]]) { g.fillStyle = col; blob(g, x + o * q, y + o * q, q * z, q * z * 0.93, 11, r, 0.07); g.fill(); }
+    g.fillStyle = '#f6e0ae'; for (let m = 0; m < 6; m++) { const a = r() * TAU, l = q * (0.25 + r() * 0.5); blob(g, x + Math.cos(a) * l, y + Math.sin(a) * l, q * 0.13, q * 0.1, 6, r, 0.2); g.fill(); }
+  }
+}
+// Pfropfen vor dem Einstieg, solange das Haus zu ist. +x zeigt ins Haus
+export function plug(g, seed) { const r = rng(seed + 62); g.fillStyle = '#3b2010'; blob(g, 14, 0, 20, 21, 11, r, 0.16); g.fill(); g.fillStyle = '#7b431d'; blob(g, 12, -2, 15, 16, 10, r, 0.25); g.fill(); for (let k = 0; k < 6; k++) web(g, 12, 0, r() * TAU, 34, 3.4, r, LIVE.web); shelves(g, 6, -9, 13, r, LIVE); shelves(g, 15, 8, 14, r, LIVE); shelves(g, 2, 5, 10, r, LIVE); }
+
 // Schwebende Sporen: im Lichtkegel hell, sonst nur ein Schimmer
 export function spores(g, P, m, time, clean, dim) {
   const n = Math.floor(P.C * P.R * (clean ? 0.08 : 0.8)), r = rng(P.seed + 9), W = P.C * T, H = P.R * T;

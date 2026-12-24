@@ -4,7 +4,10 @@ import { PUNCH } from './ship.js';
 import { level } from './level.js';
 import { gift } from './story.js';
 import { ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier } from './arms.js';
-import { buildings, rng } from './world.js';
+import { buildings, rng, MALL, ISLE, haven } from './world.js';
+import { islePlan } from './isle.js';
+import { mallPlan } from './mall.js';
+import { waiting, rescued, locked, placeClean, arrivePlace, keepsake, found, coins, bellAt, cook, COOK } from './quests.js';
 import { GREENS } from './harbour.js';
 
 export const TILE = 36;
@@ -21,7 +24,7 @@ export const kindOf = z => KINDS[z.kind] ?? KINDS.laeufer;
 const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life * (kind === 'knaeuel' ? Math.min(1, 0.55 + S.day * 0.09) : 1); // in den ersten Tagen ist das Knäuel noch schwächer
   return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
 export const VEST = [100, 130, 165, 210];
-export const maxLife = S => VEST[S.gear.weste] + GREENS[S.hafen?.garten | 0];
+export const maxLife = S => VEST[S.gear.weste] + GREENS[S.hafen?.garten | 0] + (cook(S) ? COOK : 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
 
 /* ---------- Grundriss: 0 Boden, 1 Wand, 2 Ausgang, 3 Möbel ----------
@@ -30,6 +33,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(M
 const INWARD = [[0, 1], [0, -1], [1, 0], [-1, 0]], middle = ([a, b]) => [(a[0] + b[0] + 1) / 2 * TILE, (a[1] + b[1] + 1) / 2 * TILE];
 let cache = null, cacheKey = '';
 export function plan(i, day, f = 0, n = 0) { // n: weiterer Versuch, wenn der Raum für das Knäuel zu eng wurde
+  if (i === MALL) return mallPlan(f); if (i === ISLE) return islePlan(f);
   const b = buildings[i], key = b.seed + '/' + day + '/' + f, small = b.size === 'klein', large = b.size === 'gross', top = f === b.floors - 1;
   if (key === cacheKey && !n) return cache;
   const below = f ? plan(i, day, f - 1) : null; // die Treppe kommt dort an, wo sie unten losging
@@ -124,7 +128,7 @@ const FRESH = z => z.id < 99; // ab 99 sind es Nachzügler von draußen, die zä
 export const infected = S => S.in.z.filter(FRESH).length;
 function gate(S, P, ev) { // zugewachsen gilt der Durchgang als Wand
   const done = floorOf(S);
-  if (!done.gate && !S.in.z.some(z => FRESH(z) && z.kind !== 'knaeuel')) { done.gate = 1; const [x, y] = P.end?.gate[0] ?? [0, 0]; ev.push({ k: 'clean', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, end: !!P.end, boss: !!P.boss, more: !!P.up }); }
+  if (!done.gate && !S.in.z.some(z => FRESH(z) && z.kind !== 'knaeuel')) { done.gate = 1; const [x, y] = P.end?.gate[0] ?? [0, 0]; if (haven(S.in.i)) placeClean(S, S.in.i, ev); ev.push({ k: 'clean', place: haven(S.in.i) && S.in.i, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, end: !!P.end, boss: !!P.boss, more: !!P.up }); }
   for (const [x, y] of P.end?.gate ?? []) P.g[y * P.C + x] = done.gate ? 0 : 1;
 }
 function roll(kind, r) {
@@ -156,7 +160,8 @@ function push(P, o, rad) {
 /* ---------- Betreten und Verlassen ---------- */
 export function nearDoor(S) {
   let best = -1, bd = 64;
-  buildings.forEach((b, i) => { if (S.clean[i]) return; const d = Math.hypot(b.door.x - S.boat.x, b.door.y - S.boat.y); if (d < bd) { bd = d; best = i; } });
+  for (const k of [MALL, ISLE]) { const m = buildings[k]; if (m && Math.hypot(m.door.x - S.boat.x, m.door.y - S.boat.y) < 72) return k; }
+  buildings.forEach((b, i) => { if (S.clean[i] || dormant(S, i)) return; const d = Math.hypot(b.door.x - S.boat.x, b.door.y - S.boat.y); if (d < bd) { bd = d; best = i; } });
   return best;
 }
 export function enter(S, i, ev) {
@@ -165,25 +170,66 @@ export function enter(S, i, ev) {
 }
 // Eine Etage betreten, von unten her am Eingang, von oben her an der Treppe
 function arrive(S, i, f, down, ev) {
+  const old = S.in?.folk?.filter(q => q.with) ?? [];
   const h = (S.houses[i] ??= { open: [], dead: [], day: S.day }), done = f ? ((h.up ??= {})[f] ??= { open: [], dead: [], day: h.day }) : h, P = planOf(S, i, f);
+  if (P.safe) Object.assign(done, { gate: 1, fin: 1 });
   const at = down ? P.up.at : P.exit, dir = down ? P.up.inward : P.inward;
   S.in = {
     i, f, spit: [], x: at[0] + dir[0] * 34, y: at[1] + dir[1] * 34, a: Math.atan2(dir[1], dir[0]), cool: 0, swing: 0, walk: 0, search: null,
     z: done.gate ? [] : P.zombies.slice(0, Math.max(1, Math.round(P.want * level(S).many))).map((z, id) => spawn(S, id, z.kind, (z.x + 0.5) * TILE, (z.y + 0.5) * TILE, z.a)).filter(z => !done.dead.includes(z.id)),
   };
   if (P.boss && !done.boss) S.in.z.push(spawn(S, 98, 'knaeuel', (P.boss.x + 0.5) * TILE, (P.boss.y + 0.5) * TILE, 0, { torn: 0, dash: 0 }));
-  field = null; gate(S, P, ev);
+  S.in.folk = old.map((q, k) => ({ ...q, x: S.in.x, y: S.in.y })); S.in.trail = [];
+  if (!f && waiting(S, i)) S.in.folk.push(...hideouts(P, waiting(S, i)));
+  field = null; if (haven(i)) arrivePlace(S, i, ev); gate(S, P, ev);
 }
-export const atStairs = S => { const u = planOf(S).up; return !!u && Math.hypot(S.in.x - u.at[0], S.in.y - u.at[1]) < 44; };
+// Wo sich Überlebende verstecken: so weit weg von der Tür wie möglich, aber nie im verschlossenen Endraum
+function hideouts(P, n) {
+  const l = [], e = P.end, shut = (x, y) => e && ((x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h) || e.gate.some(([p, q]) => p === x && q === y));
+  const cells = [...P.g.keys()].filter(c => P.g[c] === 0 && P.far[c] > 0 && !shut(c % P.C, Math.floor(c / P.C))).sort((a, b) => P.far[b] - P.far[a]);
+  for (const c of cells) { const x = (c % P.C + 0.5) * TILE, y = (Math.floor(c / P.C) + 0.5) * TILE; if (l.length < n && l.every(q => Math.hypot(q.x - x, q.y - y) > 50)) l.push({ x, y, a: c % 6, n: (P.seed + c) % 23, with: 0 }); }
+  while (l.length < n) l.push({ ...l[0], x: l[0].x + l.length * 6, n: l.length }); return l;
+}
+// Wen man gerade ansprechen kann: Bewohner im Kaufhaus oder Überlebende im Haus
+export function near(S) {
+  const m = S.in, P = planOf(S); let best = null, bd = P.safe ? 80 : 62; // auch über den Tresen hinweg
+  for (const q of P.safe ? residents(S, P) : (m.folk ?? []).filter(q => !q.with)) { const d = Math.hypot(q.x - m.x, q.y - m.y); if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+export const residents = (S, P = planOf(S)) => (P.npc ?? []).filter(q => q.k !== 'gast' || q.n <= 7 || q.n >= 14 || S.town.saved >= (q.n - 7) * 2); // mit jeder Rettung wird es voller
+export const safe = S => !!planOf(S).safe;
+export function meet(S, ev) { // ansprechen oder mitnehmen
+  const q = near(S); if (!q) return false;
+  if (q.k) { ev.push({ k: 'talk', who: q.k, n: q.n }); return true; }
+  if (!rescued(S, S.in.i)) return false;
+  q.with = 1; S.in.folk.sort((a, b) => b.with - a.with); ev.push({ k: 'folk', x: q.x, y: q.y, left: S.in.folk.filter(q => !q.with).length }); return true;
+}
+// Gerettete laufen hinterher, genau auf deiner Spur
+function follow(m, dt) {
+  const t = (m.trail ??= []), l = t.at(-1); if (!l || Math.hypot(l[0] - m.x, l[1] - m.y) > 9) { t.push([m.x, m.y]); if (t.length > 40) t.shift(); }
+  m.folk?.filter(q => q.with).forEach((q, k) => {
+    const p = t[t.length - 1 - (k + 1) * 3] ?? t[0], dx = p[0] - q.x, dy = p[1] - q.y, d = Math.hypot(dx, dy); if (d < 3) return;
+    const v = Math.min(d, (d > 90 ? 190 : 118) * dt); q.x += dx / d * v; q.y += dy / d * v; q.a += clamp(wrap(Math.atan2(dy, dx) - q.a), -9 * dt, 9 * dt); q.walk = (q.walk ?? 0) + v / 13;
+  });
+}
+export const atStairs = S => { const u = planOf(S).up; return !!u && !locked(S, S.in.i, S.in.f) && Math.hypot(S.in.x - u.at[0], S.in.y - u.at[1]) < 44; };
 export function climb(S, step, ev) { arrive(S, S.in.i, (S.in.f | 0) + step, step < 0, ev); ev.push({ k: 'stairs', f: S.in.f, of: buildings[S.in.i].floors }); }
 export const atExit = S => { const P = planOf(S); return Math.hypot(S.in.x - P.exit[0], S.in.y - P.exit[1]) < 44; };
 export const threat = (S, r) => S.in.z.some(z => z.awake && Math.hypot(z.x - S.in.x, z.y - S.in.y) < r);
-export const SINK = 0.25;
+// Was aus einem geschafften Haus wird, jedes gleich wahrscheinlich: es stürzt ein, versinkt im Meer oder wächst mit Pilzen zu.
+// S.over merkt sich, wann es zugewachsen ist. Nach zwei Tagen ist es wieder offen, mit neuen Zombies und neuer Beute
+export const FATES = ['einsturz', 'meer', 'pilz'], REGROW = 2;
+export const overgrown = (S, i) => S.over?.[i] !== undefined && !S.clean[i];
+export const dormant = (S, i) => overgrown(S, i) && S.day < S.over[i] + REGROW;
+export function shutDoor(S) { return buildings.findIndex((b, i) => dormant(S, i) && Math.hypot(b.door.x - S.boat.x, b.door.y - S.boat.y) < 64); }
 export function leave(S, ev) {
-  const i = S.in.i; S.in = null; ev.push({ k: 'door' });
-  if (!S.houses[i].clear) return;
-  S.clean[i] = S.day; delete S.houses[i]; S.stats.houses++; // geschafft: es stürzt ein und bleibt für immer sauber
-  const gone = rnd() < SINK; if (gone) (S.gone ??= {})[i] = S.day; // eines von vieren versinkt und gibt den Platz frei
+  const i = S.in.i, n = S.in.folk?.filter(q => q.with).length | 0; S.in = null; ev.push({ k: 'door' });
+  if (n) { S.aboard += n; ev.push({ k: 'saved', n }); }
+  if (!S.houses[i].clear || waiting(S, i)) return; // solange noch jemand wartet, steht das Haus
+  if (bellAt(S) === i) found(S, ev);
+  const fate = S.houses[i].fate ?? FATES[Math.floor(rnd() * FATES.length)]; delete S.houses[i]; S.stats.houses++;
+  if (fate === 'pilz') { (S.over ??= {})[i] = S.day; ev.push({ k: 'overgrow', i, days: REGROW }); return; }
+  S.clean[i] = S.day; const gone = fate === 'meer'; if (gone) (S.gone ??= {})[i] = S.day; // eingestürzt bleibt es für immer sauber, versunken gibt es auch den Platz frei
   ev.push({ k: 'collapse', i, gone, n: Object.keys(S.clean).length, all: buildings.length });
 }
 
@@ -232,6 +278,7 @@ function pickup(S, room, items, ev) {
     if (q.k in ARMS || q.k === 'tasche') { if (S.look || threat(S, 90)) return true; S.look = { from: 'drop', x: q.x, y: q.y, items: [{ k: q.k, n: 1, tier: itemTier(q), used: q.used }], got: [] }; return false; } // das Spiel hält an
     if (q.k in items) { if (S.pack.length >= room) { m.full = true; return true; } S.pack.push(q.k); S.stats.found++; }
     else if (q.k === 'munition') S.ammo += q.n;
+    else if (q.k === 'muenzen') S.money += q.n;
     else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
     ev.push({ k: 'pick', x: q.x, y: q.y, item: q.k, n: q.n });
     return false;
@@ -273,7 +320,9 @@ export function stepHouse(S, inp, dt, ev, { night, room, items }) {
   }
   gate(S, P, ev); push(P, m, 11);
 
-  if (night) intruder(S, P, dt, ev);
+  if (m.folk?.length) follow(m, dt);
+
+  if (night && !haven(m.i)) intruder(S, P, dt, ev);
 
   // Stehen bleiben genügt zum Durchsuchen
   const free = chestFree(S), away = P.items.find(it => it.id === m.skip); let box = null, bd = 50;
@@ -286,6 +335,8 @@ export function stepHouse(S, inp, dt, ev, { night, room, items }) {
     if (m.search.p >= 1) { // Deckel auf: das Spiel hält an, bis man sich etwas genommen hat. Der Rest bleibt für später liegen
       const rest = done.rest?.[box.id], x = (box.x + 0.5) * TILE, y = (box.y + 0.5) * TILE; m.search = null;
       S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : gift(S, box.big ? treasure(S, !!P.boss) : group(box.loot)) };
+      if (!rest) { const n = coins(box.big, !!P.boss); if (n) S.look.items.push({ k: 'muenzen', n }); }
+      { const k = keepsake(S, m.i, box, P, done.open); if (k) S.look.items.unshift({ k, n: 1 }); }
       if (box.big) { (done.rest ??= {})[box.id] = S.look.items; ev.push({ k: 'treasure', x, y }); }
     }
   } else m.search = null;
@@ -294,8 +345,11 @@ export function stepHouse(S, inp, dt, ev, { night, room, items }) {
   // Geschafft ist ein Haus, wenn es gesäubert, durchsucht und alles aufgehoben ist. Verbandszeug zählt nicht, das braucht man nicht immer.
   const h = S.houses[m.i], was = done.fin;
   done.fin = !!done.gate && (!P.boss || !!done.boss) && P.items.every(it => !it.box || done.open.includes(it.id)) && (done.drops ?? []).every(q => q.k === 'verband' || q.left);
-  h.clear = all(S, m.i, q => q.fin);
-  if (done.fin && !was) ev.push(h.clear ? { k: 'rumble' } : { k: 'floor', f: m.f });
+  if (!h.sure && !haven(m.i) && !m.z.length && cleaned(S, m.i) && (P.size !== 'gross' || floorOf(S, m.i, buildings[m.i].floors - 1)?.boss)) { // letzter Zombie im ganzen Haus erledigt
+    h.sure = 1; ev.push({ k: 'secured', x: m.x, y: m.y, end: !!P.end, boss: P.size === 'gross', floors: buildings[m.i].floors, n: [h, ...Object.values(h.up ?? {})].reduce((n, q) => n + q.dead.length, 0) });
+  }
+  h.clear = !haven(m.i) && all(S, m.i, q => q.fin); if (h.clear) h.fate ??= FATES[Math.floor(rnd() * FATES.length)];
+  if (done.fin && !was) ev.push(h.clear ? { k: 'rumble', fate: h.fate } : { k: 'floor', f: m.f });
 
   fieldAge += dt;
   if (!field || field.length !== P.g.length || fieldAge > 0.22) { field = flow(P, m.x, m.y); fieldAge = 0; }

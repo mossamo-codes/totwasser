@@ -2,18 +2,22 @@
 import { TAU, clamp, lerp, canvas, blob, slab, poly } from './paint.js';
 import { rng } from './world.js';
 import { ARMS } from './arms.js';
-import { planOf, sight, TILE as T } from './house.js';
-import { man, zombie, eyes, corpse, glob } from './figures.js';
+import { near, residents, planOf, sight, overgrown, TILE as T } from './house.js';
+import { fitting, decor, lights, gate } from './mall-render.js';
+import { isleFitting, village, cliff } from './isle-render.js';
+import { locked } from './quests.js';
+import { person, man, zombie, eyes, corpse, glob } from './figures.js';
 const TINT = ['255,200,90', '110,215,90', '80,165,255', '185,110,255', '255,150,50', '170,240,255']; // Schein der Farbstufen
 import { growth, wallGrowth, curtain, spores } from './fungus.js';
 import { dark, isNight, floorOf, chestFree, tierOf } from './game.js';
 
-const FLOORS = [['#6b5138', '#7f6345', '#533d2a'], ['#5f6f69', '#768781', '#495752'], ['#6d3f38', '#80504a', '#55302b'], ['#665f4d', '#7a725d', '#504a3b']];
-const PAPER = ['#8f8463', '#74857f', '#9a6a55', '#837a62'];
+const FLOORS = [['#6b5138', '#7f6345', '#533d2a'], ['#5f6f69', '#768781', '#495752'], ['#6d3f38', '#80504a', '#55302b'], ['#665f4d', '#7a725d', '#504a3b'], ['#4f5d38', '#64723f', '#3f4c2e'], ['#5b615c', '#70776f', '#454b47']];
+const PAPER = ['#8f8463', '#74857f', '#9a6a55', '#837a62', '#5c6a42', '#747b72'];
+import { ISLE } from './world.js';
 const Z = 3; // Bildpunkte je Einheit
 let art = null, artKey = '';
 
-function paintHouse(P, clean) {
+function paintHouse(P, clean, wild) {
   const c = canvas(P.C * T * Z, P.R * T * Z), g = c.getContext('2d'), r = rng(P.seed), at = (x, y) => (x < 0 || y < 0 || x >= P.C || y >= P.R ? 1 : P.g[y * P.C + x]);
   g.scale(Z, Z); g.fillStyle = '#141a1c'; g.fillRect(0, 0, P.C * T, P.R * T);
   const look = (x, y) => P.rooms.find(q => x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h)?.look ?? 0;
@@ -21,17 +25,18 @@ function paintHouse(P, clean) {
     const l = look(x, y), [base, hi, lo] = FLOORS[l], X = x * T, Y = y * T;
     g.fillStyle = base; g.fillRect(X, Y, T + 0.5, T + 0.5);
     if (l === 0) for (let k = 0; k < 3; k++) { g.fillStyle = r() < 0.5 ? hi : lo; g.globalAlpha = 0.35; g.fillRect(X, Y + k * 12, T, 11); g.globalAlpha = 1; g.fillStyle = '#3d2c1e'; g.fillRect(X, Y + k * 12 + 11, T, 1); if (r() < 0.4) { const q = X + r() * T; g.fillRect(q, Y + k * 12, 1, 11); g.fillStyle = '#1f1710'; for (const o of [-2, 2]) g.fillRect(q + o, Y + k * 12 + 2, 0.9, 0.9), g.fillRect(q + o, Y + k * 12 + 8, 0.9, 0.9); } g.fillStyle = 'rgba(255,225,170,.13)'; g.fillRect(X, Y + k * 12, T, 0.8); g.fillStyle = 'rgba(30,16,8,.28)'; for (let n = 0; n < 4; n++) g.fillRect(X + r() * T * 0.6, Y + k * 12 + 1.5 + r() * 8, 6 + r() * 16, 0.5); }
+    else if (l === 5) for (let k = 0; k < 4; k++) { g.globalAlpha = 0.6; g.fillStyle = r() < 0.5 ? hi : lo; const o = y % 2 ? 9 : 0; slab(g, X + (k % 2) * 18 + 1 + (k > 1 ? o * 0.4 : 0), Y + (k >> 1) * 18 + 1, 16.4, 16.2, r, 2.5); g.fill(); g.globalAlpha = 0.18; g.fillStyle = '#e6f0e2'; g.fillRect(X + (k % 2) * 18 + 2, Y + (k >> 1) * 18 + 1.6, 13, 1); g.globalAlpha = 1; }
     else if (l === 1) for (let k = 0; k < 4; k++) { g.globalAlpha = 0.45; g.fillStyle = (k === 0 || k === 3) ? hi : lo; const tx = X + (k % 2) * 18 + 0.5, ty = Y + (k >> 1) * 18 + 0.5; g.fillRect(tx, ty, 17, 17); g.globalAlpha = 0.3; g.fillStyle = '#e6f0e2'; g.fillRect(tx, ty, 17, 0.9); g.fillRect(tx, ty, 0.9, 17); g.fillStyle = '#0c1416'; g.fillRect(tx, ty + 16.2, 17, 0.9); if (r() < 0.12) { g.globalAlpha = 0.8; g.fillStyle = '#39423f'; slab(g, tx + 1, ty + 1, 15, 15, r, 5); g.fill(); g.fillStyle = '#56605b'; slab(g, tx + 3, ty + 4, 7, 6, r, 4); g.fill(); } else if (r() < 0.2) { g.globalAlpha = 0.55; g.strokeStyle = '#1a2324'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(tx + r() * 17, ty); g.lineTo(tx + 4 + r() * 9, ty + 8); g.lineTo(tx + r() * 17, ty + 17); g.stroke(); } g.globalAlpha = 1; }
     else for (let k = 0; k < 4; k++) { g.globalAlpha = 0.25; g.fillStyle = r() < 0.5 ? hi : lo; blob(g, X + r() * T, Y + r() * T, 10, 6, 5, r, 0.5, r() * 3); g.fill(); g.globalAlpha = 1; }
   }
-  for (let k = 0; k < P.C * P.R / 14; k++) { // Pfützen, Flecken, Schutt
+  const isle = P.kind === ISLE; if (isle && P.open) village(g, P); else if (P.safe) decor(g, P); else for (let k = 0; k < P.C * P.R / 14; k++) { // Pfützen, Flecken, Schutt
     const x = r() * P.C * T, y = r() * P.R * T; if (at(Math.floor(x / T), Math.floor(y / T)) === 1) continue;
     const q = r();
     if (q < 0.45) { g.fillStyle = 'rgba(28,60,64,.55)'; blob(g, x, y, 12 + r() * 20, 8 + r() * 12, 8, r, 0.4); g.fill(); g.fillStyle = 'rgba(150,196,180,.18)'; blob(g, x - 3, y - 3, 7, 3, 5, r, 0.4); g.fill(); }
     else if (q < 0.62) { g.fillStyle = 'rgba(96,24,18,.6)'; blob(g, x, y, 13, 9, 7, r, 0.5); g.fill(); for (let n = 0; n < 4; n++) { blob(g, x + (r() - 0.5) * 44, y + (r() - 0.5) * 36, 3, 2.5, 5, r, 0.4); g.fill(); } }
     else for (let n = 0; n < 5; n++) { g.fillStyle = ['#8d8a78', '#c9c1a0', '#5a564a'][n % 3]; slab(g, x + (r() - 0.5) * 30, y + (r() - 0.5) * 24, 3 + r() * 6, 2 + r() * 5, r, 2); g.fill(); }
   }
-  clutter(g, P, r, at); growth(g, P, clean);
+  if (!P.safe) { clutter(g, P, r, at); growth(g, P, clean); if (wild) growth(g, { ...P, seed: P.seed + 500 }, clean); }
   // Wandschatten, dann Wände mit sichtbarer Vorderseite
   g.fillStyle = 'rgba(6,12,14,.42)';
   for (let y = 0; y < P.R; y++) for (let x = 0; x < P.C; x++) if (at(x, y) === 1) { if (at(x, y + 1) !== 1) g.fillRect(x * T, y * T + T, T + 8, 15); if (at(x + 1, y) !== 1) g.fillRect(x * T + T, y * T, 9, T); }
@@ -44,8 +49,9 @@ function paintHouse(P, clean) {
       else if (r() < 0.18) { g.fillStyle = '#4a3324'; g.fillRect(X + 10, Y + T - 16, 15, 11); g.fillStyle = ['#8fa9a0', '#b98c2b', '#7f5a4a'][Math.floor(r() * 3)]; g.fillRect(X + 12, Y + T - 14, 11, 7); }
     }
   }
-  wallGrowth(g, P, clean);
-  for (const it of P.items) furniture(g, it, r, !!P.boss);
+  if (isle && P.open) cliff(g, P);
+  if (!P.safe) wallGrowth(g, P, clean);
+  for (const it of P.items) if (typeof it.look === 'string') { if (!isleFitting(g, it, r)) fitting(g, it, r); } else furniture(g, it, r, !!P.boss);
   finish(g, P, r, at);
   if (P.up) steps(g, P.up.at, P.up.inward, true);
   if (P.f) { steps(g, P.exit, P.inward, false); return c; }
@@ -138,11 +144,11 @@ const star = (g, x, y, a) => { const b = a * 0.24; poly(g, [[x, y - a], [x + b, 
 
 export function drawHouse(R, S, dt) {
   const { g, dg, w, h, d } = R, m = S.in, P = planOf(S), done = floorOf(S), free = chestFree(S), time = (R.time += dt), z = R.z * 1.22;
-  const key = P.seed + '/' + P.f + '/' + (done.day ?? S.day) + '/' + !!done.gate;
+  const key = P.seed + '/' + P.f + '/' + (done.day ?? S.day) + '/' + !!done.gate, wild = !P.safe && overgrown(S, m.i);
   if (key !== artKey) { // der Durchgang zählt gerade vielleicht als Wand, gemalt wird er immer offen
     const cells = (P.end?.gate ?? []).map(([x, y]) => y * P.C + x), was = cells.map(c => P.g[c]);
     if (artKey.split('/')[0] !== '' + P.seed) R.inCam = null;
-    cells.forEach(c => { P.g[c] = 0; }); art = paintHouse(P, done.gate); cells.forEach((c, i) => { P.g[c] = was[i]; }); artKey = key;
+    cells.forEach(c => { P.g[c] = 0; }); art = paintHouse(P, done.gate, wild); cells.forEach((c, i) => { P.g[c] = was[i]; }); artKey = key;
   }
   if (done.clear) { // alles geholt: das Haus beginnt zu bröckeln
     if (Math.sin(time * 2.3) > 0.93) R.shake = Math.max(R.shake, 0.45);
@@ -152,13 +158,14 @@ export function drawHouse(R, S, dt) {
   R.shake = Math.max(0, R.shake - dt * 2.5);
   const cx = cam.x + Math.sin(time * 71) * R.shake * 5, cy = cam.y + Math.cos(time * 83) * R.shake * 5;
   const view = () => g.setTransform(d * z, 0, 0, d * z, d * (w / 2 - cx * z), d * (h / 2 - cy * z)), dn = dark(S.t);
-  g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0b1214'; g.fillRect(0, 0, w, h);
+  g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = P.open && P.kind === ISLE ? '#1b3b41' : '#0b1214'; g.fillRect(0, 0, w, h);
   view(); g.drawImage(art, 0, 0, P.C * T, P.R * T);
   for (const it of P.items) if (it.box) { // geöffnet oder noch lohnend
     const x = it.x * T, y = it.y * T;
     if (done.open.includes(it.id)) { g.fillStyle = 'rgba(12,16,16,.62)'; g.fillRect(x + 6, y + 6, T - 12, T - 12); }
   }
   curtain(g, P, done.gate, time);
+  if (locked(S, m.i, m.f)) gate(g, P.up.at, P.up.inward);
   for (const o of R.marks) {
     o.t += dt; if (!o.slime) { corpse(g, o); continue; }
     g.globalAlpha = clamp(3 - o.t * 0.4, 0, 0.7); if (o.t > 8) continue; const r = rng(Math.floor(o.a * 999)); g.fillStyle = '#6d8a2c'; blob(g, o.x, o.y, 17, 12, 16, r, 0.35, o.a); g.fill(); g.fillStyle = '#b9d24a'; blob(g, o.x - 2, o.y - 2, 10, 6, 12, r, 0.35, o.a); g.fill();
@@ -172,6 +179,8 @@ export function drawHouse(R, S, dt) {
     if (q.flash > 0) R.glow(q.x, q.y, size * 1.3, '255,190,150', q.flash * 4);
     if (q.hp < (q.max ?? 60)) { const w = boss ? 62 : 28, y = q.y - size - 8; g.fillStyle = 'rgba(8,14,16,.9)'; g.fillRect(q.x - w / 2 - 1, y - 1, w + 2, boss ? 8 : 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - w / 2, y, w * Math.max(0, q.hp) / (q.max ?? 60), boss ? 6 : 4); }
   }
+  const talk = P.safe || m.folk?.length ? near(S) : null;
+  for (const q of [...(P.safe ? residents(S, P) : []), ...(m.folk ?? [])]) { const d = Math.hypot(m.x - q.x, m.y - q.y); person(g, q === talk ? { ...q, a: Math.atan2(m.y - q.y, m.x - q.x) } : q, time); if (!P.safe && !q.with && d > 60) R.glow(q.x, q.y, 60, '160,235,200', 0.3 + Math.sin(time * 3) * 0.1); }
   if (S.mode !== 'dead') man(g, m, S, tierOf(S));
   for (const q of m.spit ?? []) glob(g, q, time);
   R.boltsFx(dt); R.particles(dt);
@@ -180,12 +189,21 @@ export function drawHouse(R, S, dt) {
   const cone = [[m.x, m.y]], range = 285, half = 0.52;
   for (let i = 0; i <= 40; i++) { const a = m.a + (i / 20 - 1) * half, l = Math.min(range, sight(P, m.x, m.y, a, range) + 22); cone.push([m.x + Math.cos(a) * l, m.y + Math.sin(a) * l]); }
   dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, R.dark.width, R.dark.height);
-  dg.fillStyle = `rgba(6,13,17,${lerp(0.6, 0.87, dn)})`; dg.fillRect(0, 0, R.dark.width, R.dark.height);
+  dg.fillStyle = `rgba(6,13,17,${P.safe ? (P.open ? lerp(0.12, 0.72, dn) : lerp(0.42, 0.62, dn)) : lerp(0.6, 0.87, dn)})`; dg.fillRect(0, 0, R.dark.width, R.dark.height);
   dg.setTransform(z / 2, 0, 0, z / 2, w / 4 - cx * z / 2, h / 4 - cy * z / 2); dg.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a, shape) => { const q = dg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.6, `rgba(0,0,0,${a * 0.75})`); q.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = q; if (shape) { poly(dg, shape); dg.fill(); } else dg.fillRect(x - r, y - r, r * 2, r * 2); };
-  hole(m.x, m.y, 92, 0.85); hole(m.x, m.y, range * 1.08, 1, cone); hole(P.exit[0], P.exit[1], 95, 0.85);
-  g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(R.dark, 0, 0, w, h); view();
-  if (dn < 1) { // Tageslicht fällt durch die Fenster der oberen Wand
+  hole(m.x, m.y, 92, 0.85); hole(m.x, m.y, range * 1.08, 1, cone); hole(P.exit[0], P.exit[1], 95, 0.85); for (const [x, y, r] of P.lamps ?? []) hole(x, y, r * (1.05 + Math.sin(time * 5 + x) * 0.015), 0.9);
+  const sure = R.sure; if (sure && (sure.t += dt) > (sure.small ? 2.4 : 3.4)) R.sure = null;
+  if (R.sure) { const f = Math.min(1, sure.t / 1.1) * (sure.small ? 0.6 : 1), a = Math.min(1, ((sure.small ? 2.4 : 3.4) - sure.t) / 1.6) * (sure.small ? 0.7 : 1); hole(sure.x, sure.y, 60 + 560 * f, 0.8 * a); } // Haus gesichert: Licht läuft durch alle Räume
+  g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(R.dark, 0, 0, w, h); R.sepia(dn * 0.1); view();
+  if (R.sure) {
+    const f = Math.min(1, sure.t / 1.1) * (sure.small ? 0.6 : 1), a = Math.min(1, ((sure.small ? 2.4 : 3.4) - sure.t) / 1.6) * (sure.small ? 0.7 : 1); R.glow(sure.x, sure.y, 90 + 380 * f, '255,214,130', 0.34 * a); g.lineCap = 'round';
+    if (f < 1) for (const [o, c, l] of [[0, '#fff1c4', 7], [0.1, '#8fe0bd', 4]]) { const q = Math.max(0, f - o); g.globalAlpha = (1 - f) * 0.9; g.strokeStyle = c; g.lineWidth = l * (1 - f * 0.5); g.beginPath(); g.arc(sure.x, sure.y, 30 + 430 * q, 0, TAU); g.stroke(); } g.globalAlpha = 1;
+    if (Math.random() < 0.8) { const b = Math.random() * TAU, l = 40 + Math.random() * 170; R.burst(sure.x + Math.cos(b) * l, sure.y + Math.sin(b) * l, 1, ['#ffe9a8', '#fff6d8', '#8fe0bd'], 26, 3, 1.2); }
+  }
+  for (const [x, y, r] of P.lamps ?? []) R.glow(x, y, r, '255,190,105', P.open ? 0.1 + dn * 0.2 : 0.26);
+  if (P.safe && P.kind !== ISLE) lights(g, P, time);
+  if (dn < 1 && !P.open) { // Tageslicht fällt durch die Fenster der oberen Wand
     g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(190,205,160,${0.1 * (1 - dn)})`;
     for (let x = 1; x < P.C - 1; x++) if (P.g[P.C + x] !== 1 && P.g[x] === 1 && x % 2) poly(g, [[x * T + 8, T], [x * T + 28, T], [x * T + 62, T * 3.6], [x * T + 26, T * 3.6]]), g.fill();
     g.globalCompositeOperation = 'source-over';
@@ -197,7 +215,7 @@ export function drawHouse(R, S, dt) {
   for (const q of m.spit ?? []) R.glow(q.x, q.y, 34, '190,220,80', 0.5);
   if (P.up) { const pulse = 0.4 + Math.sin(time * 3) * 0.12; R.glow(P.up.at[0], P.up.at[1], done.gate ? 105 : 70, done.gate ? '255,214,130' : '150,190,190', done.gate ? pulse + 0.15 : pulse); }
 
-  spores(g, P, m, time, done.gate, lerp(0.75, 1, dn));
+  if (!P.safe) spores(g, P, m, time, done.gate, lerp(0.75, 1, dn));
   for (const [x, y] of done.gate ? [] : P.end?.gate ?? []) { const X = (x + 0.5) * T, Y = (y + 0.5) * T; if (Math.hypot(X - m.x, Y - m.y) < 300) R.glow(X, Y, 40, '255,140,60', 0.22 + Math.sin(time * 1.7 + x + y) * 0.1); }
 
   // Was sich durchsuchen lässt, leuchtet mit goldenem Rahmen und Funkeln, auch im Halbdunkel
@@ -220,6 +238,9 @@ export function drawHouse(R, S, dt) {
   }
 
   if (m.search) { const it = P.items[m.search.id], x = (it.x + 0.5) * T, y = (it.y + 0.5) * T; g.lineWidth = 7; g.strokeStyle = 'rgba(12,24,28,.85)'; g.beginPath(); g.arc(x, y, 25, 0, TAU); g.stroke(); g.lineWidth = 4; g.strokeStyle = '#8fe0bd'; g.beginPath(); g.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(m.search.p, 0, 1)); g.stroke(); }
+  for (const q of P.safe ? residents(S, P) : (m.folk ?? []).filter(q => !q.with)) if (q.k !== 'gast' && q !== talk) { // wer etwas zu sagen hat
+    const y = q.y - 30 + Math.sin(time * 3 + q.x) * 2; g.fillStyle = 'rgba(12,24,28,.85)'; blob(g, q.x, y, 12, 9, 12, () => 0, 0); g.fill(); poly(g, [[q.x - 4, y + 6], [q.x + 5, y + 6], [q.x - 2, y + 15]]); g.fill(); g.fillStyle = q.k ? '#ffe9a8' : '#8fe0bd'; for (const o of [-5, 0, 5]) { g.beginPath(); g.arc(q.x + o, y, 1.7, 0, TAU); g.fill(); }
+  }
   R.labels(dt);
   g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = R.vig; g.fillRect(0, 0, w, h);
   if (S.hit > 0) { S.hit = Math.max(0, S.hit - dt); g.fillStyle = `rgba(150,32,20,${S.hit * 1.1})`; g.fillRect(0, 0, w, h); }

@@ -1,8 +1,8 @@
 // Karte: klein unten links und groß auf Antippen. Fundstellen erscheinen erst, wenn man in ihre Nähe gekommen ist.
 import { tr } from './lang.js';
-import { world, W, H, HARBOR, buildings, parks, pier, X0, Y0, CW, CH } from './world.js';
+import { MALL, ISLE, world, W, H, HARBOR, buildings, parks, pier, X0, Y0, CW, CH } from './world.js';
 import { raftRect } from './harbour.js';
-import { zoneR, cleaned, goal } from './game.js';
+import { zoneR, cleaned, overgrown, dormant, goal } from './game.js';
 
 const D = Math.min(devicePixelRatio || 1, 3), DEEP = '#132a30';
 const sheet = id => { const cv = document.getElementById(id); return { cv, g: cv.getContext('2d'), base: document.createElement('canvas'), map: null, w: 0 }; };
@@ -11,16 +11,17 @@ const mini = sheet('map'), full = sheet('bigmap');
 // Was sich nie ändert: Straßen unter Wasser, Parks und Häuser
 function paint(m, w) {
   const h = Math.round(w * H / W), K = m.K = w / W, big = m === full, px = 1 / K; // px: ein Bildpunkt in Weltmaß
-  m.map = world.seed; m.w = w; m.h = h;
+  m.map = world.key; m.w = w; m.h = h;
   m.cv.width = m.base.width = w * D; m.cv.height = m.base.height = h * D; m.cv.style.width = w + 'px'; m.cv.style.height = h + 'px';
   const b = m.base.getContext('2d'), box = (c, x, y, q, r) => { b.fillStyle = c; b.fillRect(x, y, q, r); }; b.setTransform(D * K, 0, 0, D * K, 0, 0);
   box(DEEP, 0, 0, W, H);
+  const C = world.city; if (world.wide) { box('#0f2229', C, 0, W - C, H); for (let k = 0; k < 40; k++) box('#14303a', C + (k * 977) % (W - C), (k * 613) % H, 160, 12); }
   for (let i = 0; i <= world.cols; i++) box('#1c3b41', X0 + i * CW - 38, 0, 76, H);
-  for (let j = 0; j <= world.rows; j++) box('#1c3b41', 0, Y0 + j * CH - 38, W, 76);
+  for (let j = 0; j <= world.rows; j++) box('#1c3b41', 0, Y0 + j * CH - 38, C, 76);
   if (big) {
     b.strokeStyle = '#2c5257'; b.lineWidth = px; b.setLineDash([22, 26]); b.beginPath();
     for (let i = 0; i <= world.cols; i++) { b.moveTo(X0 + i * CW, 0); b.lineTo(X0 + i * CW, H); }
-    for (let j = 0; j <= world.rows; j++) { b.moveTo(0, Y0 + j * CH); b.lineTo(W, Y0 + j * CH); }
+    for (let j = 0; j <= world.rows; j++) { b.moveTo(0, Y0 + j * CH); b.lineTo(C, Y0 + j * CH); }
     b.stroke(); b.setLineDash([]);
   }
   for (const p of parks) {
@@ -28,6 +29,11 @@ function paint(m, w) {
     for (let k = 0; k < 9; k++) { b.beginPath(); b.arc(p.x + p.w * (0.14 + 0.36 * (k % 3)) + (p.seed >> k) % 24, p.y + p.h * (0.16 + 0.33 * Math.floor(k / 3)) + (p.seed >> (k + 5)) % 20, big ? 21 : 15, 0, 7); b.fill(); }
   }
   for (const q of buildings) house(b, q, px, big);
+  if (buildings[MALL]) { const q = buildings[MALL]; house(b, q, px, big, '#e3bd55', false); b.fillStyle = '#8a4a2c'; b.fillRect(q.x + q.w / 2 - 26, q.y + q.h / 2 - 26, 52, 52); }
+  if (world.wide) {
+    for (const q of world.rocks) { b.fillStyle = '#5d6a66'; b.beginPath(); b.ellipse(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + px, q.h / 2 + px, 0, 0, 7); b.fill(); } for (const q of world.wrecks) box('#7a4a34', q.x, q.y, q.w, q.h);
+    const q = buildings[ISLE], e = (c, k, dx = 0, dy = 0) => { b.fillStyle = c; b.beginPath(); b.ellipse(q.x + q.w / 2 + dx, q.y + q.h / 2 + dy, q.w * k, q.h * k, 0, 0, 7); b.fill(); }; e('#24505a', 0.64); e('#c2ad74', 0.54); e('#5f7a48', 0.46); e('#8a8468', 0.2, 50, -70); box('#a55a44', q.x + q.w / 2 + 5, q.y + q.h / 2 - 105, 110, 70);
+  }
   box('#c9a24a', pier.x, pier.y, pier.w, pier.h);
   if (big) for (let x = pier.x + 32; x < pier.x + pier.w; x += 32) box('#8f7132', x, pier.y, px * 0.7, pier.h);
 }
@@ -50,6 +56,7 @@ function draw(m, S, time) {
   buildings.forEach((q, i) => {
     if (q.gone) { g.fillStyle = DEEP; g.fillRect(q.x - px, q.y - px, q.w + 3 * px, q.h + 3 * px); return; } // versunken
     const ruin = S.clean[i], done = !ruin && cleaned(S, i);
+    if (!ruin && !done && overgrown(S, i)) { house(g, q, px, big, '#a8632c', true); if (!dormant(S, i)) dot(q.door.x, q.door.y, big ? 2.3 : 1, '#ef8a3c'); return; } // von Pilzen überwuchert
     if (ruin || done) house(g, q, px, big, ruin ? '#29474a' : '#5f9c86', !ruin);
     else if (q.door) dot(q.door.x, q.door.y, big ? 2.3 : 1, '#ef8a3c'); // hier hausen noch Zombies
     if (ruin && big) { g.strokeStyle = '#132a30'; g.lineWidth = 1.5 * px; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x + q.w, q.y + q.h); g.moveTo(q.x + q.w, q.y); g.lineTo(q.x, q.y + q.h); g.stroke(); }
@@ -68,22 +75,26 @@ function draw(m, S, time) {
   g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(r * px, r * px);
   g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -4.5); g.lineTo(-2.5, 0); g.lineTo(-5, 4.5); g.closePath();
   g.lineWidth = 3; g.strokeStyle = '#0c1a1e'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
+  if (buildings[MALL]) dot(buildings[MALL].door.x, buildings[MALL].door.y, big ? 3 : 1.4, '#8fe0bd'); if (buildings[ISLE]) dot(buildings[ISLE].door.x, buildings[ISLE].door.y, big ? 3 : 1.4, '#8fe0bd');
   if (big) { // Beschriftung zum Schluss, damit nichts darüberliegt
     g.setTransform(D, 0, 0, D, 0, 0); g.font = '800 15px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#0c1a1e'; g.fillStyle = '#ffe9a8';
     const y = (pier.y + pier.h) * K + 15; g.strokeText(tr('Hafen'), HARBOR.lampX * K, y); g.fillText(tr('Hafen'), HARBOR.lampX * K, y);
+    const m = buildings[MALL]; if (m) { const x = (m.x + m.w / 2) * K, y = m.y * K - 5; g.strokeText(tr('Kaufhaus'), x, y); g.fillText(tr('Kaufhaus'), x, y); }
+    const q = buildings[ISLE]; if (q) { const x = (q.x + q.w / 2) * K, y = q.y * K - 9; g.strokeText('Kehrwieder', x, y); g.fillText('Kehrwieder', x, y); }
   } else { // kleine Ecke: lässt sich aufziehen
     g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#102025'; g.fillRect(m.w - 21, 0, 21, 21); g.strokeStyle = '#f1e6c2'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(m.w - 11, 5); g.lineTo(m.w - 5, 5); g.lineTo(m.w - 5, 11); g.moveTo(m.w - 5, 5); g.lineTo(m.w - 15, 15); g.moveTo(m.w - 15, 9); g.lineTo(m.w - 15, 15); g.lineTo(m.w - 9, 15); g.stroke();
   }
 }
 export function drawMap(S, time) {
-  if (mini.map !== world.seed) paint(mini, world.cols > 5 ? 126 : 108);
+  if (mini.map !== world.key) paint(mini, world.wide ? Math.min(178, innerWidth * 0.44) : world.cols > 5 ? 126 : 108);
   draw(mini, S, time);
 }
 export function drawBig(S, time) { // so groß, wie der Bildschirm hergibt
-  const f = full.cv.parentElement, w = Math.floor(Math.min(f.clientWidth, f.clientHeight * W / H));
+  const f = full.cv.parentElement, fit = Math.min(f.clientWidth, f.clientHeight * W / H), w = Math.floor(world.wide ? Math.min(f.clientHeight * W / H, Math.max(fit, f.clientWidth * 2)) : fit); // die weite Karte schiebt man zur Seite
   if (w < 40) return;
-  if (full.map !== world.seed || full.w !== w) paint(full, w);
+  if (full.map !== world.key || full.w !== w) paint(full, w);
+  if (f.dataset.for !== world.key + w || !f.dataset.on) { f.dataset.for = world.key + w; f.dataset.on = 1; f.classList.toggle('weit', w > f.clientWidth); f.scrollLeft = S.boat.x * w / W - f.clientWidth / 2; }
   draw(full, S, time);
 }
 export const onMap = (x, y) => { const q = mini.cv.getBoundingClientRect(); return q.width > 0 && x >= q.left - 4 && x <= q.right + 4 && y >= q.top - 4 && y <= q.bottom + 4; };

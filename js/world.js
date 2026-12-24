@@ -4,7 +4,7 @@
 export const BIG = 1e7;
 export let W = 2480, H = 2760;
 export const HARBOR = { x: 1240, y: 2500, lampX: 1240, lampY: 2585, dockR: 95 };
-export const world = { seed: -1, land: '', edge: true, cols: 5, rows: 6, exits: [] }; // edge: der Kai liegt am unteren Kartenrand
+export const world = { seed: -1, land: '', edge: true, cols: 5, rows: 6, exits: [], wide: false, city: 2480, key: '', rocks: [], wrecks: [], isle: null }; // edge: der Kai liegt am unteren Kartenrand
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -22,6 +22,14 @@ const PLAN = ['HFVPF', 'VFCSF', 'FPFVF', 'SFVFP', 'FV.FS'];
 export const CW = 440, CH = 420, X0 = 140, Y0 = 130;
 
 export const buildings = [], parks = [], spots = [];
+// Das Kaufhaus der Überlebenden steht als buildings[MALL] neben der Liste: es zählt nirgends als Haus zum Säubern mit
+export const MALL = 'kaufhaus';
+// Genauso die Insel Kehrwieder. Sie liegt im offenen Meer östlich der Stadt, das erst mit der „Glocke“ auf die Karte kommt (S.wide)
+export const ISLE = 'kehrwieder';
+export const haven = i => i === MALL || i === ISLE; // Orte mit Bewohnern statt Häuser zum Säubern
+export const deepAt = x => world.wide && x > world.city + 40; // hier draußen jagen andere Ungeheuer
+export const calmAt = (x, y) => { const d = buildings[ISLE]?.door; return !!d && Math.hypot(x - d.x, y - d.y) < 200; }; // am Steg der Insel ist es sicher
+let fields = []; // Felder ohne Häuser, dort kann es stehen
 // Der Kai ist ebenfalls fest, wird aber eigens gezeichnet.
 export const pier = { x: 1080, y: 2560, w: 320, h: 200, kind: 'pier' };
 export const solids = [];
@@ -108,7 +116,8 @@ function resize(cols, rows, w, h) {
 // Was gerade im Weg steht: Häuser ohne die versunkenen, der Kai und seine Anbauten
 export function terrain(gone = [], decks = []) {
   buildings.forEach((b, i) => { b.gone = gone.includes(i); });
-  solids.length = 0; solids.push(...buildings.filter(b => !b.gone), pier, ...decks);
+  solids.length = 0; solids.push(...buildings.filter(b => !b.gone), pier, ...decks); if (buildings[MALL]) solids.push(buildings[MALL]);
+  if (world.isle) solids.push(...world.isle, ...world.rocks, ...world.wrecks);
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) blocked[y * GW + x] = inSolid(x * CELL + 20, y * CELL + 20, 14) ? 1 : 0;
 }
 // Stege liegen oft in einer Zelle am Haus, deshalb zählen auch die Nachbarzellen
@@ -128,11 +137,12 @@ function layBig(seed) {
   l.splice(l.indexOf('Q'), 1); put(ki, kj - 1, 'Q'); // gegenüber vom Hafen stehen kleine Häuser für den Anfang
   for (let n = 0; n < at.length; n++) if (!at[n]) at[n] = l.pop();
 
-  buildings.length = parks.length = spots.length = 0; world.edge = false;
+  buildings.length = parks.length = spots.length = 0; world.edge = false; fields = []; buildings[MALL] = null;
   const add = (x, y, w, h, size, kind = 'block') => { const b = { x, y, w, h, kind, size, tall: size === 'gross' ? 175 : size === 'klein' ? 44 + r() * 26 : kind === 'church' ? 90 : 84 + r() * 46, seed: Math.floor(r() * 1e9) }; floorsOf(b); buildings.push(b); };
   Object.assign(pier, { x: X0 + ki * CW + 60, y: Y0 + kj * CH + 150 });
   at.forEach((c, n) => {
-    const i = n % cols, j = (n - i) / cols, q = m => r() * m, x = X0 + i * CW + 75 + q(20), y = Y0 + j * CH + 75 + q(20), w = CW - 150 - q(20), h = CH - 150 - q(20);
+    const i = n % cols, j = (n - i) / cols, q = m => r() * m; if (c === '.' || c === 'P') fields.push([i, j]);
+    const x = X0 + i * CW + 75 + q(20), y = Y0 + j * CH + 75 + q(20), w = CW - 150 - q(20), h = CH - 150 - q(20);
     const small = (px, py) => add(px + q(8), py + q(8), 92 + q(18), 80 + q(16), 'klein');
     if (c === 'G') add(x, y, w, h, 'gross');
     if (c === 'H') add(x, y, w, h, 'gross', 'hospital');
@@ -158,15 +168,17 @@ function shuffled(r) {
   return Array.from({ length: 6 }, (_, j) => l.slice(j * 5, j * 5 + 5));
 }
 function lay(seed) {
+  Object.assign(world, { rocks: [], wrecks: [], isle: null, wide: false }); buildings[ISLE] = null;
   if (seed >= BIG) { layBig(seed); return; }
   resize(5, 6, 2480, 2760);
   const r = rng(seed ? seed * 3 + 1 : 77);
-  buildings.length = parks.length = spots.length = 0;
+  buildings.length = parks.length = spots.length = 0; fields = []; buildings[MALL] = null;
   Object.assign(pier, { x: 1080, y: 2560 }); world.edge = !seed; let front = 2330;
   const add = (x, y, w, h, kind) =>
     buildings.push({ x, y, w, h, kind, tall: kind === 'church' ? 90 : 80 + r() * 80, seed: Math.floor(r() * 1e9) });
   (seed ? shuffled(rng(seed)) : PLAN).forEach((row, j) => [...row].forEach((c, i) => {
     if (c === 'K') { pier.x = X0 + i * CW + 60; pier.y = Y0 + j * CH + 150; front = Y0 + j * CH; return; }
+    if (c === '.' || c === 'P') fields.push([i, j]);
     const j1 = () => r() * 24;
     const x = X0 + i * CW + 75 + j1(), y = Y0 + j * CH + 75 + j1();
     const w = CW - 150 - j1(), h = CH - 150 - j1();
@@ -228,9 +240,40 @@ const sound = () => { // alles muss mit dem Boot erreichbar sein
   const f = flow(HARBOR.x, HARBOR.y), ok = q => reaches(f, q);
   return spots.length >= 24 && spots.every(ok) && buildings.every(b => ok(b.door)) && world.exits.every(([x, y]) => ok({ x, y }));
 };
-export function build(seed) {
-  if (seed === world.seed) return;
+// Danach kommt das Kaufhaus dazu, am liebsten über zwei freie Felder. Alles andere bleibt, wo es ist, deshalb passen auch alte Spielstände
+function mall(seed) {
+  const GAP = 48, has = (i, j) => fields.some(q => q[0] === i && q[1] === j), rect = (i, j, n, m) => ({ x: X0 + i * CW + GAP, y: Y0 + j * CH + GAP, w: n * CW - 2 * GAP, h: m * CH - 2 * GAP });
+  const far = q => Math.hypot(Math.max(q.x - HARBOR.x, 0, HARBOR.x - q.x - q.w), Math.max(q.y - HARBOR.y, 0, HARBOR.y - q.y - q.h)), sort = l => l.filter(q => far(q) > 330).sort((a, b) => far(a) - far(b));
+  const list = [...sort(fields.filter(([i, j]) => has(i + 1, j)).map(([i, j]) => rect(i, j, 2, 1))), ...sort(fields.filter(([i, j]) => has(i, j + 1)).map(([i, j]) => rect(i, j, 1, 2))), ...sort(fields.map(([i, j]) => rect(i, j, 1, 1)))];
+  for (const q of list) {
+    const b = { ...q, kind: MALL, size: 'riesig', floors: 4, tall: 235, seed: 1 + seed * 11 % 1e9 }; buildings[MALL] = b; terrain(); const f = flow(HARBOR.x, HARBOR.y), ok = p => reaches(f, p);
+    const side = [[1, b.x + b.w / 2, b.y + b.h + 26], [0, b.x + b.w / 2, b.y - 26], [2, b.x - 26, b.y + b.h / 2], [3, b.x + b.w + 26, b.y + b.h / 2]].find(([, x, y]) => !inSolid(x, y, 20) && x > 60 && x < W - 60 && y > 60 && y < H - 60 && ok({ x, y }));
+    if (!side || !buildings.every(h => ok(h.door)) || !world.exits.every(([x, y]) => ok({ x, y }))) continue;
+    b.door = { side: side[0], x: side[1], y: side[2] }; const inside = (p, pad) => p.x > b.x - pad && p.x < b.x + b.w + pad && p.y > b.y - pad && p.y < b.y + b.h + pad;
+    const keep = (l, test) => l.splice(0, l.length, ...l.filter(test)); keep(parks, p => !inside({ x: p.x + p.w / 2, y: p.y + p.h / 2 }, 0)); keep(spots, s => !inside(s, 26) && Math.hypot(s.x - b.door.x, s.y - b.door.y) > 95); return;
+  }
+  buildings[MALL] = null; terrain();
+}
+// Offenes Meer im Osten: Die Karte wird gut doppelt so breit, alles bisherige behält seinen Platz
+function ocean(seed) {
+  const r = rng(seed * 11 + 5), x0 = world.city; resize(world.cols, world.rows, x0 * 2 + 320, H); world.wide = true;
+  const w = 620, h = 460, x = Math.round(x0 + (W - x0) * 0.56 + r() * 180), y = Math.round(H * 0.3 + r() * H * 0.22);
+  world.isle = [{ x: x + 85, y, w: w - 170, h }, { x, y: y + 95, w, h: h - 190 }]; // ein Kreuz aus zwei Flächen, so bleibt das Ufer rund
+  buildings[ISLE] = { x, y, w, h, kind: ISLE, size: 'riesig', floors: 3, tall: 60, seed: 5 + seed * 13 % 1e9, door: { side: 2, x: x - 62, y: y + h / 2 } };
+  const off = (px, py, m) => px > x - m && px < x + w + m && py > y - m && py < y + h + m, apart = (l, a, b, m) => l.every(q => Math.hypot(q.x + q.w / 2 - a, q.y + q.h / 2 - b) > m);
+  for (let n = 0; n < 900 && world.rocks.length + world.wrecks.length < 34; n++) {
+    const ship = n % 4 === 1, long = 120 + r() * 60, up = r() < 0.5, [a, b] = ship ? (up ? [50, long] : [long, 50]) : [44 + r() * 70, 40 + r() * 60], px = x0 + 200 + r() * (W - x0 - 330), py = 110 + r() * (H - 220);
+    if (off(px, py, 230) || !apart([...world.rocks, ...world.wrecks], px, py, 290)) continue;
+    (ship ? world.wrecks : world.rocks).push({ x: px - a / 2, y: py - b / 2, w: a, h: b, seed: Math.floor(r() * 1e9), up });
+  }
+  terrain(); const free = flow(HARBOR.x, HARBOR.y), put = (px, py, type) => { if (px > x0 + 60 && px < W - 60 && py > 60 && py < H - 60 && !inSolid(px, py, 24) && Math.hypot(px - buildings[ISLE].door.x, py - buildings[ISLE].door.y) > 110 && !off(px, py, 60) && free[cellOf(px, py)] >= 0 && spots.every(s => Math.hypot(s.x - px, s.y - py) > 90)) spots.push({ x: px, y: py, rot: r() * 6.28, type }); };
+  for (const q of world.wrecks) for (const s of [-1, 1]) put(q.x + q.w / 2 + (q.up ? s * 62 : s * 30), q.y + q.h / 2 + (q.up ? s * 34 : s * 60), r() < 0.55 ? 'container' : 'tonne');
+  for (let n = 0; n < 26; n++) put(x0 + 90 + r() * (W - x0 - 180), 80 + r() * (H - 160), r() < 0.5 ? 'container' : 'tonne');
+}
+export function build(seed, wide = false) {
+  if (seed === world.seed && !!wide === world.wide) return;
   lay(seed); for (let n = 1; seed && !sound() && n < 20; n++) lay(seed + n * 1000003);
-  world.seed = seed; world.land = '';
+  mall(seed); world.city = W; if (wide) ocean(seed);
+  world.seed = seed; world.key = seed + (wide ? 'w' : ''); world.land = '';
 }
 build(0);

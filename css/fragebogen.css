@@ -1,0 +1,49 @@
+@font-face{font-family:Alegreya;font-weight:800;src:url(../fonts/alegreya-latin-800-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:500;src:url(../fonts/alegreya-sans-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:800;src:url(../fonts/alegreya-sans-latin-800-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--deep:#14272c;--panel:#1d363b;--line:#48636a;--paper:#f1e6c2;--dim:#b3c0ad;--gold:#e3bd55}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{background:var(--deep);color:var(--paper);font:500 18px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,legend,.frage{font-family:Alegreya,Georgia,serif;font-weight:800;line-height:1.1;text-wrap:balance}
+header{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:490px;background:#0c1a2b;padding:calc(env(safe-area-inset-top,0px) + 14px) max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px))}
+header svg{position:absolute;left:0;bottom:0;width:100%;height:270px}
+@media(min-width:700px){header{min-height:600px}header svg{height:400px}}
+.langs,.kopf{position:relative;z-index:1}
+.langs{align-self:flex-end;display:flex;gap:6px}
+.kopf{width:100%;max-width:620px;margin:18px auto auto}
+h1{font-size:clamp(40px,11vw,60px);letter-spacing:-.01em}
+.kopf p{margin-top:10px;max-width:27em;font-size:19px}
+button,a.main{font:800 18px/1.15 "Alegreya Sans",system-ui,sans-serif;color:var(--paper);background:#2a4a4f;border:0;border-radius:0;min-height:48px;padding:12px 20px;cursor:pointer;touch-action:manipulation;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;clip-path:polygon(0 4px,99% 0,100% calc(100% - 3px),1% 100%)}
+.langs button{min-height:44px;padding:8px 14px;font-size:16px}.langs [aria-pressed=true]{background:var(--paper);color:#22190a}
+.main{background:var(--gold)!important;color:#22190a!important}
+button:active,a.main:active{filter:brightness(1.15)}
+:focus-visible{outline:3px solid #fff;outline-offset:-4px}
+main{max-width:656px;margin:auto;padding:8px max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px))}
+fieldset,.feld{border:0;padding:0;margin-top:34px}
+legend,.frage{display:block;padding:0;font-size:26px;margin-bottom:12px}
+legend small,.frage small{display:block;font:500 16px/1.3 "Alegreya Sans",system-ui,sans-serif;color:var(--dim);margin-top:4px}
+.wahl{display:grid;gap:7px}
+.wahl label{position:relative;display:flex;align-items:center;gap:12px;min-height:50px;padding:10px 16px;background:var(--panel);cursor:pointer;touch-action:manipulation;line-height:1.2;clip-path:polygon(0 3px,99.4% 0,100% calc(100% - 3px),.6% 100%)}
+.wahl input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;background:#0f2024;box-shadow:inset 0 0 0 2px #6b8583;cursor:pointer}
+.wahl input[type=radio]{border-radius:50%}
+.wahl label:has(:checked){background:var(--gold);color:#22190a;font-weight:800}
+.wahl input:checked{box-shadow:inset 0 0 0 2px #22190a,inset 0 0 0 5px var(--gold);background:#22190a}
+.wahl label:has(:disabled){opacity:.5;cursor:default}
+.wahl label:has(:focus-visible){outline:3px solid #fff;outline-offset:-4px}.wahl input:focus-visible{outline:0}
+.stufen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.stufen label{justify-content:center;padding:0;min-height:60px;font:800 26px/1 Alegreya,Georgia,serif;clip-path:polygon(4% 0,100% 3%,97% 100%,0 96%)}
+.stufen input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.enden{display:flex;justify-content:space-between;gap:12px;margin-top:6px;color:var(--dim);font-size:16px}
+textarea,input[type=text]{display:block;width:100%;font:500 18px/1.4 "Alegreya Sans",system-ui,sans-serif;color:var(--paper);background:#0f2024;border:2px solid var(--line);border-radius:0;padding:12px 14px}
+textarea{min-height:104px;resize:vertical}input[type=text]{min-height:50px}
+textarea:focus,input[type=text]:focus{outline:0;border-color:var(--gold)}
+::placeholder{color:#93a596;opacity:1}
+fieldset textarea{margin-top:8px;min-height:80px}
+#senden{margin:40px -18px 0;padding:28px 18px calc(env(safe-area-inset-bottom,0px) + 28px);background:var(--panel)}
+h2{font-size:32px}#stext{margin:6px 0 16px}
+pre{font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--deep);padding:14px 16px;max-height:300px;overflow-y:auto}
+.btns{display:grid;gap:10px;margin-top:16px}.btns .main{min-height:56px;font-size:20px}
+.btns a:not([href]),.btns button:disabled{opacity:.45;pointer-events:none}
+#status{min-height:1.4em;margin:12px 0;text-align:center}
+#leeren{background:none;color:var(--dim);margin:auto;text-decoration:underline;font-weight:500}

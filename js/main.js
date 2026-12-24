@@ -7,6 +7,7 @@ import * as U from './ui.js';
 import { drawMap, drawBig, onMap } from './minimap.js';
 import * as Film from './intro.js';
 import * as Coach from './coach.js';
+import { talk, reply, wanted } from './talk.js';
 import { tr, lang, setLang, guess, missing } from './lang.js';
 import { NEWS, VERSION } from './news.js';
 
@@ -26,9 +27,9 @@ const checkpoint = () => { check = copy(S); save(); };
 let deaf = 0; // bis dahin sind Menütasten taub, damit ein Tipp aus dem Spiel nichts auslöst
 const mute_ = ms => { deaf = performance.now() + ms; };
 function go(name) {
-  screen = name; U.show(name); stopStick(); held.act = held.arm = false;
+  const from = screen; screen = name; U.show(name); stopStick(); held.act = held.arm = false;
   if (name === 'dead' || name === 'dawn' || name === 'confirm') mute_(900);
-  if (name === 'dock') { U.setTab('boot'); U.dock(S); }
+  if (name === 'dock') { if (from !== 'confirm') U.setTab('boot'); U.dock(S); } // nach einer Rückfrage bleibt der Reiter stehen
   if (name === 'dawn') U.dawn(S);
   if (name === 'dead') U.dead(S);
   if (name === 'title') U.title(S, saved, opt.level);
@@ -40,6 +41,14 @@ const trail = [];
 const open = name => { trail.push(screen); go(name); };
 const back = () => { const t = trail.pop() ?? ''; if (t === '' || t === 'dock') { trail.length = 0; go(t); } else go(t); };
 function pause() { Coach.hide(); if (screen === '' || screen === 'dock') { save(); trail.length = 0; open('pause'); } }
+// Kleine Animation für eine Etage in Häusern mit mehreren. Vor dem Knäuel folgt noch die Warnung
+function storey(e) {
+  const m = S.in, n = m && W.buildings[m.i].floors; if (!n || n < 2) return false;
+  const done = Array.from({ length: n }, (_, f) => !!G.floorOf(S, m.i, f)?.gate), at = m.f | 0; R.sure = { x: e.x, y: e.y, t: 0, small: 1 }; A.play('floored');
+  U.floored(done, at, (e.place ? '' : tr`${done.filter(Boolean).length} von ${n} Etagen` + ' · ') + (e.boss ? tr('Durchgang frei') : at + 1 < n ? tr('Weiter nach oben') : tr('Durchsuch alles in Ruhe')));
+  if (e.boss) U.alarm(tr('Da ist noch etwas'), S.ammo > 0 && (S.arms.pistole || S.arms.gewehr) ? tr('Dahinter bewegt sich etwas Großes!') : tr('Dahinter wartet etwas Großes. Ohne Schusswaffe hast du kaum eine Chance. Du kannst umkehren und später wiederkommen.'), 'brechstange', 'nox');
+  return true;
+}
 let onYes = null;
 function confirm_(text, yes, fn) { $('conft').textContent = text; $('yes').textContent = yes; onYes = fn; open('confirm'); }
 const slot = n => { const q = store.get('-platz' + n); return q && valid(q.S) ? q : null; };
@@ -116,21 +125,28 @@ const DO = {
   next: () => { G.nextDay(S); go(''); checkpoint(); hello(); },
   tab: b => { U.setTab(b.dataset.k); U.dock(S); A.play('tap'); },
   bag: () => { if (screen !== '' || S.mode !== 'play') return; A.start(); open('bag'); U.bag(S, true); A.play('tap'); },
-  karte: () => { if (screen !== '' || S.mode !== 'play' || S.in || S.salv) return; A.start(); open('karte'); mute_(350); A.play('tap'); },
+  karte: () => { if (screen !== '' || S.mode !== 'play' || S.in || S.salv) return; A.start(); delete $('kartebox').dataset.on; open('karte'); mute_(350); A.play('tap'); },
   toss: b => { if (!G.toss(S, b.dataset.from, b.dataset.k)) return; U.bag(S); A.play('swing'); save(); },
+  umfrage: () => { save(); $('bogen').src = `fragebogen.html?lang=${lang}`; open('umfrage'); mute_(250); }, // eigene Seite im Rahmen, das Spiel bleibt offen
+  umfragezu: () => { $('bogen').removeAttribute('src'); const t = trail.at(-1); back(); if (t === 'reden') U.talk(talk(S, with_.who, with_.n)); mute_(250); },
+  back0: () => { go(''); mute_(200); save(); },
+  sag: b => say(b.dataset.k),
+  kauf: b => { const i = +b.dataset.k, got = G.Q.buyWare(S, i, G.maxCargo(S) - S.cargo.length); if (!got) return; A.play(got === 'ware' ? 'pick' : 'build'); U.market(S, { ware: tr('Gern. Darf es noch etwas sein?'), waffe: tr('Gute Wahl. Pass auf deine Finger auf.'), schrank: tr('Du trägst schon drei. Ich lasse sie in deinen Waffenschrank am Hafen bringen.') }[got]); save(); },
+  ladenzu: () => { go('reden'); U.talk(talk(S, with_.who)); mute_(200); },
   leave: () => { go(''); save(); },
   swapfor: b => { if (!G.take(S, +b.dataset.k, b.dataset.arm)) return; A.play('pick'); go('loot'); mute_(300); if (S.look.items.every(q => q.used)) shut(); else looted(); },
   swapno: () => { go('loot'); U.loot(S); },
   stash: b => { if (!G.stash(S, b.dataset.k)) return; A.play('build'); U.dock(S); save(); },
   fetch: b => { if (!G.fetchArm(S, +b.dataset.k)) return; A.play('pick'); U.dock(S); save(); },
+  scrap: b => { const i = +b.dataset.k, q = S.rack[i]; if (!q) return; confirm_(tr`${tr(G.ARMS[q.k].name)} (${tr(G.TIERS[q.tier | 0].name)}) zerlegen? Du bekommst ${Object.entries(G.scrapOf(q)).map(([k, n]) => `${n} ${tr(G.ITEMS[k])}`).join(', ')}. Die Waffe ist dann weg.`, tr('Zerlegen'), () => { if (S.rack[i] === q && G.scrapArm(S, i)) A.play('scrap'); go('dock'); save(); }); },
   laydown: b => { if (!G.layDown(S, b.dataset.k)) return; A.play('swing'); U.bag(S); save(); },
   take: b => { const q = S.look?.items[+b.dataset.k]; if (q && G.swappable(S, q)) { U.swap(S, +b.dataset.k); go('swap'); mute_(300); return; } if (!G.take(S, +b.dataset.k)) return; A.play('pick'); looted(); },
-  takeall: () => { if (G.takeAll(S)) A.play('pick'); looted(); },
+  takeall: () => { const any = G.takeAll(S), i = S.look.items.findIndex(q => !q.used && G.swappable(S, q)); if (any) A.play('pick'); if (i < 0) looted(); else { save(); U.loot(S); U.swap(S, i); go('swap'); mute_(300); } }, // vierte Waffe: gleich zum Tausch
   lootclose: () => shut(),
   introskip: () => Film.stop(),
   intro: () => { trail.push(screen); film(() => { watched = false; back(); }); },
   radio: () => { if (!G.radio(S)) return; A.play('build'); U.dock(S, tr('Das Funkgerät läuft wieder.')); save(); },
-  funkend: () => { G.heard(S); go(''); mute_(200); save(); if (after) { const f = after; after = null; f(); } else U.alarm(tr('Auftrag geschafft'), tr('Mila lebt, du wirst sie finden. Die Spur führt bald zur ersten Insel. Bau bis dahin deinen Hafen aus.'), 'funk', 'day'); },
+  funkend: () => { G.heard(S); go(''); mute_(200); save(); if (after) { const f = after; after = null; f(); } else U.alarm(tr('Auftrag geschafft'), tr('Mila lebt. Im alten Kaufhaus sollen Leute wohnen, vielleicht weiß dort jemand mehr. Folge dem weißen Pfeil.'), 'funk', 'day'); },
   mute: b => setMute(b.getAttribute('aria-pressed') !== 'true'),
   yes: () => { const f = onYes; onYes = null; trail.pop(); f(); },
   slotsave: () => { open('slots'); showSlots(true); },
@@ -148,10 +164,27 @@ const DO = {
 function look() { go('loot'); mute_(350); U.loot(S); const t = Math.max(-1, ...S.look.items.filter(q => q.k in G.ARMS).map(q => q.tier | 0)); A.play(t > 1 ? 'blue' : t >= 0 ? 'build' : 'good'); }
 function looted() { save(); if (S.look.items.length) U.loot(S); else shut(); }
 function shut() { G.closeLook(S, ev); go(''); mute_(200); save(); }
+// Gespräch im Kaufhaus: hält das Spiel an
+let with_ = null;
+function chat(who, n) { with_ = { who, n }; go('reden'); U.talk(talk(S, who, n)); mute_(350); A.play('tap'); }
+function say(id) {
+  const show = text => { const t = talk(S, with_.who, with_.n); if (text) t.text = text; U.talk(t); $('reden').scrollTop = 0; mute_(250); };
+  if (id === 'umfrage') { DO.umfrage(); return; }
+  if (id === 'laden') { S.town.shop = with_.who; go('laden'); U.market(S); mute_(250); A.play('tap'); return; }
+  if (id === 'schlafen') { const f = () => { G.sleep(S, ev); go('dawn'); save(); }; if (G.canWait(S)) { if (G.called(S)) radio(f); else f(); } return; }
+  if (id === 'suppe') { if (S.money < G.Q.SOUP || S.life >= G.maxLife(S)) return; S.money -= G.Q.SOUP; S.life = G.maxLife(S); A.play('good'); show(tr('Langsam, sie ist heiß. So, schon besser.')); save(); return; }
+  if (id === 'tanken' || id === 'flicken') { if (!G.Q.serve(S, id, G.maxHull(S))) return; A.play('build'); show(id === 'tanken' ? tr('So, randvoll. Komm heil wieder.') : tr('Hält wieder. Fahr nicht gleich gegen den nächsten Felsen.')); save(); return; }
+  if (id.startsWith('job-')) {
+    const k = id.slice(4), done = G.Q.jobDone(S, k); if (!(done ? G.Q.endJob(S, k) : G.Q.startJob(S, k))) return;
+    A.play(done ? 'treasure' : 'good'); show(done ? tr`Hier sind deine ${G.Q.PAY[k]} Münzen. In drei Tagen habe ich wieder etwas für dich.` : ''); save(); return;
+  }
+  const gain = { licht: 'licht', gerettet: 'retten', zettel: 'jacke', bild: 'keller', ring: 'ring', wahrheit: 'messer' }[id]; if (!G.Q.step(S, id, ev)) return;
+  A.play(gain ? 'treasure' : id === 'glocke' || id === 'insel' ? 'funk' : 'good'); show(reply(id, S) + (gain ? '\n\n' + tr`Du bekommst ${G.Q.PAY[gain]} Münzen.` : '')); save();
+}
 // Funkspruch um acht: hält das Spiel an
 let after = null;
 function radio(then = null) { after = then; go('funk'); mute_(500); U.radio(false); A.play('funk'); }
-const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), gun: k => G.mountGun(S, +k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), ruin: k => G.clearRuin(S, k, ev), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
+const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), gun: k => G.mountGun(S, +k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), magazin: () => G.loadTower(S), mann: () => G.manTower(S), ruin: k => G.clearRuin(S, k, ev), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (performance.now() < deaf) { mute_(700); return; } // wer weitertippt, verlängert die Sperre
@@ -220,7 +253,7 @@ addEventListener('keydown', e => {
   if (Coach.active()) { if (!e.repeat && ['Enter', 'Space', 'KeyE', 'Escape'].includes(e.code)) { e.preventDefault(); learned(Coach.done(S)); } else if (e.code === 'Tab') e.preventDefault(); return; }
   if (CODES[e.code]) { keys[CODES[e.code]] = 1; if (!screen) e.preventDefault(); }
   if (screen === 'intro') { if (!e.repeat && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); A.start(); if (e.code === 'Escape') Film.stop(); else Film.next(); } return; }
-  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (screen === 'loot') shut(); else if (['pause', 'ziele', 'update', 'help', 'options', 'bag', 'karte', 'slots', 'confirm'].includes(screen)) back(); return; }
+  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (screen === 'loot') shut(); else if (screen === 'reden') DO.back0(); else if (screen === 'laden') DO.ladenzu(); else if (screen === 'umfrage') DO.umfragezu(); else if (['pause', 'ziele', 'update', 'help', 'options', 'bag', 'karte', 'slots', 'confirm'].includes(screen)) back(); return; }
   if (!e.repeat && (e.code === 'KeyI' || e.code === 'Tab') && (screen === '' || screen === 'bag')) { e.preventDefault(); if (screen) back(); else DO.bag(); return; }
   if (!e.repeat && e.code === 'KeyM' && (screen === '' || screen === 'karte')) { e.preventDefault(); if (screen) back(); else DO.karte(); return; }
   if (e.repeat || screen) return;
@@ -236,11 +269,25 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', save);
 
 /* ---------- Wirkung der Ereignisse ---------- */
+const NEWS_OF = { // was beim Finden und Ankommen groß eingeblendet wird
+  oda: () => [tr('Kehrwieder'), tr('Hier bist du sicher. Such Oda, sie ist oben im Kloster.'), 'mensch'],
+  bild: () => [tr('Milas Malbuch!'), tr('Auf der letzten Seite ist ein schwarzes Schiff. Zeig es Hinnerk am Steg.'), 'malbuch'],
+  suppe: () => [tr('Yusufs Messer!'), tr('Bring sie ihm ins Kaufhaus. Er schuldet dir eine Antwort.'), 'kochmesser'],
+  frei: () => [tr('Yusuf kocht für dich'), tr`Jeden Abend steht am Hafen ein warmes Essen. Du hast ab jetzt ${G.Q.COOK} Leben mehr.`, 'leben'],
+};
 function effects() {
   const b = S.boat, me = S.in || b; // Texte erscheinen dort, wo die Figur gerade ist
   for (const e of ev) {
-    if (S.in && e.x !== undefined) { const d = Math.hypot(e.x - me.x, e.y - me.y); A.play(e.k, { kind: e.kind, v: Math.max(0.12, 1 - d / 440), pan: (e.x - me.x) / 260 }); } else A.play(e.from === 'geschuetz' ? 'salve' : e.k, e); // im Haus hört man, wo etwas ist
-    if (e.k === 'door' || e.k === 'stairs') { R.scene(); R.inCam = null; }
+    if (S.in && e.x !== undefined) { const d = Math.hypot(e.x - me.x, e.y - me.y); A.play(e.k, { kind: e.kind, v: Math.max(0.12, 1 - d / 440), pan: (e.x - me.x) / 260 }); } else A.play(e.from === 'geschuetz' || e.from === 'kanone' ? 'salve' : e.k, e); // im Haus hört man, wo etwas ist
+    if (e.k === 'talk') chat(e.who, e.n);
+    if (e.k === 'folk') { R.say(e.x, e.y - 26, e.left ? tr('„Danke! Da sind noch mehr.“') : tr('„Danke! Bring mich hier raus.“'), '#8fe0bd'); A.play('good'); }
+    if (e.k === 'saved') U.alarm(tr`${e.n} ${e.n === 1 ? tr('Mensch') : tr('Menschen')} an Bord`, wanted(S), 'mensch', 'day');
+    if (e.k === 'town' && e.step === 'nele') U.alarm(tr('Das alte Kaufhaus'), tr('Hier unten bist du sicher. Sprich mit den Leuten.'), 'mensch', 'day');
+    if (e.k === 'town' && e.step === 'jacke' && !S.in) U.alarm(tr('Milas Jacke!'), tr('In der Tasche steckt ein Zettel: „Für Yusuf“. Bring ihn ins Kaufhaus.'), 'jacke', 'day');
+    if (e.k === 'town' && e.step === 'jacke' && S.in) U.alarm(tr('Milas Jacke!'), tr('In der Tasche steckt ein Zettel: „Für Yusuf“. Bring ihn ins Kaufhaus.'), 'jacke', 'day');
+    if (e.k === 'grow') { G.grow(S); setTimeout(() => U.alarm(tr('Die Karte ist größer geworden'), tr('Hinter der Stadt liegt jetzt offenes Meer. Dort jagt etwas anderes als Schlangen.'), 'karte', 'day'), 900); }
+    if (e.k === 'town' && NEWS_OF[e.step]) U.alarm(...NEWS_OF[e.step](), 'day');
+    if (e.k === 'door' || e.k === 'stairs') { R.sure = null; R.scene(); R.inCam = null; }
     if (e.k === 'whack') { R.burst(e.x, e.y, 9, ['#7a2a22', '#a9b886', '#5c7154'], 110, 4, 0.5); R.shake = 0.35; }
     if (e.k === 'gun') { R.shake = 0.3; R.bolts.push({ ...e, t: 0, c: '#ffe9a8' }); R.burst(e.x, e.y, 4, ['#ffd58a', '#fff3cf'], 90, 3, 0.18); }
     if (e.k === 'empty') R.say(e.x, e.y - 26, tr('Munition leer'), '#ffb489');
@@ -249,7 +296,9 @@ function effects() {
     if (e.k === 'sighted') U.alarm(tr('Piraten wurden gesichtet!'), tr('Achtung, beschütze dein Lager.'));
     if (e.k === 'raid') U.alarm(tr('Die Piraten greifen an!'), tr('Sie wollen dein Lager am Hafen plündern.'));
     if (e.k === 'knock') { R.shake = 0.4; R.say(e.x, e.y - 20, tr('Etwas hämmert an der Tür!'), '#ffb489'); }
-    if (e.k === 'stairs') U.alarm(e.f ? e.f + 1 === e.of ? tr('Oberstes Stockwerk') : tr`${e.f}. Stock` : tr('Erdgeschoss'), e.f + 1 === e.of ? tr('Hier oben haust etwas Großes.') : e.f ? tr('Es geht noch weiter nach oben.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day');
+    if (e.k === 'stairs' && S.in.i === W.MALL) U.alarm([tr('Erdgeschoss'), tr('1. Stock'), tr('2. Stock'), tr('Dach')][e.f], [tr('Der Markt. Bosse verkauft hier Teile.'), tr('Hier wohnen die Überlebenden.'), G.Q.reached(S, 'ada') ? tr('Hier ist es jetzt still.') : tr('Hier sind die Toten. Mach alles sauber.'), tr('Ada hört hier alle Kanäle ab.')][e.f], 'treppe', 'day');
+    else if (e.k === 'stairs' && S.in.i === W.ISLE) U.alarm(U.floorName(W.ISLE, e.f), [tr('Marktstände, Zelte und der Steg.'), tr('Hier oben ist es warm und trocken.'), S.in.z.length ? tr('Die Gräber sind offen. Mach alles sauber.') : tr('Hier ist es jetzt still.')][e.f], 'treppe', 'day');
+    else if (e.k === 'stairs') U.alarm(e.f ? e.f + 1 === e.of ? tr('Oberstes Stockwerk') : tr`${e.f}. Stock` : tr('Erdgeschoss'), e.f + 1 === e.of ? tr('Hier oben haust etwas Großes.') : e.f ? tr('Es geht noch weiter nach oben.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day');
     if (e.k === 'floor') R.say(me.x, me.y - 30, tr('Etage geschafft!'), '#8fe0bd');
     if (e.k === 'spit') R.burst(e.x, e.y, 6, ['#b9d24a', '#6d8a2c'], 70, 3, 0.4);
     if (e.k === 'splat') { R.burst(e.x, e.y, 12, ['#b9d24a', '#6d8a2c', '#dff08a'], 90, 4, 0.6); R.splat(e.x, e.y); }
@@ -266,15 +315,17 @@ function effects() {
     if (e.k === 'haul') R.fall = { i: e.i, t: 2, gone: 1 };
     if (e.k === 'lunge') R.burst(e.x, e.y, 10, ['#d5e2cf', '#8fb5a6'], 110, 5, 0.6);
     if (e.k === 'erupt') { R.shake = 1; R.burst(e.x, e.y, 40, ['#d5e2cf', '#8fb5a6', '#8f3d52'], 190, 7, 1); R.ring(e.x, e.y, 130); }
-    if (e.k === 'slayn') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#3a6a68', '#c9603f', '#d5e2cf'], 150, 7, 1.3); R.say(e.x, e.y, e.kraken ? tr('Krake vertrieben!') : { spucker: tr('Spuckerschlange erlegt!'), brut: tr('Brut erlegt!') }[e.kind] ?? tr('Seeschlange erlegt!'), '#8fe0bd'); }
+    if (e.k === 'slayn') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#3a6a68', '#c9603f', '#d5e2cf'], 150, 7, 1.3); R.say(e.x, e.y, e.kraken ? e.kind ? tr('Riesenkrake besiegt!') : tr('Krake vertrieben!') : { hai: tr('Zombie-Hai erlegt!'), spucker: tr('Spuckerschlange erlegt!'), brut: tr('Brut erlegt!') }[e.kind] ?? tr('Seeschlange erlegt!'), '#8fe0bd'); }
     if (e.k === 'loot') { const n = {}; e.got.forEach(k => n[k] = (n[k] || 0) + 1); for (const k in n) R.say(e.x, e.y, k === 'verband' ? tr('+35 Leben') : `+${n[k]} ${tr(G.ITEMS[k])}`, k === 'verband' ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 14, ['#d5e2cf', '#8fb5a6'], 80, 4); R.ring(e.x, e.y, 60); }
     if (e.k === 'good') R.burst(b.x, b.y, 6, ['#ffe9a8', '#d5e2cf'], 60, 3, 0.5);
     if (e.k === 'miss') R.shake = 0.35;
     if (e.k === 'ram') { R.burst(e.x, e.y, 14, ['#b58a5a', '#434b4d', '#d5e2cf'], 110, 5); R.shake = 0.6; }
     if (e.k === 'bump') { R.burst(e.x, e.y, 8, ['#b58a5a', '#d5e2cf'], 70, 4); R.shake = 0.7; }
-    if (e.k === 'clean') { R.shake = 0.7; R.burst(e.x, e.y, 34, ['#b8622a', '#f0c987', '#5a3216'], 120, 7, 1.1); U.alarm(e.boss || e.more ? tr('Etage gesäubert') : tr('Haus gesäubert'), e.boss ? S.ammo > 0 && (S.arms.pistole || S.arms.gewehr) ? tr('Der Durchgang ist frei. Dahinter bewegt sich etwas Großes!') : tr('Dahinter wartet etwas Großes. Ohne Schusswaffe hast du kaum eine Chance. Du kannst umkehren und später wiederkommen.') : e.more ? tr('Such alles ab und nimm die Treppe nach oben.') : e.end ? tr('Der Durchgang zum Endraum ist frei.') : tr('Hier kommt nichts mehr nach.'), 'brechstange', e.boss ? 'nox' : 'day'); }
+    if (e.k === 'clean') { R.shake = 0.7; R.burst(e.x, e.y, 34, ['#b8622a', '#f0c987', '#5a3216'], 120, 7, 1.1); if (ev.some(q => q.k === 'secured')) continue; if (e.place === W.ISLE) U.alarm(tr('Die Krypta ist still'), tr('Die große Truhe lässt sich jetzt öffnen.'), 'truhe', 'day'); else if (e.place) { storey(e); U.alarm(tr('Der zweite Stock ist frei!'), tr`Du bekommst ${G.Q.PAY.dunkel} Münzen. Die Treppe zum Dach ist offen, dort wartet Ada.`, 'mensch', 'day'); } else if (!storey(e)) U.alarm(tr('Haus gesäubert'), e.end ? tr('Der Durchgang zum Endraum ist frei.') : tr('Hier kommt nichts mehr nach.'), 'brechstange', 'day'); }
+    if (e.k === 'secured') { R.shake = 1; R.sure = { x: e.x, y: e.y, t: 0 }; U.secured([e.floors > 1 ? tr`${e.floors} Etagen sauber` : '', e.n ? tr`${e.n} ${e.n === 1 ? tr('Zombie') : tr('Zombies')} erledigt` : '', e.boss ? tr('Die große Truhe ist frei') : e.end ? tr('Der Endraum ist offen') : tr('Durchsuch alles in Ruhe')].filter(Boolean).join(' · ')); }
     if (e.k === 'treasure') { R.shake = 0.4; R.burst(e.x, e.y, 40, ['#ffe9a8', '#e3bd55', '#fffbe8'], 150, 4, 0.9); R.ring(e.x, e.y, 90, '#ffe9a8'); }
-    if (e.k === 'rumble') { R.shake = 1; R.say(me.x, me.y - 30, tr('Das Haus bröckelt. Raus hier!'), '#ffb489'); }
+    if (e.k === 'rumble') { R.shake = 1; R.say(me.x, me.y - 30, e.fate === 'pilz' ? tr('Die Pilze kommen zurück. Raus hier!') : tr('Das Haus bröckelt. Raus hier!'), '#ffb489'); }
+    if (e.k === 'overgrow') { R.fall = { i: e.i, t: 0, wild: 1 }; U.alarm(tr('Haus überwuchert'), tr`Es wächst zu. In ${e.days} Tagen gibt es hier neue Beute und neue Zombies.`, 'pilz', 'wild'); }
     if (e.k === 'collapse' && e.gone) { R.fall = { i: e.i, t: 0, gone: 1 }; setTimeout(() => A.play('sink'), 1500); }
     if (e.k === 'collapse' && e.gone && e.n < e.all) U.alarm(tr('Das Haus versinkt!'), tr`Es verschwindet im Meer und macht Platz. ${e.n} von ${e.all} Häusern.`, 'brechstange', 'day');
     else if (e.k === 'collapse') { R.fall ??= { i: e.i, t: 0 }; U.alarm(e.n < e.all ? tr('Haus geschafft') : tr('Die Stadt ist sauber!'), e.n < e.all ? tr`Es stürzt ein und bleibt sauber. ${e.n} von ${e.all} Häusern.` : tr`Alle ${e.all} Häuser sind geschafft.`, 'brechstange', 'day'); }
@@ -285,14 +336,16 @@ function effects() {
       save();
     }
     if (e.k === 'evening') U.alarm(tr('Es wird Abend'), S.in ? tr('Bald ist Nacht. Dann werden die Zombies schneller.') : tr('Bald ist Nacht. Fahr zum Hafen oder mach dich bereit.'), 'sonne', 'eve');
-    if (e.k === 'night') U.alarm(tr`Nacht ${S.day}`, S.in ? tr('Hier bist du nicht sicher. Durch die Tür kommen neue.') : tr('Etwas regt sich in der Tiefe. Sicher bist du am Hafen, innerhalb der Bojen.'), 'mond', 'nox');
+    if (e.k === 'night') U.alarm(tr`Nacht ${S.day}`, S.in?.i === W.MALL ? tr('Hier im Kaufhaus bist du sicher. Nele hat ein Bett für dich.') : S.in?.i === W.ISLE ? tr('Auf Kehrwieder bist du sicher. Oda hat ein Bett für dich.') : S.in ? tr('Hier bist du nicht sicher. Durch die Tür kommen neue.') : tr('Etwas regt sich in der Tiefe. Sicher bist du am Hafen, innerhalb der Bojen.'), 'mond', 'nox');
     if (e.k === 'night' && S.story.step === 'fertig') { U.alarm(tr('Kanal 16'), tr('„Hörst du mich? Hier ist das Licht noch an.“'), 'funk', 'nox'); A.play('rauschen'); }
     if (e.k === 'dawning') U.alarm(tr('Der Morgen graut'), tr('Halte noch einen Moment durch.'), 'sonne', 'eve');
     if (e.k === 'genout') R.say(me.x, me.y - 30, tr('Hafenlicht aus, die Schutzzone wird kleiner'), '#ffb489');
     if (e.k === 'steal' && !S.in) R.say(e.x, e.y, `−1 ${tr(G.ITEMS[e.item])}`, '#ff9b7d');
     if (e.k === 'shot') R.burst(e.x, e.y, 3, ['#ffd58a'], 50, 3, 0.3);
     if (e.k === 'hit') { R.shake = 0.6; R.burst(e.x, e.y, 9, ['#ffd58a', '#b58a5a', '#d5e2cf'], 90, 4, 0.5); }
-    if (e.k === 'bolt') { R.bolts.push({ ...e, t: 0, c: e.from === 'turm' || e.from === 'geschuetz' ? '#ffd58a' : '#e8dcb4' }); R.burst(e.x2, e.y2, 5, ['#e8dcb4', '#c9603f'], 70, 3, 0.4); if (e.from === 'geschuetz') { R.burst(e.x, e.y, 4, ['#ffd58a', '#fff3cf'], 90, 3, 0.18); R.burst(e.x2, e.y2, 6, ['#ffb35c', '#3a4242'], 110, 4, 0.5); } }
+    if (e.k === 'bolt') { R.bolts.push({ ...e, t: 0, c: e.from === 'kanone' || e.from === 'geschuetz' ? '#ffd58a' : e.from === 'speer' ? '#bfe0d0' : '#e8dcb4', w: e.from === 'speer' ? 6 : e.from === 'pfeil' ? 2.2 : 3.5 }); R.burst(e.x2, e.y2, 5, ['#e8dcb4', '#c9603f'], 70, 3, 0.4); if (e.from === 'geschuetz' || e.from === 'kanone') { R.burst(e.x, e.y, 4, ['#ffd58a', '#fff3cf'], 90, 3, 0.18); R.burst(e.x2, e.y2, 6, ['#ffb35c', '#3a4242'], 110, 4, 0.5); } }
+    if (e.k === 'scrape') R.burst(e.x, e.y, 5, ['#ffd58a', '#b58a5a', '#d5e2cf'], 80, 3, 0.4);
+    if (e.k === 'dryTower') R.say(HARBOR.lampX, HARBOR.lampY, tr('Geschützturm leer!'), '#ffb489');
     if (e.k === 'sunk') { R.shake = 0.9; R.burst(e.x, e.y, 34, ['#d9653f', '#ffd58a', '#23282b', '#d5e2cf'], 150, 7, 1.3); R.ring(e.x, e.y, 80); R.say(e.x, e.y, tr('Versenkt! Beute treibt im Wasser')); }
     if (e.k === 'raidend') R.say(me.x, me.y - 34, e.lost ? tr`Entkommen mit ${e.lost} ${e.lost === 1 ? tr('Teil') : tr('Teilen')}` : e.beat ? tr('Überfall abgewehrt!') : tr('Nichts zu holen, die Piraten ziehen ab'), e.lost ? '#ff9b7d' : e.beat ? '#8fe0bd' : '#f1e6c2');
     if (e.k === 'dead') { R.shake = 1.4; R.burst(e.x, e.y, 40, ['#a8432c', '#b58a5a', '#d5e2cf', '#3a4242'], 130, 7, 1.8); R.ring(e.x, e.y, 90, '#d5e2cf', 2); setTimeout(() => S.mode === 'dead' && go('dead'), 1500); }
@@ -330,8 +383,14 @@ $('coach').addEventListener('click', e => {
   if (e.target.id === 'coachok') learned(Coach.done(S)); else if ($('coachok').hidden) learned(Coach.done(S, e.clientX, e.clientY));
 });
 // Im Haus zeigt der weiße Pfeil zur nächsten Kiste und danach zur Tür
-function indoors() { if (S.story.step === 'heim') { const [x, y] = G.planOf(S).exit; return S.in.f ? null : { x, y }; } return S.story.step === 'technik' && Coach.on(S) && !G.threat(S, 150) ? Coach.box(S) : null; }
+function indoors() {
+  if (G.haven(S.in.i)) return mallMark(); if (!G.threat(S, 150)) { const q = S.in.folk?.find(q => !q.with); if (q) return q; } if (S.story.step === 'heim') { const [x, y] = G.planOf(S).exit; return S.in.f ? null : { x, y }; } return S.story.step === 'technik' && Coach.on(S) && !G.threat(S, 150) ? Coach.box(S) : null; }
 
+function mallMark() { // zur Treppe, zur Tür oder zu dem, mit dem man reden soll
+  const to = G.Q.townSeek(S), P = G.planOf(S); if (!to || S.story.step !== 'fertig' && to === 'raus') return null; if (to === 'raus') return { x: P.exit[0], y: P.exit[1] };
+  const [who, f] = to; if (f !== S.in.f) { const [x, y] = f > S.in.f ? P.up.at : P.exit; return { x, y }; }
+  return who ? P.npc.find(q => q.k === who) : G.threat(S, 260) ? null : S.in.z[0] ?? null;
+}
 function marker() { // weißer Pfeil: hier geht der Auftrag weiter
   mark = null; const q = S.in ? indoors() : G.goal(S); if (!q) return; mark = arrow(q.x, q.y, '#f4ffe9', 1.35 + Math.sin(R.time * 5) * 0.12);
   const [x, y] = R.toScreen(q.x, q.y), g = R.g, h = y - 40 - Math.abs(Math.sin(R.time * 3.4)) * 12; if (!mark) mark = [x, y]; if (x < 0 || x > R.w || y < 150 || y > R.h) return;
@@ -354,8 +413,8 @@ function tick(dt) {
     if (dt) G.step(S, i, dt, ev);
     if (S.look && S.mode === 'play') look(); else if (G.called(S)) radio();
     if ((saveT += dt) > 4) { saveT = 0; save(); }
-    A.engine(S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, G.dark(S.t), S.in ? 'haus' : G.isNight(S) ? 'nacht' : 'tag');
-  } else A.engine(0, G.dark(S.t), S.in && screen !== 'title' ? 'haus' : G.isNight(S) ? 'nacht' : 'tag');
+    A.engine(S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, G.dark(S.t), S.in && !G.safe(S) ? G.isNight(S) ? 'hausnacht' : 'haus' : G.isNight(S) ? 'nacht' : 'tag');
+  } else A.engine(0, G.dark(S.t), S.in && !G.safe(S) && screen !== 'title' ? G.isNight(S) ? 'hausnacht' : 'haus' : G.isNight(S) ? 'nacht' : 'tag');
   effects();
   R.draw(S, dt);
   if (!screen) { if (S.salv) dial(); else if (S.mode === 'play' && S.in) marker(); else if (S.mode === 'play') { marker(); arrow(HARBOR.x, HARBOR.y + 40, '#e3bd55'); for (const q of S.bandits) arrow(q.x, q.y, '#ff6a4a', 0.85 + Math.sin(R.time * 8) * 0.12); } U.hud(S); drawMap(S, R.time); $('ghost').hidden = !(S.story.step === 'fahren' && Coach.on(S) && !Coach.active() && !stick && !matchMedia('(pointer:fine)').matches); }
@@ -366,4 +425,4 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S, check, live: screen !== 'title' }));
 const boot = d => { begin(d && valid(d.S) ? d : null); requestAnimationFrame(frame); };
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (location.hostname === 'localhost') window.dev = { missing, setLang, H, W, get S() { return S; }, set S(v) { S = v; }, G, R, U, go, tick, ev };
+if (location.hostname === 'localhost') window.dev = { talk, chat, missing, setLang, H, W, get S() { return S; }, set S(v) { S = v; }, G, R, U, go, tick, ev };

@@ -1,13 +1,18 @@
 // Zeichnet die Welt auf ein Canvas. Stil: kantige, matte Farbflächen wie mit dem Spachtel gemalt.
 import { tr } from './lang.js';
-import { world, W, H, HARBOR, buildings, parks, pier, solids, ray, rng } from './world.js';
-import { KRAKEN } from './sea.js';
-import { dark, lamp, DAY, genOn, speedOf, lightR, zoneR, cleaned } from './game.js';
+import { MALL, ISLE, world, W, H, HARBOR, buildings, parks, pier, solids, ray, rng } from './world.js';
+import { KRAKEN, krakenOf } from './sea.js';
+import { drawRotten } from './deep-render.js';
+import { PAD, overgrowth, plug } from './fungus.js';
+import { drawIsle, drawReef } from './isle-render.js';
+import { dark, lamp, DAY, genOn, speedOf, lightR, zoneR, cleaned, overgrown, dormant } from './game.js';
 
 import { TAU, clamp, lerp, mix, canvas, blob, slab, poly } from './paint.js';
 import { drawHouse, item } from './house-render.js';
 import { harbour, heights, CARGO_COLORS } from './dock-render.js';
 import { drawBoat } from './boat-art.js';
+import { mallRoof } from './mall-render.js';
+import { person } from './figures.js';
 import { SHAPE, TURRETS, stage } from './ship.js';
 import { drawSerpent, serpentGlow, globs } from './sea-render.js';
 
@@ -39,6 +44,7 @@ function roof(b) {
   }
   weather(g, w, h, r, lo, hi);
   const taken = [];
+  if (b.size === 'riesig') { mallRoof(g, w, h, r); taken.push([0, 0, w, h]); }
   if (r() < 0.4 && w > 130 && h > 110 && b.kind === 'block') {
     taken.push([w / 2 - 66, h / 2 - 36, 132, 72]); // Hilferuf, von Überlebenden gemalt
     g.save(); g.translate(w / 2, h / 2); g.rotate((r() - 0.5) * 0.5); g.globalAlpha = 0.75; g.fillStyle = '#e0d5b4';
@@ -218,16 +224,21 @@ function seabed() {
   for (let i = 0; i < W * H / 7600; i++) { g.fillStyle = r() < 0.5 ? '#1f393c' : '#3f6260'; blob(g, r() * W, r() * H, 30 + r() * 90, 14 + r() * 40, 6, r, 0.5, r()); g.fill(); }
   g.globalAlpha = 0.3; g.fillStyle = '#b9b48e'; // Fahrbahnmarkierung
   for (let i = 0; i <= world.cols; i++) for (let y = 40; y < (world.edge ? 2240 : H); y += 62) g.fillRect(142 + i * 440, y, 7, 30);
-  for (let j = 0; j < world.rows; j++) for (let x = 40; x < W; x += 62) g.fillRect(x, 130 + j * 420, 30, 7);
+  for (let j = 0; j < world.rows; j++) for (let x = 40; x < world.city; x += 62) g.fillRect(x, 130 + j * 420, 30, 7);
   for (let i = 0; i < 90; i++) { // versunkene Autos
     const v = r() < 0.5, k = Math.floor(r() * (v ? world.cols + 1 : world.rows));
-    const x = v ? 140 + k * 440 + (r() < 0.5 ? -34 : 34) : r() * W, y = v ? r() * (world.edge ? 2240 : H) : 130 + k * 420 + (r() < 0.5 ? -30 : 30);
+    const x = v ? 140 + k * 440 + (r() < 0.5 ? -34 : 34) : r() * world.city, y = v ? r() * (world.edge ? 2240 : H) : 130 + k * 420 + (r() < 0.5 ? -30 : 30);
     g.save(); g.translate(x, y); g.rotate((v ? Math.PI / 2 : 0) + (r() - 0.5) * 0.5);
     g.globalAlpha = 0.45; g.fillStyle = ['#7a4a3c', '#8c8a70', '#3b5c66', '#22353a'][Math.floor(r() * 4)]; g.fillRect(-24, -11, 48, 22);
     g.fillStyle = '#16282c'; g.fillRect(-12, -9, 8, 18); g.fillRect(8, -9, 7, 18); g.restore();
   }
   g.globalAlpha = 0.55; g.fillStyle = '#142a2e';
-  for (const b of [...buildings, pier]) g.fillRect(b.x - 12, b.y - 10, b.w + 30, b.h + 34);
+  for (const b of [...withMall(), pier]) g.fillRect(b.x - 12, b.y - 10, b.w + 30, b.h + 34);
+  if (world.wide) { // hinter der Stadt fällt der Grund ab
+    const x0 = world.city; g.globalAlpha = 1; const q = g.createLinearGradient(x0 - 260, 0, x0 + 700, 0); q.addColorStop(0, 'rgba(10,30,40,0)'); q.addColorStop(1, 'rgba(8,24,36,.82)'); g.fillStyle = q; g.fillRect(x0 - 260, 0, W, H);
+    for (let i = 0; i < 260; i++) { const x = x0 + 60 + r() * (W - x0), y = r() * H; g.globalAlpha = 0.14 + r() * 0.16; g.fillStyle = ['#0a1d28', '#2b5050', '#123038', '#3f6250'][i % 4]; blob(g, x, y, 40 + r() * 150, 18 + r() * 60, 8, r, 0.5, r() * 3); g.fill(); }
+    const b = buildings[ISLE]; for (const [k, a] of [[300, 0.12], [210, 0.16], [130, 0.22]]) { g.globalAlpha = a; g.fillStyle = '#7f9a72'; blob(g, b.x + b.w / 2, b.y + b.h / 2, b.w / 2 + k, b.h / 2 + k, 18, r, 0.18); g.fill(); }
+  }
   return c;
 }
 
@@ -266,15 +277,18 @@ function mistArt() {
   return c;
 }
 // Laternen, Treibgut und Dachfeuer, fest über die Karte verteilt
+const withMall = () => buildings[MALL] ? [...buildings, buildings[MALL]] : buildings;
 const props = { posts: [], junk: [] };
 function litter() {
-  const r = rng(303 + world.seed); props.posts = []; props.junk = [];
+  const r = rng(303 + world.seed), far = buildings[ISLE]; props.posts = []; props.junk = [];
   for (const b of buildings) {
     if (r() < 0.75) props.posts.push({ x: b.x + b.w + 13, y: b.y - 12 + r() * 20, tilt: (r() - 0.5) * 0.5, kind: r() < 0.7 ? 0 : 1 });
     if (r() < 0.5) props.posts.push({ x: b.x - 13, y: b.y + b.h * (0.5 + r() * 0.5), tilt: (r() - 0.5) * 0.7, kind: r() < 0.7 ? 0 : 1 });
     if (r() < 0.42 && b.kind === 'block' && b.w > 110) b.fire = { x: b.x + b.w * (0.25 + r() * 0.5), y: b.y + b.h * (0.25 + r() * 0.5) };
   }
   for (let i = 0; i < W * H / 46000; i++) props.junk.push({ x: r() * W, y: r() * (world.edge ? 2520 : H), k: Math.floor(r() * 6), a: r() * 6.28, s: 0.7 + r() * 0.6 });
+  if (far) props.junk = props.junk.filter(q => q.x < far.x - 70 || q.x > far.x + far.w + 60 || q.y < far.y - 60 || q.y > far.y + far.h + 60);
+  const m = buildings[MALL]; if (!m) return; m.fire = { x: m.x + m.w * 0.3, y: m.y + m.h * 0.3 }; const out = q => q.x < m.x - 20 || q.x > m.x + m.w + 20 || q.y < m.y - 20 || q.y > m.y + m.h + 40; props.posts = props.posts.filter(out); props.junk = props.junk.filter(out);
 }
 
 const treeArt = () => [1, 2, 3].map(s => {
@@ -338,18 +352,18 @@ export class Renderer {
   // Dächer malen, bevor man sie sieht, höchstens eines je Bild
   ready(cx, cy) {
     let near = null, nd = 1100;
-    for (const b of buildings) { if (b.img || b.gone && !this.fall) continue; const d = Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy); if (d < nd) { nd = d; near = b; } }
+    for (const b of withMall()) { if (b.img || b.gone && !this.fall) continue; const d = Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy); if (d < nd) { nd = d; near = b; } }
     if (near) near.img = roof(near);
   }
   // Neue Karte: Dächer, Grund und Treibgut neu malen
   scape() {
-    this.map = world.seed; this.fall = null; this.zone = 0;
-    for (const b of buildings) { b.hue = b.seed % ROOFS.length; b.img = b.ruin = null; }
-    this.bed = seabed(); litter(); this.cam.x = HARBOR.x; this.cam.y = HARBOR.y - 60;
+    const grown = this.map === String(world.seed) && world.wide; this.map = world.key; this.fall = null; this.zone = 0; if (buildings[ISLE]) buildings[ISLE].img = null;
+    for (const b of withMall()) { b.hue = b.seed % ROOFS.length; b.img = b.ruin = null; }
+    this.bed = seabed(); litter(); if (!grown) { this.cam.x = HARBOR.x; this.cam.y = HARBOR.y - 60; }
   }
 
   draw(S, dt) {
-    if (this.map !== world.seed) this.scape();
+    if (this.map !== world.key) this.scape();
     if (S.in) { drawHouse(this, S, dt); return; }
     const { g, w, h, z, cam } = this, b = S.boat, T = (this.time += dt), dk = dark(S.t), L = lamp(S);
     const k = 1 - Math.exp(-3 * dt), vw = w / z / 2, vh = h / z / 2;
@@ -366,7 +380,9 @@ export class Renderer {
     view(); this.water(S, T, cx, cy, vw, vh);
     this.ready(cx, cy);
     const vis = buildings.filter((q, i) => (!q.gone || this.fall?.i === i) && see(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h)));
-    this.sinking(S, dt);
+    { const q = buildings[MALL]; if (q && see(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + 160)) vis.push(q); }
+    if (world.wide) { const q = buildings[ISLE]; for (const o of world.rocks) if (see(o.x, o.y, 150)) drawReef(g, o, false); for (const o of world.wrecks) if (see(o.x, o.y, 220)) drawReef(g, o, true); if (see(q.x + q.w / 2, q.y + q.h / 2, 460)) drawIsle(this, q, S, T); }
+    this.sinking(S, dt); buildings.forEach((q, i) => { q.wild = overgrown(S, i) ? this.fall?.wild && this.fall.i === i ? clamp((this.fall.t - 0.3) / 2.6, 0.001, 1) : 1 : 0; });
     this.shadows(vis, S.t, dk);
     this.junk(see, T);
     this.wakes(S, dt);
@@ -374,9 +390,9 @@ export class Renderer {
     S.spots.forEach(s => { if (s.loot.length && see(s.x, s.y, 60)) this.spot(s, T); });
     for (const p of parks) if (see(p.x + p.w / 2, p.y + p.h / 2, 260)) this.park(p, b, T);
     harbour(this, S, T);
-    for (const q of vis) this.door(q, S, T);
+    for (const q of vis) if (q.kind === MALL) this.quay(q, S, T); else this.door(q, S, T);
     this.buoys(S, T);
-    if (S.kraken) this.kraken(S.kraken, T);
+    if (S.kraken) { if (S.kraken.kind) drawRotten(this, S.kraken, T); else this.kraken(S.kraken, T); }
     for (const q of S.sea) drawSerpent(this, q, T);
     for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T);
     if (S.mode !== 'dead') this.boat(S, T);
@@ -396,13 +412,13 @@ export class Renderer {
     }
     g.globalAlpha = 1;
     if (dk > 0.01) this.night(S, dk, L, cx, cy, view, vis);
-    const K = S.kraken;
-    if (K && K.t < KRAKEN.warn) { // Warnring liegt über der Dunkelheit, sonst sieht man ihn nicht
-      g.globalAlpha = 0.65 + Math.sin(T * 14) * 0.3; g.strokeStyle = '#ff9b7d'; g.lineWidth = 3.5; g.setLineDash([14, 10]); g.beginPath(); g.arc(K.x, K.y, KRAKEN.r, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    const K = S.kraken, N = krakenOf(K);
+    if (K && K.t < N.warn) { // Warnring liegt über der Dunkelheit, sonst sieht man ihn nicht
+      g.globalAlpha = 0.65 + Math.sin(T * 14) * 0.3; g.strokeStyle = '#ff9b7d'; g.lineWidth = 3.5; g.setLineDash([14, 10]); g.beginPath(); g.arc(K.x, K.y, N.r, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     for (const q of S.sea) serpentGlow(this, q, T);
     globs(this, S, T);
-    for (const q of [...S.sea, ...(K?.t > KRAKEN.warn ? [K] : [])]) if (q.max && q.hp < q.max) { // Lebensbalken nach dem ersten Treffer
+    for (const q of [...S.sea, ...(K?.t > N.warn ? [K] : [])]) if (q.max && q.hp < q.max) { // Lebensbalken nach dem ersten Treffer
       g.fillStyle = '#10201f'; g.fillRect(q.x - 24, q.y - 34, 48, 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - 23, q.y - 33, 46 * Math.max(0, q.hp) / q.max, 4);
     }
     S.spots.forEach((s, i) => { if (s.type === 'leucht' && s.loot.length && see(s.x, s.y, 80)) this.glow(s.x, s.y, 46 + Math.sin(T * 3 + i) * 7, '120,235,190', 0.5); });
@@ -478,6 +494,9 @@ export class Renderer {
     const f = this.fall; if (f && (f.t += dt) > (f.gone ? 5.4 : 3)) this.fall = null;
     buildings.forEach((b, i) => { b.sink = !S.clean[i] ? 0 : f?.i === i ? clamp((f.t - 0.5) / 1.7, 0, 1) ** 2 : 1; });
     if (f?.gone && f.t > 2.2) { const b = buildings[f.i]; b.fade = clamp((f.t - 2.4) / 2.8, 0, 1); for (let k = 0; k < 2; k++) if (Math.random() < 0.6) this.ring(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 20 + Math.random() * 26, '#b9cdbb', 1.1); if (Math.random() < 0.5) this.burst(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 2, ['#d5e2cf', '#8fb5a6'], 40, 6, 0.9); }
+    if (f?.wild) { // Pilze wachsen vom Einstieg aus über das Haus
+      const b = buildings[f.i], a = Math.random() * TAU, l = clamp((f.t - 0.3) / 2.6, 0, 1) * Math.hypot(b.w, b.h); this.shake = Math.max(this.shake, f.t < 2.4 ? 0.3 : 0); const x = clamp(b.door.x + Math.cos(a) * l, b.x, b.x + b.w), y = clamp(b.door.y + Math.sin(a) * l, b.y, b.y + b.h); this.burst(x, y, 2, ['#ffd891', '#d3e58a', '#c96f2c', '#f0c987'], 46, 4, 1.3); return;
+    }
     if (!f || f.t > 2.4) return;
     const b = buildings[f.i]; this.shake = Math.max(this.shake, f.t < 0.5 ? 0.4 : 1.1);
     for (let k = 0; k < 4; k++) this.burst(b.x + Math.random() * b.w, b.y + Math.random() * b.h, 2, ['#8d8a78', '#c9c1a0', '#5a564a', '#a7aba0'], 70, 13, 1.1);
@@ -550,7 +569,7 @@ export class Renderer {
     const g = this.g;
     for (const q of this.bolts) {
       q.t += dt; const f = q.t / 0.24; if (f > 1) continue;
-      g.globalAlpha = 1 - f; g.strokeStyle = q.c; g.lineWidth = 3.5 * (1 - f) + 0.5; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x2, q.y2); g.stroke();
+      g.globalAlpha = 1 - f; g.strokeStyle = q.c; g.lineWidth = (q.w ?? 3.5) * (1 - f) + 0.5; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x2, q.y2); g.stroke();
     }
     this.bolts = this.bolts.filter(q => q.t < 0.24); g.globalAlpha = 1;
   }
@@ -601,7 +620,7 @@ export class Renderer {
       const n = Math.floor(Math.hypot(q[0] - p[0], q[1] - p[1]) / 34);
       for (let i = 0; i < n; i++) for (const v of [0.2, 0.62]) {
         const u = (i + 0.28) / n, u2 = (i + 0.72) / n;
-        g.fillStyle = (b.seed + i * 7 + (v > 0.5 ? 3 : 0)) % 11 === 0 ? '#c99a4e' : 'rgba(18,30,34,.72)';
+        g.fillStyle = (b.seed + i * 7 + (v > 0.5 ? 3 : 0)) % (b.kind === MALL ? 2 : 11) === 0 ? '#e0a94e' : 'rgba(18,30,34,.72)';
         poly(g, [at(u, v), at(u2, v), at(u2, v + 0.24), at(u, v + 0.24)]); g.fill();
         const m = (b.seed + i * 13 + (v > 0.5 ? 5 : 0)) % 7;
         if (m === 2) { g.fillStyle = '#6b4a2f'; for (const o of [0.03, 0.14]) { poly(g, [at(u - 0.05 / n, v + o), at(u2 + 0.05 / n, v + o + 0.03), at(u2 + 0.05 / n, v + o + 0.09), at(u - 0.05 / n, v + o + 0.06)]); g.fill(); } } // vernagelt
@@ -609,7 +628,7 @@ export class Renderer {
         if (m < 3) { g.fillStyle = 'rgba(10,16,16,.3)'; poly(g, [at(u + 0.06 / n, v), at(u2 - 0.1 / n, v), at(u2 - 0.2 / n, v - 0.17), at(u + 0.14 / n, v - 0.13)]); g.fill(); } // Schlieren
       }
       g.fillStyle = 'rgba(60,92,72,.55)'; poly(g, [p, q, at(1, 0.12), at(0, 0.12)]); g.fill(); // Algenrand
-      if (!sink) for (let i = 0; i < n; i++) if ((b.seed + i * 5) % 7 === 0) { const u = (i + 0.5) / n, z = 0.12 + ((b.seed >> i % 9) & 3) * 0.05; for (const [c, k2] of [['#2f1d12', 1.2], ['#6d4122', 0.95], ['#9a6a3c', 0.5]]) { g.fillStyle = c; poly(g, [0, 1, 2, 3, 4, 5, 6].map(m => { const a = m / 7 * TAU; return at(clamp(u + Math.cos(a) * 0.3 / n * k2, 0, 1), clamp(0.1 + z * 0.4 + Math.sin(a) * z * k2, 0, 1)); })); g.fill(); } } // Pilz wuchert aus dem Wasser
+      if (!sink && b.kind !== MALL) for (let i = 0; i < n; i++) if ((b.seed + i * 5) % 7 === 0) { const u = (i + 0.5) / n, z = 0.12 + ((b.seed >> i % 9) & 3) * 0.05; for (const [c, k2] of [['#2f1d12', 1.2], ['#6d4122', 0.95], ['#9a6a3c', 0.5]]) { g.fillStyle = c; poly(g, [0, 1, 2, 3, 4, 5, 6].map(m => { const a = m / 7 * TAU; return at(clamp(u + Math.cos(a) * 0.3 / n * k2, 0, 1), clamp(0.1 + z * 0.4 + Math.sin(a) * z * k2, 0, 1)); })); g.fill(); } } // Pilz wuchert aus dem Wasser
       const v = b.seed % 5; // Ranken hängen vom Dach
       for (let i = 0; i < n; i++) if ((b.seed >> (i % 20)) & 1 && (i + v) % 3 === 0) {
         const u = (i + 0.02) / n, l = 0.3 + ((b.seed >> (i % 13)) & 3) * 0.16;
@@ -620,6 +639,11 @@ export class Renderer {
     if (cx < x) face([x, y], [x, y2], 'rgba(235,205,150,.06)'); else if (cx > x2) face([x2, y], [x2, y2], 'rgba(8,16,20,.2)');
     const drop = this.fall?.gone && buildings[this.fall.i] === b ? b.fade ?? 0 : 0; g.globalAlpha = 1 - drop;
     g.drawImage(sink > 0.45 ? (b.ruin ??= ruinArt(b)) : b.img, X(x) + b.w * drop * 0.06, Y(y) + b.h * drop * 0.06, b.w * k * (1 - drop * 0.12), b.h * k * (1 - drop * 0.12)); g.globalAlpha = 1;
+    if (b.wild && !sink) { // überwuchert, frisch wächst es kreisförmig vom Einstieg her
+      if (!b.moss) { b.moss = canvas(b.w + PAD * 2, b.h + PAD * 2); overgrowth(b.moss.getContext('2d'), b.w, b.h, b.seed); }
+      g.save(); if (b.wild < 1) { g.beginPath(); g.arc(X(b.door.x), Y(b.door.y), b.wild * (Math.hypot(b.w, b.h) + PAD * 2) * k, 0, TAU); g.clip(); }
+      g.drawImage(b.moss, X(x) - PAD * k, Y(y) - PAD * k, b.moss.width * k, b.moss.height * k); g.restore();
+    }
     if (b.fire && !sink) { // Feuerstelle mit Zelt
       const fx = X(b.fire.x), fy = Y(b.fire.y), f = Math.sin(this.time * 11 + b.x) * 1.5;
       g.fillStyle = 'rgba(16,20,20,.5)'; blob(g, fx, fy, 13, 11, 8, () => 0, 0); g.fill(); g.fillStyle = '#4a3324'; g.fillRect(fx - 8, fy - 2, 16, 4); g.fillRect(fx - 2, fy - 7, 4, 14);
@@ -696,10 +720,25 @@ export class Renderer {
     const s = SHAPE[stage(S)].s * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
     drawBoat(g, S.up, { aim: (b.aim ?? b.a) - b.a, guns: S.guns, aims: S.guns.map((n, i) => S.gunAim[i] == null ? undefined : S.gunAim[i] - b.a), kicks: S.guns.map((n, i) => n ? (S.gunCool[i] - TURRETS[n].wait) * 6 + 1 : 0), time: T, cargo: S.cargo.map(c => CARGO_COLORS[c]) });
     g.restore();
+    if (S.aboard) { const c = Math.cos(b.a), n = Math.sin(b.a), z = SHAPE[stage(S)].s; for (let k = 0; k < Math.min(5, S.aboard); k++) { const u = (-3 - (k >> 1) * 7) * z, v = (k === 4 ? 0 : k % 2 ? 4.5 : -4.5) * z; g.save(); g.translate(b.x + c * u - n * v, b.y + n * u + c * v); g.scale(0.36, 0.36); person(g, { x: 0, y: 0, a: b.a + (k % 2 ? 0.5 : -0.5), n: k * 3 + 1 }, T); g.restore(); } }
     if (S.slime > 0) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = 5 + k * 2.6; g.globalAlpha = Math.min(0.85, S.slime); g.fillStyle = k % 2 ? '#8fa838' : '#b9d24a'; blob(g, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.8 + Math.sin(T * 5 + k), 7 - k * 0.5, 5.5 - k * 0.4, 9, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     if (b.hp < 45 && Math.random() < 0.12) this.burst(b.x, b.y, 1, ['#3a4242'], 14, 7, 1.4);
   }
 
+  // Anleger am Kaufhaus: breiter Steg, Laternen und Leute, die warten
+  quay(b, S, T) {
+    const g = this.g, { side, x, y } = b.door, a = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][side];
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = 'rgba(8,24,28,.45)'; g.fillRect(-12, -66, 44, 140); g.fillStyle = '#4c3826'; g.fillRect(-15, -70, 46, 140);
+    for (let k = 0; k < 17; k++) { g.fillStyle = k % 2 ? '#a57e53' : '#8f6b45'; g.fillRect(-14, -69 + k * 8.2, 44, 7.2); }
+    g.fillStyle = '#141c1e'; g.fillRect(20, -22, 12, 44); g.fillStyle = '#e0a94e'; g.fillRect(24, -18, 8, 36); g.fillStyle = '#a8432c'; g.fillRect(14, -30, 10, 60); g.fillStyle = '#e8dcb8'; for (let k = 0; k < 4; k++) g.fillRect(14, -26 + k * 15, 10, 7);
+    for (const o of [-62, 58]) { g.fillStyle = '#2f3a3c'; g.fillRect(-13, o, 7, 7); g.fillStyle = '#ffe9a8'; g.fillRect(-11.5, o + 1.5, 4, 4); }
+    for (const o of [-44, 42]) { g.fillStyle = '#7f5a34'; g.fillRect(4, o - 8, 15, 15); g.fillStyle = '#b1824c'; poly(g, [[4, o - 8], [19, o - 8], [4, o + 4]]); g.fill(); }
+    g.restore();
+    const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+    const [px, py] = at(6, -58), [qx, qy] = at(8, 57); for (const [x, y, d, n] of [[px, py, Math.PI, 3], [qx, qy, 2.6, 6]]) { g.save(); g.translate(x, y); g.scale(0.6, 0.6); person(g, { x: 0, y: 0, a: a + d, n }, T); g.restore(); }
+    for (const o of [-58, 62]) this.glow(...at(-9, o), 52 + Math.sin(T * 3 + o) * 4, '255,205,120', 0.4); this.glow(x, y, 95, '255,190,100', 0.28);
+  }
   // Steg und Einstieg am Haus, daneben eine Laterne
   door(b, S, T) {
     const g = this.g, { side, x, y } = b.door, i = buildings.indexOf(b), a = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][side], done = cleaned(S, i), ruin = S.clean[i];
@@ -710,6 +749,7 @@ export class Renderer {
     g.fillStyle = '#141c1e'; g.fillRect(20, -11, 10, 22);
     g.fillStyle = '#6b4a2f'; g.fillRect(18, -14, 12, 3); g.fillRect(18, 11, 12, 3);
     if (ruin) { g.fillStyle = '#1f3c40'; poly(g, [[-15, 2], [0, -4], [8, 18], [-15, 18]]); g.fill(); g.fillStyle = '#6d6a5c'; const r = rng(b.seed + 3); for (let k = 0; k < 9; k++) { slab(g, 10 + r() * 18, -20 + r() * 34, 6 + r() * 7, 5 + r() * 6, r, 3); g.fill(); } g.restore(); return; }
+    if (dormant(S, i)) { b.plug ??= (() => { const c = canvas(120, 120), q = c.getContext('2d'); q.scale(1.5, 1.5); q.translate(30, 40); plug(q, b.seed); return c; })(); const f = clamp((b.wild - 0.02) * 6, 0, 1) * (1 + Math.sin(T * 1.6 + x) * 0.03); g.scale(f, f); g.drawImage(b.plug, -30, -40, 80, 80); g.restore(); return; }
     fringe(g, rng(b.seed + 4), done); g.restore(); // Pilz rund um den Einstieg: hier haust noch etwas
     if (done) return;
     this.glow(x, y, 46 + Math.sin(T * 1.8 + x) * 5, '255,150,70', 0.42);
@@ -778,6 +818,12 @@ export class Renderer {
   }
 
   // Dunkelheit als eigene Ebene, aus der die Lichter herausgestanzt werden
+  // Nachts liegt ein Hauch Sepia über allem. k = 1 wäre ein altes Foto, das ist viel zu viel
+  sepia(k) {
+    if (k < 0.01) return; const { g, w, h } = this;
+    g.globalCompositeOperation = 'color'; g.fillStyle = `rgba(132,106,72,${k})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  }
+
   night(S, dk, L, cx, cy, view, vis) {
     const { dg, g, w, h, z } = this, b = S.boat, R = L.range, alive = S.mode !== 'dead';
     const near = solids.filter(q => q.x < b.x + R && q.x + q.w > b.x - R && q.y < b.y + R && q.y + q.h > b.y - R);
@@ -800,11 +846,13 @@ export class Renderer {
     // Feuer der Überlebenden auf den Dächern
     const fires = vis.filter(q => q.fire && !q.sink).map(q => { const k = 1 + tallOf(q) * 0.00095; return [cx + (q.fire.x - cx) * k, cy + (q.fire.y - cy) * k]; });
     for (const [x, y] of fires) hole(x, y, 88 + Math.sin(this.time * 8 + x) * 5, 0.8);
+    const m = buildings[MALL]; if (m) hole(m.door.x, m.door.y, 150, 0.8); { const q = buildings[ISLE]; if (q) { hole(q.door.x, q.door.y, 230, 0.85); for (const [x, y] of q.fires ?? []) hole(x, y, 120 + Math.sin(this.time * 7 + x) * 5, 0.75); } }
+    { const K = S.kraken, N = krakenOf(K); if (K?.kind) hole(K.x, K.y, 170 + Math.min(1, Math.max(0, K.t - N.warn + 0.6)) * 90, K.t < N.warn ? 0.4 * K.t / N.warn : 0.72 * Math.min(1, (N.warn + N.hold - K.t) * 2 + 0.2)); for (const q of S.sea) if (q.kind === 'hai') hole(q.x, q.y, 120, q.mode === 'aim' || q.mode === 'charge' ? 0.6 : 0.35); } // im offenen Meer leuchtet das Wasser um die Ungeheuer
     if (alive) { hole(b.x, b.y, 105, 0.85); hole(b.x, b.y, R * 1.06, 1, cone); }
     if (genOn(S)) hole(HARBOR.lampX, HARBOR.lampY, lightR(S) * 1.2, S.gen < 12 ? 0.75 + Math.random() * 0.25 : 1);
     else hole(HARBOR.lampX, HARBOR.lampY, 90, 0.45);
 
-    g.setTransform(this.d, 0, 0, this.d, 0, 0); g.drawImage(this.dark, 0, 0, w, h); view();
+    g.setTransform(this.d, 0, 0, this.d, 0, 0); g.drawImage(this.dark, 0, 0, w, h); this.sepia(dk * 0.1); view();
     if (alive) {
       const q = g.createRadialGradient(b.x, b.y, 4, b.x, b.y, R);
       q.addColorStop(0, `rgba(255,222,140,${0.34 * dk})`); q.addColorStop(1, 'rgba(255,200,110,0)');

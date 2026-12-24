@@ -1,79 +1,15 @@
 // Der Hafen im Bild: Kai, Pontons, Stockwerke und alle Gebäude darauf. R ist der Renderer.
 import { tr } from './lang.js';
-import { harpoonArt } from './boat-art.js';
+import { box, barrel, planks, shed, paintBuilding, turret, lamps } from './buildings.js';
 import { HARBOR, pier, world, rng } from './world.js';
 import { BUILD, raftRect, sites, siteOf } from './harbour.js';
-import { dark, genOn, radioOn } from './game.js';
+import { armed, dark, genOn, radioOn } from './game.js';
 import { TAU, clamp, blob, slab, poly } from './paint.js';
 
 export const CARGO_COLORS = { holz: ['#7f5a34', '#b1824c'], schrott: ['#5a6462', '#98a39c'], technik: ['#2f6b5c', '#7fcfae'], kanister: ['#9c3524', '#d9653f'] };
-const none = () => 0;
-const box = (g, x, y, w, h, a, c, s = 5) => { g.fillStyle = 'rgba(8,16,18,.45)'; g.fillRect(x + s, y + s, w, h); g.fillStyle = a; g.fillRect(x, y, w, h); g.fillStyle = c; poly(g, [[x, y], [x + w, y], [x, y + h * 0.9]]); g.fill(); };
-const barrel = (g, x, y, c, q = 8) => { g.fillStyle = 'rgba(8,16,18,.45)'; blob(g, x + 3, y + 4, q, q, 9, none, 0); g.fill(); g.fillStyle = c; blob(g, x, y, q, q, 9, none, 0); g.fill(); g.fillStyle = 'rgba(255,240,200,.22)'; blob(g, x - q * 0.2, y - q * 0.2, q * 0.6, q * 0.6, 7, none, 0); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, q * 0.75, 0, TAU); g.stroke(); };
-function planks(g, x, y, w, h, r, step = 9) {
-  g.fillStyle = '#33271c'; g.fillRect(x, y, w, h);
-  for (let q = 0; q < h; q += step) { g.fillStyle = ['#6f5438', '#7d5f3f', '#644b33', '#85684a'][Math.floor(r() * 4)]; g.fillRect(x + r() * 3, y + q, w - r() * 5, step - 1.6); g.fillStyle = 'rgba(20,14,10,.35)'; g.fillRect(x + w * r(), y + q, 1, step - 1.6); if (r() < 0.3) { g.fillStyle = 'rgba(62,84,56,.5)'; g.fillRect(x + r() * w * 0.8, y + q + 1, 10 + r() * 24, step - 4); } }
-}
-// Dach aus Wellblech mit First, Rost und Oberlicht
-function shed(g, x, y, w, h, hi, mid, lo, r) {
-  g.fillStyle = 'rgba(8,16,18,.5)'; g.fillRect(x + 8, y + 9, w, h);
-  g.fillStyle = mid; g.fillRect(x, y, w, h / 2); g.fillStyle = lo; g.fillRect(x, y + h / 2, w, h / 2);
-  g.fillStyle = 'rgba(8,12,12,.28)'; for (let q = 5; q < w; q += 7) g.fillRect(x + q, y, 1.6, h);
-  g.fillStyle = hi; g.fillRect(x, y + h / 2 - 1.5, w, 3); g.fillRect(x, y, w, 2);
-  for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(122,62,30,${0.25 + r() * 0.3})`; blob(g, x + r() * w, y + r() * h, 3 + r() * 7, 2 + r() * 5, 7, r, 0.4); g.fill(); }
-}
-
-/* ---------- Gebäude, gezeichnet um den Mittelpunkt ihres Bauplatzes ---------- */
-const ART = {
-  kran(g, l, T) {
-    planks(g, -24, -24, 48, 48, rng(3), 8);
-    box(g, -15, -15, 30, 30, '#39403e', '#5c6663'); barrel(g, 27, 24, '#7a3a24', 7); box(g, -36, 20, 14, 12, '#54534a', '#7d7b6c', 3);
-    const n = 6 + l, L = n * 10 + 6; g.save(); g.rotate(-1.9 + Math.sin(T * 0.18) * 0.4);
-    g.fillStyle = 'rgba(8,18,20,.35)'; g.fillRect(4, 9, L, 8); g.fillStyle = '#9a7424'; g.fillRect(-20, -5.5, L + 20, 11); g.fillStyle = '#c9a03f'; g.fillRect(-20, -5.5, L + 20, 4); g.fillStyle = '#5c4415'; for (let k = 0; k < n; k++) { poly(g, [[4 + k * 10, 4], [9 + k * 10, -1], [14 + k * 10, 4]]); g.fill(); }
-    g.fillStyle = '#2f3533'; g.fillRect(-28, -8, 14, 16); if (l > 1) { g.fillStyle = '#6f7b79'; g.fillRect(-28, -8, 14, 5); }
-    g.strokeStyle = '#1c2324'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(L - 6, 0); g.lineTo(L - 6 + Math.sin(T) * 2, 13); g.stroke(); g.fillStyle = '#d8cda9'; blob(g, L - 6, 0, 3.5, 3.5, 7, none, 0); g.fill(); g.strokeStyle = '#b9b48e'; g.lineWidth = 2; g.beginPath(); g.arc(L - 6 + Math.sin(T) * 2, 16, 3.5, -1, 3); g.stroke(); g.restore();
-  },
-  werkstatt(g, l, T, night) {
-    const r = rng(8); shed(g, -36, -33, 72, 50, '#8b958f', '#66706c', '#48514e', r);
-    g.fillStyle = '#182022'; g.fillRect(-32, 17, 64, 13); g.fillStyle = `rgba(255,176,84,${0.35 + 0.3 * night})`; g.fillRect(-32, 17, 64, 13); // offene Front mit Werkbank
-    g.fillStyle = '#6b4a2f'; g.fillRect(-28, 22, 40, 6); g.fillStyle = '#c9d2c6'; g.fillRect(-22, 20, 9, 2); g.fillRect(-6, 19, 3, 7); g.fillStyle = '#a8432c'; g.fillRect(2, 20, 6, 4);
-    g.save(); g.translate(17, -20); g.rotate(T * 0.25); g.fillStyle = '#b98c2b'; for (let k = 0; k < 8; k++) { g.rotate(TAU / 8); g.fillRect(-2, -10, 4, 6); } blob(g, 0, 0, 7.5, 7.5, 10, none, 0); g.fill(); g.fillStyle = '#48514e'; blob(g, 0, 0, 3, 3, 8, none, 0); g.fill(); g.restore();
-    if (l > 1) { g.fillStyle = '#27393e'; g.fillRect(-28, -27, 24, 14); g.fillStyle = '#7fa3a0'; poly(g, [[-27, -26], [-15, -26], [-22, -14], [-27, -14]]); g.fill(); } if (l > 2) { box(g, 20, 20, 16, 14, '#2f6b5c', '#7fcfae', 3); g.fillStyle = '#3a3027'; g.fillRect(-34, -40, 10, 12); }
-    if (Math.sin(T * 1.7) > 0.93) { g.fillStyle = '#fff3cf'; for (let k = 0; k < 5; k++) g.fillRect(-8 + Math.random() * 14, 17 + Math.random() * 10, 1.6, 1.6); }
-  },
-  trupp(g, l) {
-    planks(g, -36, -30, 72, 62, rng(12), 9);
-    for (let k = 0; k < l; k++) { const x = -34 + (k % 2) * 37, y = -28 + Math.floor(k / 2) * 32; g.fillStyle = 'rgba(8,16,18,.45)'; g.fillRect(x + 5, y + 5, 32, 26); g.fillStyle = ['#8f4a2c', '#4f7276', '#72753f'][k]; g.fillRect(x, y, 32, 26); g.fillStyle = ['#b56b40', '#739a98', '#959658'][k]; poly(g, [[x, y], [x + 32, y], [x + 16, y + 13]]); g.fill(); g.fillStyle = '#141a1a'; poly(g, [[x + 11, y + 26], [x + 16, y + 13], [x + 21, y + 26]]); g.fill(); }
-    if (l < 3) { box(g, 8, 10, 13, 12, '#7f5a34', '#b1824c', 3); barrel(g, 28, 18, '#4f6a63', 6); }
-  },
-  destille(g, l, T, night) {
-    planks(g, -34, -32, 68, 64, rng(15), 9);
-    const f = 0.6 + Math.sin(T * 9) * 0.15; g.fillStyle = `rgba(255,120,40,${f})`; blob(g, -10, 0, 25, 25, 12, none, 0); g.fill();
-    g.fillStyle = 'rgba(8,16,18,.4)'; blob(g, -5, 6, 23, 23, 12, none, 0); g.fill(); g.fillStyle = '#7a4a2e'; blob(g, -10, 0, 22, 22, 14, none, 0); g.fill(); g.fillStyle = '#b97646'; blob(g, -14, -4, 15, 15, 12, none, 0); g.fill(); g.fillStyle = '#e0a670'; blob(g, -17, -8, 6, 5, 9, none, 0); g.fill();
-    g.strokeStyle = '#8d5638'; g.lineWidth = 5; g.beginPath(); g.moveTo(-10, -4); g.quadraticCurveTo(6, -36, 24, -18); g.lineTo(25, -2); g.stroke(); g.strokeStyle = '#d58a55'; g.lineWidth = 1.6; g.stroke();
-    for (let k = 0; k < l; k++) barrel(g, 25 - (k % 2) * 17, 10 + Math.floor(k / 2) * 16 + (k % 2) * 13, '#9c3524', 8);
-  },
-  garten(g, l, T) {
-    const r = rng(19); planks(g, -36, -32, 72, 64, r, 9);
-    for (let j = 0; j < 3; j++) {
-      const y = -29 + j * 21; g.fillStyle = 'rgba(8,16,18,.4)'; g.fillRect(-29, y + 4, 64, 15); g.fillStyle = '#5f422a'; g.fillRect(-33, y, 64, 15); g.fillStyle = '#2a1f17'; g.fillRect(-31, y + 2, 60, 11); if (j >= l) continue;
-      for (let k = 0; k < 9; k++) { const x = -28 + k * 6.8 + Math.sin(T + k + j) * 0.5, q = 4 + r() * 3; for (const [c, o, m] of [['#33502f', 1, 1], ['#577a3c', 0, 0.75], ['#8aa552', -1, 0.4]]) { g.fillStyle = c; blob(g, x + o, y + 7 + o, q * m, q * m, 7, r, 0.35); g.fill(); } if (r() < 0.45) { g.fillStyle = ['#c9402a', '#e3a045', '#b9503a'][j]; blob(g, x + 2, y + 6, 1.8, 1.8, 6, none, 0); g.fill(); } }
-    }
-  },
-  presse(g, l) {
-    const r = rng(23); shed(g, -35, -30, 48, 58, '#7f8a7a', '#59634f', '#3e4739', r);
-    box(g, 17, -28, 19, 26, '#2f3a3c', '#5f6b69', 4); g.fillStyle = '#a8432c'; g.fillRect(20, -20, 13, 4); g.fillStyle = '#c9d2c6'; g.fillRect(24, -14, 5, 9);
-    for (let k = 0; k < l; k++) { box(g, 17, 3 + k * 10, 20, 8, '#4f5f3c', '#74875a', 2); g.fillStyle = '#e3bd55'; for (let n = 0; n < 5; n++) g.fillRect(19 + n * 3.4, 5 + k * 10, 1.8, 4); }
-  },
-  palisade(g, l) {
-    planks(g, -32, -30, 64, 60, rng(27), 9);
-    for (let k = 0; k < 5 + l * 2; k++) { g.save(); g.translate(-26, -24 + k * 4.4); g.fillStyle = k % 2 ? '#93693f' : '#6b4a2f'; poly(g, [[0, 0], [40, 0], [47, 2], [40, 4], [0, 4]]); g.fill(); g.restore(); }
-    box(g, 8, 6, 22, 20, '#4a524e', '#7f8a86', 4); g.fillStyle = '#8f2d20'; g.fillRect(12, 12, 14, 5);
-  },
-};
 export function building(R, S, k, x, y, T, scale = 1) {
-  const g = R.g, l = S.hafen[k]; g.save(); g.translate(x, y); g.scale(scale, scale); ART[k]?.(g, l, T, dark(S.t)); g.restore();
-  if ((k === 'destille' || (k === 'werkstatt' && l > 2)) && Math.random() < 0.05) R.burst(x - 8, y - 10, 1, ['rgba(120,130,126,.5)', 'rgba(70,80,80,.5)'], 12, 10, 2.4);
+  const g = R.g, l = S.hafen[k]; g.save(); g.translate(x, y); g.scale(scale, scale); paintBuilding(g, k, l, T, dark(S.t)); g.restore();
+  if ((k === 'destille' || (k === 'werkstatt' || k === 'presse') && l > 2) && Math.random() < 0.05) R.burst(x + (k === 'destille' ? -14 : 26) * scale, y + (k === 'destille' ? 10 : -16) * scale, 1, ['rgba(120,130,126,.5)', 'rgba(70,80,80,.5)'], 12, 10, 2.4);
 }
 
 export function raftArt(g, S, key, T) {
@@ -117,7 +53,11 @@ export function harbour(R, S, T) {
     g.strokeStyle = 'rgba(8,16,18,.4)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + 9, y - 2); g.lineTo(x + 28, y + 14); g.stroke(); g.strokeStyle = '#a9b4ac'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x + 9, y - 4); g.lineTo(x + 22, y - 30); g.stroke(); const b = on && T % 1.6 < 0.5; g.fillStyle = b ? '#ff6a4a' : '#6a3428'; g.fillRect(x + 20, y - 33, 5, 5);
     if (!on && Math.random() < 0.02) R.burst(x + pier.x - p.x, y - 6 + pier.y - p.y, 2, ['#ffd58a', '#fff3cf'], 40, 2, 0.35);
   }
-  if (S.hafen.trupp) { g.fillStyle = 'rgba(8,24,28,.4)'; g.fillRect(1366, 2510, 18, 44); g.fillStyle = '#3f5650'; poly(g, [[1362, 2550], [1362, 2514], [1371, 2498], [1380, 2514], [1380, 2550]]); g.fill(); g.fillStyle = '#745638'; poly(g, [[1365, 2547], [1365, 2516], [1371, 2505], [1377, 2516], [1377, 2547]]); g.fill(); g.fillStyle = '#b9ae8a'; g.fillRect(1364, 2522, 14, 4); g.fillRect(1364, 2536, 14, 4); } // Beiboot
+  for (let k = 0; k < Math.min(2, S.hafen.trupp) && S.hafen.trupp < 3; k++) { const x = k * 21, y = k * 5; g.fillStyle = 'rgba(8,24,28,.4)'; g.fillRect(1366 + x, 2510 + y, 18, 44); g.fillStyle = k ? '#8a4a3c' : '#3f5650'; poly(g, [[1362, 2550], [1362, 2514], [1371, 2498], [1380, 2514], [1380, 2550]].map(q => [q[0] + x, q[1] + y])); g.fill(); g.fillStyle = '#745638'; poly(g, [[1365, 2547], [1365, 2516], [1371, 2505], [1377, 2516], [1377, 2547]].map(q => [q[0] + x, q[1] + y])); g.fill(); g.fillStyle = '#b9ae8a'; g.fillRect(1364 + x, 2522 + y, 14, 4); g.fillRect(1364 + x, 2536 + y, 14, 4); } // Beiboote
+  if (S.hafen.trupp > 2) { // Bergungskahn mit Ladung und Ladebaum
+    g.save(); g.translate(1384, 2504); g.fillStyle = 'rgba(8,24,28,.4)'; g.fillRect(-14, -34, 40, 84); g.fillStyle = '#5a2a1e'; poly(g, [[-18, 44], [-18, -30], [-8, -44], [8, -44], [18, -30], [18, 44]]); g.fill(); planks(g, -14, -28, 28, 68, rng(41), 8); box(g, -10, 20, 20, 16, '#4d6b69', '#8fb5a6', 3);
+    for (const [x, y, k] of [[-11, -22, 'holz'], [1, -22, 'schrott'], [-11, -9, 'technik'], [1, -9, 'kanister']]) box(g, x, y, 10, 10, ...CARGO_COLORS[k], 2); g.strokeStyle = '#c9a03f'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 14); g.lineTo(-24, -14 + Math.sin(T * 0.6) * 4); g.stroke(); g.restore();
+  }
   g.restore();
 
   // Bauplätze: leer nur ein abgesteckter Grundriss, sonst das Gebäude
@@ -135,8 +75,7 @@ export function harbour(R, S, T) {
   const on = genOn(S) && dark(S.t) > 0.1, hl = S.hafen.licht;
   g.strokeStyle = '#1d1f1d'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(1142, 2566); g.quadraticCurveTo(1240, 2578, 1338, 2566); g.stroke();
   for (let k = 0; k <= 10; k++) { const u = k / 10, x = 1142 + 196 * u, y = 2566 + 24 * u * (1 - u); g.fillStyle = on ? ['#ffd58a', '#ff9b6a', '#c9f0c0'][k % 3] : '#6f6d5b'; blob(g, x, y + 2, 2.6, 2.6, 6, r, 0); g.fill(); }
-  g.fillStyle = 'rgba(10,18,20,.45)'; g.fillRect(lampX - 8, lampY + 2, 26, 26); g.fillStyle = '#2f3533'; g.fillRect(lampX - 12, lampY - 4, 24, 24); g.fillStyle = '#4c5654'; g.fillRect(lampX - 12, lampY - 4, 24, 6);
-  for (const [ox, oy] of [[0, 8], [-17, 8], [17, 8], [0, 26]].slice(0, hl + 1)) { g.fillStyle = '#23292b'; blob(g, lampX + ox, lampY + oy, 10, 10, 8, r, 0); g.fill(); g.fillStyle = on ? '#fff2bd' : '#8a866c'; blob(g, lampX + ox, lampY + oy, 7, 7, 8, r, 0); g.fill(); }
+  g.save(); g.translate(lampX, lampY); lamps(g, hl, on); g.restore();
   if (Math.hypot(S.boat.x - HARBOR.x, S.boat.y - HARBOR.y) > 60) { // Anlegestelle
     g.strokeStyle = '#e6d9a8'; g.globalAlpha = 0.35 + Math.sin(T * 2.5) * 0.15; g.lineWidth = 2.5; g.setLineDash([9, 8]); g.beginPath(); g.arc(1240, 2500, 38, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   }
@@ -150,7 +89,15 @@ function stakes(g, S) {
   if (free('sw')) line.push([x, y + h, x + w / 2, y + h, 0, 1]); if (free('so')) line.push([x + w / 2, y + h, x + w, y + h, 0, 1]);
   for (const k of S.decks) { const q = raftRect(k); line.push(k === 'west' ? [q.x, q.y, q.x, q.y + q.h, -1, 0] : k === 'ost' ? [q.x + q.w, q.y, q.x + q.w, q.y + q.h, 1, 0] : [q.x, q.y + q.h, q.x + q.w, q.y + q.h, 0, 1]); }
   if (world.edge) line.splice(0, line.length, ...line.filter(q => q[4]));
-  for (const [a, b, c, d, nx, ny] of line) { const L = Math.hypot(c - a, d - b), n = Math.floor(L / step); for (let k = 0; k <= n; k++) { const X = a + (c - a) * k / n, Y = b + (d - b) * k / n, u = 9 + (k % 3) * 2; g.fillStyle = k % 2 ? '#6b4a2f' : '#83603c'; poly(g, [[X - ny * 3 - nx * 3, Y - nx * 3 - ny * 3], [X + nx * u, Y + ny * u], [X + ny * 3 - nx * 3, Y + nx * 3 - ny * 3]]); g.fill(); } }
+  for (const [a, b, c, d, nx, ny] of line) {
+    const L = Math.hypot(c - a, d - b), n = Math.floor(L / step), at = k => [a + (c - a) * k / n, b + (d - b) * k / n];
+    if (l > 2) { // genietete Stahlplatten mit Pfosten
+      const m = Math.max(1, Math.round(L / 26)); for (let k = 0; k < m; k++) { const x0 = a + (c - a) * k / m, y0 = b + (d - b) * k / m, x1 = a + (c - a) * (k + 1) / m, y1 = b + (d - b) * (k + 1) / m, q = (u, f) => [[x0 + nx * u, y0 + ny * u], [x1 + nx * u, y1 + ny * u], [x1 + nx * f, y1 + ny * f], [x0 + nx * f, y0 + ny * f]]; g.fillStyle = 'rgba(8,16,18,.4)'; poly(g, q(12, 18)); g.fill(); g.fillStyle = k % 2 ? '#55605c' : '#66716c'; poly(g, q(-2, 12)); g.fill(); g.fillStyle = '#a9b3ac'; poly(g, q(-2, 1)); g.fill(); g.fillStyle = 'rgba(122,62,30,.5)'; g.fillRect((x0 + x1) / 2 + nx * 5 - 3, (y0 + y1) / 2 + ny * 5 - 3, 6, 5); g.fillStyle = '#23292b'; g.fillRect(x0 + nx * 6 - 3.5, y0 + ny * 6 - 3.5, 7, 7); g.fillStyle = '#8d9994'; g.fillRect(x0 + nx * 6 - 2, y0 + ny * 6 - 2, 3, 3); }
+      continue;
+    }
+    for (let k = 0; k <= n; k++) { const [X, Y] = at(k), u = 9 + (k % 3) * 2; g.fillStyle = k % 2 ? '#6b4a2f' : '#83603c'; poly(g, [[X - ny * 3 - nx * 3, Y - nx * 3 - ny * 3], [X + nx * u, Y + ny * u], [X + ny * 3 - nx * 3, Y + nx * 3 - ny * 3]]); g.fill(); }
+    if (l > 1) { g.strokeStyle = '#b4beb5'; g.lineWidth = 1.3; g.beginPath(); for (let k = 0; k <= n * 6; k++) { const u = k / n / 6, w = 13 + Math.sin(k * 1.05) * 4.5; g.lineTo(a + (c - a) * u + nx * w + ny * Math.cos(k * 1.05) * 4, b + (d - b) * u + ny * w + nx * Math.cos(k * 1.05) * 4); } g.stroke(); } // Stacheldraht
+  }
 }
 
 /* ---------- Alles, was in die Höhe ragt: kippt wie die Häuser von der Bildmitte weg ---------- */
@@ -173,8 +120,7 @@ export function heights(R, S, cx, cy, T) {
 function tower(R, S, cx, cy, at) { // Wachturm, wächst mit der Stufe
   const g = R.g, l = S.hafen.turm, k0 = 1 + at.h * 0.00095, x = cx + (at.x - cx) * k0, y = cy + (at.y - cy) * k0, k = k0 + 0.06 + l * 0.03, X = cx + (at.x - cx) * k, Y = cy + (at.y - cy) * k - 10, q = 15 + l * 2.5;
   g.fillStyle = 'rgba(10,18,20,.45)'; g.fillRect(x - q + 8, y - q + 10, q * 2, q * 2);
-  g.strokeStyle = '#3f2f20'; g.lineWidth = 4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(x + a * q, y + b * q); g.lineTo(X + a * q * 0.9, Y + b * q * 0.9); g.stroke(); }
+  g.strokeStyle = l > 2 ? '#2b3335' : l > 1 ? '#4a3a2a' : '#3f2f20'; g.lineWidth = 3 + l; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(x + a * q, y + b * q); g.lineTo(X + a * q * 0.9, Y + b * q * 0.9); g.stroke(); }
   g.lineWidth = 2; g.beginPath(); g.moveTo(x - q, y + q); g.lineTo(X + q * 0.9, Y + q * 0.9); g.moveTo(x + q, y + q); g.lineTo(X - q * 0.9, Y + q * 0.9); g.stroke();
-  g.fillStyle = l > 2 ? '#4a5452' : '#5a3f29'; g.fillRect(X - q, Y - q, q * 2, q * 2); g.fillStyle = l > 2 ? '#74807b' : '#866847'; for (let i = 0; i < 5; i++) g.fillRect(X - q, Y - q + i * q * 0.4, q * 2, q * 0.32);
-  g.save(); g.translate(X, Y); g.rotate(S.towerAim ?? -Math.PI / 2); harpoonArt(g, 1.25 + l * 0.12); g.restore();
+  g.save(); g.translate(X, Y); turret(g, l, S.towerAim ?? -Math.PI / 2, armed(S), S.men, armed(S) ? Math.max(0, S.tower * 2) : 0); g.restore();
 }

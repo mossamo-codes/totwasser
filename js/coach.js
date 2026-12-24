@@ -3,7 +3,7 @@ import * as G from './game.js';
 import { tr } from './lang.js';
 
 const $ = id => document.getElementById(id), TILE = 36;
-const step = S => S.story.step, sea = c => !c.screen && !c.S.in && !c.S.salv && !c.S.unl, calm = c => !c.screen && c.S.in && !G.threat(c.S, 130);
+const step = S => S.story.step, sea = c => !c.screen && !c.S.in && !c.S.salv && !c.S.unl, calm = c => !c.screen && c.S.in && c.S.in.i !== G.MALL && !G.threat(c.S, 130);
 // Nächste ungeöffnete Kiste im Haus
 export function box(S) {
   const P = G.planOf(S), open = G.floorOf(S).open; let best = null, bd = 1e9;
@@ -24,7 +24,7 @@ const LESSONS = [
   { id: 'balken', when: c => sea(c) && c.S.tut.zeit, at: '.bars', gap: 5, title: 'Rumpf und Tank', text: 'Der rote Balken ist dein Boot, der gelbe dein Sprit. Tanken kannst du am Hafen. Reparieren geht, sobald dort ein Kran steht.' },
   { id: 'karte', when: c => sea(c) && c.S.tut.balken, at: '#map', gap: 5, tap: 'karte', title: 'Die Karte', text: 'Tippe sie an, dann wird sie groß. Orange Punkte sind Häuser mit Zombies.' },
   { id: 'rein', when: c => sea(c) && c.label === tr('Reingehen') && ['haus', 'technik'].includes(step(c.S)), at: '#act', tap: 'act', title: 'Ein Haus', text: 'Drinnen liegt Technik, aber da ist auch jemand. Tippe auf „Reingehen“.' },
-  { id: 'leben', when: c => !c.screen && c.S.in, at: '#lifebox', title: 'Drinnen zählt dein Leben', text: 'Wird der Balken knapp, lauf zurück zur Tür. Am Hafen wirst du wieder ganz gesund.' },
+  { id: 'leben', when: c => !c.screen && c.S.in && c.S.in.i !== G.MALL, at: '#lifebox', title: 'Drinnen zählt dein Leben', text: 'Wird der Balken knapp, lauf zurück zur Tür. Am Hafen wirst du wieder ganz gesund.' },
   { id: 'rot', when: c => !c.screen && c.S.in && c.windup(), at: c => c.spot(c.windup(), 46), title: 'Weg da!', text: 'Leuchtet ein Zombie rot auf, schlägt er gleich zu. Geh einen Schritt zurück und schlag danach zu.' },
   { id: 'kampf', when: c => !c.screen && c.label === tr('Zuschlagen') && G.threat(c.S, 150), at: '#act', title: 'Wehr dich', text: 'Mit der gelben Taste schlägst du zu. Gedrückt halten schlägt immer weiter.' },
   { id: 'kiste', when: c => calm(c) && step(c.S) === 'technik' && box(c.S) && c.spot(box(c.S), 40), at: c => c.spot(box(c.S), 40), gap: 1, title: 'Was glitzert, ist Beute', text: 'Stell dich vor die Kiste und bleib stehen. Dann durchsuchst du sie.' },
@@ -35,6 +35,8 @@ const LESSONS = [
   { id: 'anlegen', when: c => sea(c) && step(c.S) === 'funk' && c.label === tr('Anlegen'), at: '#act', tap: 'act', title: 'Geschafft', text: 'Die Technik liegt im Lager. Tippe auf „Anlegen“.' },
   { id: 'funk', when: c => c.screen === 'dock' && step(c.S) === 'funk', at: '#quest button', tap: 'radio', title: 'Das Funkgerät', text: 'Du hast alles, was du brauchst. Repariere es.' },
   { id: 'ausbau', when: c => c.screen === 'dock' && G.radioOn(c.S), at: '#tabs', title: 'Hier baust du aus', text: 'Boot, Hafen und Ausrüstung. Die gelbe Zahl zeigt, wie viel du dir gerade leisten kannst. Zuerst lohnt sich der Kran unter „Hafen“.' },
+  { id: 'kaufhaus', when: c => !c.screen && c.S.in?.i === G.MALL && c.label === tr('Reden'), at: '#act', tap: 'act', title: 'Reden', text: 'Hier greift dich niemand an. Tippe auf „Reden“, um jemanden anzusprechen.' },
+  { id: 'retten', when: c => !c.screen && c.S.in && c.S.in.i !== G.MALL && c.label === tr('Mitnehmen'), at: '#act', tap: 'act', title: 'Jemand lebt!', text: 'Tippe auf „Mitnehmen“. Wen du rettest, der läuft dir bis zum Schiff nach.' },
   { id: 'abend', when: c => sea(c) && step(c.S) === 'warten' && c.S.t < G.EVENING, at: '.top', title: 'Bis acht Uhr', text: 'Um 20 Uhr hörst du wieder Funk. Sammle bis dahin Holz und Schrott für den Kran und sei rechtzeitig zurück.' },
 ];
 

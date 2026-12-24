@@ -1,5 +1,6 @@
 // Tote Seeschlangen: verwest, aufgerissen, mit blanken Rippen und Schädel. R ist der Renderer, q die Schlange.
 import { serpent } from './sea.js';
+import { drawShark, sharkGlow } from './deep-render.js';
 import { blob, poly } from './paint.js';
 
 // Haut im Schatten, Haut im Licht, rohes Fleisch, Flosse, Schimmer nachts
@@ -12,6 +13,7 @@ export const skin = q => SKIN[q.kind] ?? SKIN.beisser;
 const no = () => 0;
 
 export function drawSerpent(R, q, T) {
+  if (q.kind === 'hai') { drawShark(R, q, T); return; }
   const g = R.g, K = serpent(q), C = skin(q), s = K.size, pts = [[q.x, q.y], ...q.trail], n = pts.length, ph = q.turn * 2;
   const sac = q.kind === 'spucker' ? (q.mode === 'aim' ? 1.5 + Math.sin(T * 22) * 0.12 : 1.05 + Math.sin(T * 2.2) * 0.07) : 0;
   const w = i => s * (i < 2 ? 11 : 14.5 * (1 - i / n) + 2.4) * (1 + Math.sin(T * 4 - i * 0.9) * 0.07) * (i % 5 === 3 && i > 3 ? 0.78 : 1); // an kahlen Stellen dünner
@@ -57,6 +59,7 @@ export function drawSerpent(R, q, T) {
 }
 // Augen, Kehlsack und Rücken glimmen auch außerhalb des Lichts
 export function serpentGlow(R, q, T) {
+  if (q.kind === 'hai') { sharkGlow(R, q); return; }
   const g = R.g, K = serpent(q), C = skin(q), c = Math.cos(q.a), k = Math.sin(q.a), hot = q.mode === 'aim' || q.mode === 'charge', s = K.size;
   g.fillStyle = C.shine; q.trail.forEach(([x, y], i) => { if (i % 2) return; g.globalAlpha = 0.28 * (1 - i / 16); blob(g, x, y, (6 - i * 0.28) * s, (4 - i * 0.18) * s, 6, no, 0, q.a); g.fill(); }); g.globalAlpha = 1;
   if (q.kind === 'spucker') { const p = hot ? 0.38 : 0.16; R.glow(q.x - c * 11, q.y - k * 11, hot ? 66 : 38, '190,230,70', p); }

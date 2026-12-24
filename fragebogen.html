@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Totwasser Fragebogen</title>
+<meta name="claude:search" content="Kurzer Fragebogen auf Deutsch und Englisch für alle, die das Handyspiel Totwasser ausprobiert haben. Man tippt Antworten an, schreibt auf Wunsch etwas dazu und schickt alles als Nachricht zurück. Düsterer, kantig gemalter Look wie im Spiel. Playtest-Feedback, Umfrage, survey, playtest questionnaire.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1a2b">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/fragebogen.css">
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a2b"/><stop offset="1" stop-color="#2f625f"/></linearGradient>
+      <linearGradient id="wasser" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28565a"/><stop offset="1" stop-color="#14272c"/></linearGradient>
+      <linearGradient id="licht" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffeeb0" stop-opacity=".75"/><stop offset="1" stop-color="#ffeeb0" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path fill="url(#himmel)" d="M0 0h800v300H0z"/>
+    <path fill="#dfe9e4" d="m598 58 22-10 24 7 12 21-7 24-22 11-24-8-11-22z"/><path fill="#a9bdbb" d="m644 55 12 21-7 24-22 11-24-8 30-14z"/>
+    <path fill="#25504f" d="M0 214l38-6v-30l44-8v34l40 4v-52l58-10 8 60 60 6v-38l50 4v36l70 4v-60l46-12 6 76 74-4v-34l52-8v46l66 2v-58l62 8v50l72-6v-28l54 6v88H0z"/>
+    <path fill="#17363a" d="M0 170l70-22 62 20v132H0z"/><path fill="#0f282d" d="m70 148 62 20v132H84z"/><path fill="#0b1c21" d="M16 196h22v26H16zm36 0h20v26H52zM16 240h22v26H16zm84-40h18v24h-18z"/><path fill="#e3bd55" d="M52 240h20v26H52z"/>
+    <path fill="#17363a" d="m652 176 84-32 64 18v140H652z"/><path fill="#0f282d" d="m736 144 64 18v140h-70z"/><path fill="#0b1c21" d="M668 200h22v28h-22zm36-6h20v28h-20zm-36 54h22v28h-22zm86-50h22v28h-22z"/>
+    <path fill="url(#wasser)" d="M0 284l90-5 120 6 130-6 140 5 130-6 190 6v136H0z"/>
+    <path fill="url(#licht)" d="M352 236 90 268v64l262-82z"/>
+    <path fill="#0b1c21" opacity=".45" d="m318 316 210-2 40 12-60 12-150 2-60-12z"/>
+    <path fill="#7d2f22" d="M314 268h236l-26 52H350z"/><path fill="#b84d33" d="M314 268h236L346 304z"/><path fill="#d8cda9" d="M308 260h246v9H312z"/>
+    <path fill="#a99f80" d="M408 200h92v60h-92z"/><path fill="#d8cda9" d="M408 200h92l-78 60h-14z"/><path fill="#7a2a1c" d="M400 190h108v11H400z"/><path fill="#ffd98c" d="M418 212h28v24h-28z"/><path fill="#28434a" d="M458 212h30v24h-30z"/>
+    <path fill="#3a4240" d="M462 120h5v70h-5zM350 238h22v24h-22z"/><path fill="#ffeeb0" d="M344 232h12v20h-12z"/><path fill="#a8432c" d="m467 122 34 9-34 12z"/>
+    <path fill="none" stroke="#d9653f" stroke-width="4" d="m444 104 6 8m36-8-6 8m-15-20v10"/>
+    <path fill="#4f8b87" d="M40 326h90l12 5H54zm170 34h120l14 5H226zm360-24h110l10 5H584zm-90 48h130l12 5H494zM60 390h80l8 5H70z"/>
+    <path fill="#3a6a68" d="m596 372 14-34 26-14 22 12 8 36-18-4-6-18-14 4-8 22zm92 2 10-22 18-6 14 28z"/><path fill="#7fae9e" d="m610 338 26-14 22 12-24 2-18 14z"/><path fill="#e2632f" d="M640 330h7v6h-7z"/>
+    <path fill="#14272c" d="M0 408l200-5 180 7 220-7 200 6v11H0z"/>
+  </svg>
+  <div class="langs" role="group" aria-label="Sprache / Language"><button type="button" data-l="de" lang="de">Deutsch</button><button type="button" data-l="en" lang="en">English</button></div>
+  <div class="kopf"><h1 id="titel"></h1><p id="intro"></p></div>
+</header>
+<main>
+  <form id="form"></form>
+  <section id="senden">
+    <h2 id="stitel"></h2>
+    <p id="stext"></p>
+    <pre id="vorschau"></pre>
+    <div class="btns">
+      <button type="button" class="main" id="teilen" hidden></button>
+      <a class="main" id="whatsapp" target="_blank" rel="noopener"></a>
+      <button type="button" id="kopieren"></button>
+    </div>
+    <p id="status" role="status"></p>
+    <button type="button" id="leeren"></button>
+  </section>
+</main>
+<script type="module" src="js/fragebogen.js"></script>
+</body>
+</html>
