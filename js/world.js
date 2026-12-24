@@ -19,7 +19,7 @@ export function rng(seed) {
 // F = ein Haus, V = zwei nebeneinander, S = zwei übereinander, C = Kirche,
 // H = Krankenhaus, P = Park (befahrbar), . = offenes Wasser
 const PLAN = ['HFVPF', 'VFCSF', 'FPFVF', 'SFVFP', 'FV.FS'];
-const CW = 440, CH = 420, X0 = 140, Y0 = 130;
+export const CW = 440, CH = 420, X0 = 140, Y0 = 130;
 
 export const buildings = [], parks = [], spots = [];
 // Der Kai ist ebenfalls fest, wird aber eigens gezeichnet.

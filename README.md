@@ -1,6 +1,8 @@
 # Totwasser
 
-Alpha 2 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser.
+Alpha 3 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser. Und auf Kanal 16 meldet sich eine Kinderstimme.
+
+Spielbar auf Deutsch und Englisch. A survival game for your phone, playable in English and German.
 
 **Spielen:** https://mossamo-codes.github.io/totwasser/
 

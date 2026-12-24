@@ -1,11 +1,14 @@
 // Zeichnet die Welt auf ein Canvas. Stil: kantige, matte Farbflächen wie mit dem Spachtel gemalt.
+import { tr } from './lang.js';
 import { world, W, H, HARBOR, buildings, parks, pier, solids, ray, rng } from './world.js';
 import { KRAKEN } from './sea.js';
-import { dark, lamp, DAY, genOn, speedOf, boatSize, lightR, zoneR, cleaned } from './game.js';
+import { dark, lamp, DAY, genOn, speedOf, lightR, zoneR, cleaned } from './game.js';
 
 import { TAU, clamp, lerp, mix, canvas, blob, slab, poly } from './paint.js';
 import { drawHouse, item } from './house-render.js';
 import { harbour, heights, CARGO_COLORS } from './dock-render.js';
+import { drawBoat } from './boat-art.js';
+import { SHAPE, TURRETS, stage } from './ship.js';
 import { drawSerpent, serpentGlow, globs } from './sea-render.js';
 
 /* ---------- vorgezeichnete Teile ---------- */
@@ -287,41 +290,6 @@ const treeArt = () => [1, 2, 3].map(s => {
   return c;
 });
 
-function boatArt(up) {
-  const c = canvas(400, 300), g = c.getContext('2d'), r = rng(5);
-  g.scale(5, 5); g.translate(38, 30);
-  g.fillStyle = '#7d2f22'; poly(g, [[-25, -10], [-20, -13], [8, -13], [20, -8], [29, 0], [20, 8], [8, 13], [-20, 13], [-25, 10]]); g.fill();
-  g.fillStyle = '#a8432c'; poly(g, [[-25, -10], [-20, -13], [8, -13], [20, -8], [29, 0], [-25, 0]]); g.fill();
-  for (let i = 0; i < up.rumpf * 2; i++) { // Panzerplatten
-    const x = -20 + i * 5; g.fillStyle = '#7f8783'; g.fillRect(x, -14.6, 4.4, 4); g.fillRect(x, 10.6, 4.4, 4);
-    g.fillStyle = '#4c5553'; g.fillRect(x, 12.4, 4.4, 2.2);
-  }
-  g.fillStyle = '#b58a5a'; poly(g, [[-22, -8], [-19, -10], [7, -10], [18, -6], [24, 0], [18, 6], [7, 10], [-19, 10], [-22, 8]]); g.fill();
-  g.fillStyle = '#94693f'; for (let y = -7; y < 9; y += 3.4) g.fillRect(-21, y, 40 - Math.abs(y) * 0.9, 0.8);
-  for (let k = 0; k < 70; k++) { g.fillStyle = r() < 0.6 ? 'rgba(52,30,14,.4)' : 'rgba(255,226,170,.3)'; g.fillRect(-20 + r() * 32, -8.6 + r() * 17, 1.5 + r() * 5, 0.28); } // Maserung
-  for (let k = 0; k < 26; k++) { const x = -22 + r() * 34, s = r() < 0.5 ? -1 : 1; g.fillStyle = r() < 0.5 ? 'rgba(40,12,8,.45)' : 'rgba(240,190,150,.35)'; g.fillRect(x, s * (10.6 + r() * 1.9), 1 + r() * 3, 0.4); } // Kratzer im Lack
-  g.strokeStyle = '#d8a070'; g.lineWidth = 0.9; poly(g, [[-24.4, -9.6], [-19.8, -12.4], [8, -12.4], [19.6, -7.4], [28, 0]]); g.beginPath(); g.moveTo(-24.4, -9.6); for (const q of [[-19.8, -12.4], [8, -12.4], [19.6, -7.4], [28, 0]]) g.lineTo(...q); g.stroke(); // Lichtkante
-  for (const [x, y] of [[-14, -13.4], [-3, -13.8], [-14, 13.4], [-3, 13.8]]) { g.fillStyle = '#20282a'; blob(g, x, y, 2.6, 2, 8, r, 0); g.fill(); g.fillStyle = '#59625f'; blob(g, x - 0.4, y - 0.4, 1.2, 0.9, 6, r, 0); g.fill(); } // Fender aus Reifen
-  g.strokeStyle = '#e8dcb4'; g.lineWidth = 0.8; g.beginPath(); g.arc(14.2, 4.4, 1.7, 0, TAU); g.stroke(); // Tau
-  g.fillStyle = 'rgba(40,24,18,.45)'; g.fillRect(-2, -5, 15, 13); // Kajüte
-  g.fillStyle = '#d8cda9'; g.fillRect(-4, -7, 15, 13);
-  g.fillStyle = '#efe6c4'; poly(g, [[-4, -7], [11, -7], [-4, 4]]); g.fill();
-  g.fillStyle = '#28434a'; g.fillRect(9, -5.5, 3, 10); g.fillStyle = '#6b9a9a'; g.fillRect(9, -5.5, 3, 3);
-  g.fillStyle = '#a8432c'; g.fillRect(-1, -3, 6, 6); g.fillStyle = '#7d2f22'; g.fillRect(2, 0, 3, 3);
-  g.strokeStyle = '#4a3b2c'; g.lineWidth = 0.7; g.strokeRect(-4, -7, 15, 13);
-  g.fillStyle = '#c9b98c'; g.fillRect(-4, 4, 15, 2);
-  for (let i = 0; i <= up.motor; i++) { // Außenborder
-    const y = up.motor ? -8 + (16 / up.motor) * i : 0;
-    g.fillStyle = '#2f3636'; g.fillRect(-31, y - 2.4, 8, 4.8); g.fillStyle = '#5a6462'; g.fillRect(-31, y - 2.4, 5, 2);
-  }
-  if (up.ramme) { const q = 4 + up.ramme * 2.4; g.fillStyle = '#2f3a3c'; poly(g, [[14, -8 - up.ramme], [24, -5], [29 + q, 0], [24, 5], [14, 8 + up.ramme], [21, 0]]); g.fill(); g.fillStyle = '#98a39c'; poly(g, [[14, -8 - up.ramme], [24, -5], [29 + q, 0], [21, -1]]); g.fill(); g.fillStyle = '#7a2a1c'; g.fillRect(26, -0.8, q, 1.4); } // Rammsporn
-  for (let i = 0; i < (up.tank | 0); i++) { g.fillStyle = '#7a2a1c'; g.fillRect(-23, -8.5 + i * 6, 5, 5); g.fillStyle = '#c9502f'; g.fillRect(-23, -8.5 + i * 6, 5, 2); }
-  if (up.harpune) { g.fillStyle = '#3a4240'; blob(g, 6, 0, 5, 5, 8, r, 0); g.fill(); }
-  const L = 2.2 + up.licht * 0.9;
-  g.fillStyle = '#4a4130'; blob(g, 17, 0, L + 1.6, L + 1.6, 7, r, 0); g.fill();
-  g.fillStyle = '#ffeeb0'; blob(g, 17.6, 0, L, L, 7, r, 0); g.fill();
-  return c;
-}
 function banditArt() {
   const c = canvas(280, 200), g = c.getContext('2d'), r = rng(66);
   g.scale(4, 4); g.translate(33, 25);
@@ -345,7 +313,7 @@ export class Renderer {
     this.w1 = waves(1, '#8fb5a6'); this.w2 = waves(2, '#122d33'); this.trees = treeArt(); this.deep = depth(); this.mist = mistArt(); this.banditImg = banditArt(); this.bolts = [];
     this.gulls = [0, 1, 2, 3].map(i => ({ o: i * 1.7, r: 130 + i * 60, s: 0.16 + i * 0.03 }));
     this.parts = []; this.texts = []; this.rings = []; this.wake = []; this.wakeT = 0;
-    this.fly = []; this.shake = 0; this.time = 0; this.boatKey = '';
+    this.fly = []; this.shake = 0; this.time = 0;
     this.cam = { x: HARBOR.x, y: HARBOR.y - 60 };
     this.resize();
   }
@@ -587,19 +555,12 @@ export class Renderer {
     this.bolts = this.bolts.filter(q => q.t < 0.24); g.globalAlpha = 1;
   }
 
-  gunArt(s) {
-    const g = this.g; g.scale(s, s);
-    g.fillStyle = '#23292b'; g.fillRect(-4, -3, 10, 6); g.fillStyle = '#6f7b79'; g.fillRect(-4, -3, 10, 2.4);
-    g.strokeStyle = '#c9b98c'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(3, -8); g.lineTo(8, 0); g.lineTo(3, 8); g.stroke();
-    g.fillStyle = '#e8dcb4'; poly(g, [[4, -0.8], [13, -0.8], [13, -2.4], [18, 0], [13, 2.4], [13, 0.8], [4, 0.8]]); g.fill();
-  }
-
   wakes(S, dt) {
     const g = this.g, b = S.boat, sp = speedOf(b);
     if (sp > 18 && S.mode === 'play' && (this.wakeT += dt) > 0.05) {
       this.wakeT = 0;
-      const c = Math.cos(b.a), s = Math.sin(b.a);
-      for (const q of [-1, 1]) this.wake.push({ x: b.x - c * 22 - s * 9 * q, y: b.y - s * 22 + c * 9 * q, a: b.a, s: q, t: 0, k: Math.min(1, sp / 140) });
+      const c = Math.cos(b.a), s = Math.sin(b.a), E = -SHAPE[stage(S)].e - 3;
+      for (const q of [-1, 1]) this.wake.push({ x: b.x - c * E - s * 9 * q, y: b.y - s * E + c * 9 * q, a: b.a, s: q, t: 0, k: Math.min(1, sp / 140) });
     }
     g.fillStyle = '#d5e2cf';
     for (const q of this.wake) {
@@ -727,21 +688,13 @@ export class Renderer {
     const done = Object.values(u.got).reduce((a, b) => a + b, 0), per = clamp(2.4 / u.n, 0.1, 0.3), p = clamp((done + clamp(u.t / per, 0, 1)) / u.n, 0, 1), w = 104, x = S.boat.x - w / 2, y = S.boat.y - 62;
     g.fillStyle = 'rgba(12,24,28,.88)'; poly(g, [[x - 7, y - 21], [x + w + 6, y - 23], [x + w + 8, y + 18], [x - 6, y + 17]]); g.fill();
     g.fillStyle = '#0a1518'; g.fillRect(x, y, w, 10); g.fillStyle = '#e3bd55'; g.fillRect(x, y, w * p, 10); g.fillStyle = '#f7dd8f'; g.fillRect(x, y, w * p, 3);
-    g.font = '800 14px "Alegreya Sans", sans-serif'; g.fillStyle = '#f1e6c2'; g.textAlign = 'left'; g.fillText('Ausladen', x, y - 6); g.textAlign = 'right'; g.fillText(`${done}/${u.n}`, x + w, y - 6);
+    g.font = '800 14px "Alegreya Sans", sans-serif'; g.fillStyle = '#f1e6c2'; g.textAlign = 'left'; g.fillText(tr('Ausladen'), x, y - 6); g.textAlign = 'right'; g.fillText(`${done}/${u.n}`, x + w, y - 6);
   }
 
   boat(S, T) {
-    const g = this.g, b = S.boat, key = [S.up.motor, S.up.rumpf, S.up.licht, S.up.harpune, S.up.tank, S.up.ramme].join();
-    if (key !== this.boatKey) { this.boatKey = key; this.boatImg = boatArt(S.up); }
-    g.save(); g.translate(b.x, b.y); g.rotate(b.a);
-    const s = boatSize(S) * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
-    g.fillStyle = 'rgba(8,22,26,.42)'; poly(g, [[-26, -8], [22, -4], [30, 5], [16, 18], [-22, 18]]); g.fill();
-    g.drawImage(this.boatImg, -38, -30, 80, 60);
-    S.cargo.slice(0, 25).forEach((c, i) => {
-      const x = -21.5 + Math.floor(i / 5) * 4.2, y = -9 + (i % 5) * 3.7;
-      g.fillStyle = CARGO_COLORS[c][0]; g.fillRect(x, y, 3.6, 3.4); g.fillStyle = CARGO_COLORS[c][1]; g.fillRect(x, y, 3.6, 1.7);
-    });
-    { g.translate(6, 0); g.rotate((b.aim ?? b.a) - b.a); this.gunArt(0.62 + S.up.harpune * 0.06); }
+    const g = this.g, b = S.boat; g.save(); g.translate(b.x, b.y); g.rotate(b.a);
+    const s = SHAPE[stage(S)].s * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
+    drawBoat(g, S.up, { aim: (b.aim ?? b.a) - b.a, guns: S.guns, aims: S.guns.map((n, i) => S.gunAim[i] == null ? undefined : S.gunAim[i] - b.a), kicks: S.guns.map((n, i) => n ? (S.gunCool[i] - TURRETS[n].wait) * 6 + 1 : 0), time: T, cargo: S.cargo.map(c => CARGO_COLORS[c]) });
     g.restore();
     if (S.slime > 0) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = 5 + k * 2.6; g.globalAlpha = Math.min(0.85, S.slime); g.fillStyle = k % 2 ? '#8fa838' : '#b9d24a'; blob(g, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.8 + Math.sin(T * 5 + k), 7 - k * 0.5, 5.5 - k * 0.4, 9, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     if (b.hp < 45 && Math.random() < 0.12) this.burst(b.x, b.y, 1, ['#3a4242'], 14, 7, 1.4);

@@ -68,6 +68,7 @@ const STEEL = ['#8d9994', '#a9b4ac', '#c9d2c6', '#e8dcb4'];
 // Farbstufen: Klinge, Schneide, Schatten, Griff
 const HUES = [null, ['#63a94e', '#d6f5c4', '#2c5a24', '#5a4a2a'], ['#5fb2f5', '#e2f4ff', '#1c4f86', '#2b3f55'], ['#a56be0', '#efdcff', '#4d2480', '#3b2c4a'], ['#f0902e', '#ffe7c0', '#8a3f0c', '#4a2c1a'], ['#a9ecff', '#ffffff', '#4f93ad', '#3a5560']];
 const weaponArt = (k, sharp, tier) => part(['w', k, sharp, tier | 0].join('-'), 72, 30, (g, r) => { // Griff bei 0, zeigt nach rechts
+  if (k === 'faust') return;
   const hue = HUES[tier | 0], steel = hue?.[0] ?? STEEL[sharp], edge = hue?.[1] ?? '#f4f6ea', dark = hue?.[2] ?? '#3d4845', wood = hue?.[3] ?? '#8a6039', form = (c, pts, o) => solid(g, r, () => poly(g, pts), c, { R: 16, grain: 12, x: 10, ...o });
   if (k === 'messer') { form(wood, [[-3, -1.8], [6, -2], [6, 2], [-3, 1.8]]); form(dark, [[6, -3.2], [8, -3.2], [8, 3.2], [6, 3.2]]); form(steel, [[8, -2.3], [18, -2], [23, 1.2], [8, 2.2]]); line(g, edge, 0.8, [[8.5, 1.7], [16, 1.6], [22, 1]]); for (const x of [0, 3]) { g.fillStyle = '#d8b25a'; g.fillRect(x, -0.5, 1, 1); } }
   else if (k === 'brechstange') { form('#5b6967', [[-3, -1.4], [24, -1.4], [29, -6.5], [31.5, -4.4], [26, 1.4], [-3, 1.4]]); line(g, '#b9c6bf', 0.7, [[-2, -0.6], [24.4, -0.6], [29.4, -5.4]]); line(g, '#a8432c', 2.4, [[2, 0], [9, 0]]); }

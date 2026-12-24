@@ -1,7 +1,9 @@
 // Der Hafen im Bild: Kai, Pontons, Stockwerke und alle Gebäude darauf. R ist der Renderer.
+import { tr } from './lang.js';
+import { harpoonArt } from './boat-art.js';
 import { HARBOR, pier, world, rng } from './world.js';
 import { BUILD, raftRect, sites, siteOf } from './harbour.js';
-import { dark, genOn } from './game.js';
+import { dark, genOn, radioOn } from './game.js';
 import { TAU, clamp, blob, slab, poly } from './paint.js';
 
 export const CARGO_COLORS = { holz: ['#7f5a34', '#b1824c'], schrott: ['#5a6462', '#98a39c'], technik: ['#2f6b5c', '#7fcfae'], kanister: ['#9c3524', '#d9653f'] };
@@ -104,12 +106,17 @@ export function harbour(R, S, T) {
     for (let y = 0; y < 62; y += 9) { g.fillStyle = y % 18 ? '#745638' : '#866847'; g.fillRect(x - 1, p.y - 62 + y, 26, 7.4); }
   }
   shed(g, 1098, 2606, 104, 76, '#a8513b', '#873c2b', '#4f2119', r); // Lagerhalle
-  g.fillStyle = '#2a1712'; g.fillRect(1114, 2652, 72, 20); g.fillStyle = '#e8dcb4'; g.font = '800 15px "Alegreya Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LAGER', 1150, 2663); g.textBaseline = 'alphabetic';
+  g.fillStyle = '#2a1712'; g.fillRect(1114, 2652, 72, 20); g.fillStyle = '#e8dcb4'; g.font = '800 15px "Alegreya Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tr('LAGER'), 1150, 2663); g.textBaseline = 'alphabetic';
   Object.keys(CARGO_COLORS).forEach((k, row) => { // Vorrat stapelt sich sichtbar neben der Halle, eine Reihe je Material
     for (let n = 0; n < Math.min(8, S.store[k]); n++) { const x = 1098 + n * 13, y = 2694 + row * 14; g.fillStyle = 'rgba(10,18,20,.4)'; g.fillRect(x + 2, y + 2, 11, 11); g.fillStyle = CARGO_COLORS[k][0]; g.fillRect(x, y, 11, 11); g.fillStyle = CARGO_COLORS[k][1]; poly(g, [[x, y], [x + 11, y], [x, y + 9]]); g.fill(); }
   });
   for (const [x, y, c] of [[1092, 2582, '#8f6c22'], [1106, 2574, '#7a2a1c'], [1112, 2590, '#4f6a63']]) barrel(g, x, y, c, 9);
   if (!(S.extra | 0)) { g.strokeStyle = 'rgba(180,185,150,.45)'; g.lineWidth = 1; for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(1222 + k * 6, 2640); g.lineTo(1216 + k * 6, 2690); g.stroke(); g.beginPath(); g.moveTo(1218, 2642 + k * 6.6); g.lineTo(1268, 2642 + k * 6.6); g.stroke(); } } // Netze
+  { // Funkgerät mit Antenne. Repariert blinkt oben ein Licht
+    const on = radioOn(S), x = 1286, y = 2588; box(g, x - 14, y - 8, 30, 18, '#5f452c', '#7f6040', 4); box(g, x - 9, y - 6, 20, 12, '#39473f', '#566a5b', 2); g.fillStyle = on ? '#ffd98c' : '#1a2220'; g.fillRect(x + 1, y - 3, 7, 4); g.fillStyle = '#18201d'; g.fillRect(x - 7, y - 3, 6, 6);
+    g.strokeStyle = 'rgba(8,16,18,.4)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + 9, y - 2); g.lineTo(x + 28, y + 14); g.stroke(); g.strokeStyle = '#a9b4ac'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x + 9, y - 4); g.lineTo(x + 22, y - 30); g.stroke(); const b = on && T % 1.6 < 0.5; g.fillStyle = b ? '#ff6a4a' : '#6a3428'; g.fillRect(x + 20, y - 33, 5, 5);
+    if (!on && Math.random() < 0.02) R.burst(x + pier.x - p.x, y - 6 + pier.y - p.y, 2, ['#ffd58a', '#fff3cf'], 40, 2, 0.35);
+  }
   if (S.hafen.trupp) { g.fillStyle = 'rgba(8,24,28,.4)'; g.fillRect(1366, 2510, 18, 44); g.fillStyle = '#3f5650'; poly(g, [[1362, 2550], [1362, 2514], [1371, 2498], [1380, 2514], [1380, 2550]]); g.fill(); g.fillStyle = '#745638'; poly(g, [[1365, 2547], [1365, 2516], [1371, 2505], [1377, 2516], [1377, 2547]]); g.fill(); g.fillStyle = '#b9ae8a'; g.fillRect(1364, 2522, 14, 4); g.fillRect(1364, 2536, 14, 4); } // Beiboot
   g.restore();
 
@@ -169,5 +176,5 @@ function tower(R, S, cx, cy, at) { // Wachturm, wächst mit der Stufe
   g.strokeStyle = '#3f2f20'; g.lineWidth = 4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(x + a * q, y + b * q); g.lineTo(X + a * q * 0.9, Y + b * q * 0.9); g.stroke(); }
   g.lineWidth = 2; g.beginPath(); g.moveTo(x - q, y + q); g.lineTo(X + q * 0.9, Y + q * 0.9); g.moveTo(x + q, y + q); g.lineTo(X - q * 0.9, Y + q * 0.9); g.stroke();
   g.fillStyle = l > 2 ? '#4a5452' : '#5a3f29'; g.fillRect(X - q, Y - q, q * 2, q * 2); g.fillStyle = l > 2 ? '#74807b' : '#866847'; for (let i = 0; i < 5; i++) g.fillRect(X - q, Y - q + i * q * 0.4, q * 2, q * 0.32);
-  g.save(); g.translate(X, Y); g.rotate(S.towerAim ?? -Math.PI / 2); R.gunArt(1.25 + l * 0.12); g.restore();
+  g.save(); g.translate(X, Y); g.rotate(S.towerAim ?? -Math.PI / 2); harpoonArt(g, 1.25 + l * 0.12); g.restore();
 }

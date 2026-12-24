@@ -1,6 +1,8 @@
 // Im Haus: Grundriss, Männchen, Zombies. Zustand liegt in S.in und ist reines JSON,
 // der Grundriss entsteht jedes Mal gleich aus Haus und Tag.
+import { PUNCH } from './ship.js';
 import { level } from './level.js';
+import { gift } from './story.js';
 import { ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier } from './arms.js';
 import { buildings, rng } from './world.js';
 import { GREENS } from './harbour.js';
@@ -194,7 +196,7 @@ function hurt(z, a, dmg, kick, ev) {
   ev.push({ k: 'whack', x: z.x, y: z.y, kind: z.kind });
 }
 export function attack(S, night, ev) {
-  const m = S.in, w = equipped(S); if (m.cool > 0) return;
+  const m = S.in; if (m.cool > 0) return; if (equipped(S).gun && S.ammo < 1) S.weapon = bestMelee(S); const w = equipped(S);
   if (w.gun) shoot(S, w, night, ev); else swing(S, w, night, ev);
 }
 function shoot(S, w, night, ev) {
@@ -204,7 +206,7 @@ function shoot(S, w, night, ev) {
   m.cool = w.wait; m.swing = 0; m.recoil = 0.09; m.search = null; S.ammo--;
   const a = m.a = Math.atan2(near.y - m.y, near.x - m.x);
   ev.push({ k: 'gun', x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: near.x, y2: near.y });
-  hurt(near, a, w.dmg * (night ? 0.8 : 1), 80, ev); wake(m, 330);
+  hurt(near, a, w.dmg * PUNCH[S.hafen.presse] * (night ? 0.8 : 1), 80, ev); wake(m, 330);
   if (S.ammo < 1) { S.weapon = bestMelee(S); ev.push({ k: 'empty', x: m.x, y: m.y }); }
 }
 function swing(S, w, night, ev) {
@@ -223,10 +225,11 @@ function swing(S, w, night, ev) {
 function pickup(S, room, items, ev) {
   const m = S.in, done = floorOf(S);
   done.drops = (done.drops ?? []).filter(q => {
-    if (q.hold) { if (Math.hypot(q.x - m.x, q.y - m.y) > 46) q.hold = 0; return true; } // liegen gelassen: erst nach dem Weggehen wieder anbieten
+    if (q.hold) { if (Math.hypot(q.x - m.x, q.y - m.y) > 46) q.hold = 0; return true; }
+    if (q.left && q.k in ARMS) { q.near = Math.hypot(q.x - m.x, q.y - m.y) < 26 ? (q.near | 0) + 1 : 0; if (q.near < 40) return true; } // liegen gelassene Waffen nur, wenn man darauf stehen bleibt // liegen gelassen: erst nach dem Weggehen wieder anbieten
     q.t = (q.t ?? 0) + 1; // erst kurz liegen lassen, damit man es sieht
     if (q.t < 14 || Math.hypot(q.x - m.x, q.y - m.y) > 34) return true;
-    if (q.k in ARMS || q.k === 'tasche') { if (S.look || threat(S, 90)) return true; S.look = { from: 'drop', x: q.x, y: q.y, items: [{ k: q.k, n: 1, tier: itemTier(q) }], got: [] }; return false; } // das Spiel hält an
+    if (q.k in ARMS || q.k === 'tasche') { if (S.look || threat(S, 90)) return true; S.look = { from: 'drop', x: q.x, y: q.y, items: [{ k: q.k, n: 1, tier: itemTier(q), used: q.used }], got: [] }; return false; } // das Spiel hält an
     if (q.k in items) { if (S.pack.length >= room) { m.full = true; return true; } S.pack.push(q.k); S.stats.found++; }
     else if (q.k === 'munition') S.ammo += q.n;
     else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
@@ -282,7 +285,7 @@ export function stepHouse(S, inp, dt, ev, { night, room, items }) {
     m.search.p += dt / (box.big ? 2.4 : 1.5);
     if (m.search.p >= 1) { // Deckel auf: das Spiel hält an, bis man sich etwas genommen hat. Der Rest bleibt für später liegen
       const rest = done.rest?.[box.id], x = (box.x + 0.5) * TILE, y = (box.y + 0.5) * TILE; m.search = null;
-      S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : box.big ? treasure(S, !!P.boss) : group(box.loot) };
+      S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : gift(S, box.big ? treasure(S, !!P.boss) : group(box.loot)) };
       if (box.big) { (done.rest ??= {})[box.id] = S.look.items; ev.push({ k: 'treasure', x, y }); }
     }
   } else m.search = null;

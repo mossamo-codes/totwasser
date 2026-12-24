@@ -75,7 +75,19 @@ const VOICES = {
   brocken: { moan: () => { voice(48 + R() * 12, 1.8, 0.8, { to: 0.7, open: 0.7, rasp: 0.7, shake: 4 }); tone(55, 40, 1.4, 0.2, 'sine'); }, groan: () => { voice(62, 1.4, 1.2, { to: 0.7, open: 0.85, rasp: 1.1, shake: 9 }); tone(70, 38, 1.2, 0.35, 'sine'); }, windup: () => voice(70, 0.6, 1, { to: 1.6, open: 0.8, rasp: 1, shake: 11 }), slain: () => { voice(66, 1.5, 1, { to: 0.4, open: 0.8 }); tone(70, 30, 0.6, 0.5, 'sine', 0.5); } },
   knaeuel: { moan: () => { voice(55, 2, 0.8, { to: 0.8, open: 0.75, shake: 5 }); voice(103, 1.5, 0.5, { to: 0.6, shake: 8, delay: 0.25 }); voice(171, 1.1, 0.35, { to: 0.5, open: 1.3, shake: 12, delay: 0.6 }); }, groan: () => { voice(58, 2, 1.2, { to: 0.7, open: 0.8, rasp: 1, shake: 9 }); voice(131, 1.7, 0.8, { to: 1.2, open: 1.2, rasp: 1, shake: 14 }); voice(214, 1.4, 0.6, { to: 0.5, open: 1.5, shake: 19, delay: 0.15 }); }, windup: () => { voice(75, 0.8, 1, { to: 2, open: 0.9, rasp: 1.2, shake: 14 }); voice(160, 0.7, 0.6, { to: 1.6, open: 1.3, shake: 21 }); }, slain: () => { for (const [f, d] of [[58, 0], [120, 0.3], [205, 0.7]]) voice(f, 2, 0.9, { to: 0.35, rasp: 1.2, delay: d }); hiss(1.4, 0.7, 300); } },
 };
+// Rauschen im Funk, durch einen schmalen Lautsprecher. words: dahinter spricht jemand, zu leise zum Verstehen
+function radio(dur, vol, words = 0) {
+  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf(2); s.loop = true; f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.8; vol *= loud;
+  g.gain.setValueAtTime(0.0001, t); for (let q = 0.05; q < dur - 0.4; q += 0.18) g.gain.linearRampToValueAtTime(vol * (0.45 + Math.random() * 0.55), t + q); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
+  if (!words) return; const band = ac.createBiquadFilter(), v = ac.createGain(); band.type = 'bandpass'; band.frequency.value = 1500; band.Q.value = 0.7; v.gain.value = 0.5 * loud; band.connect(v).connect(out);
+  for (let w = 0, at = t + 1.5; w < words; w++, at = t + 1.5 + w * 2.3) for (let k = 0, q = at; k < 5 + w % 2; k++) { // helle Silben, der Ton fällt zum Satzende
+    const l = 0.13 + Math.random() * 0.09, o = ac.createOscillator(), e = ac.createGain(), p = ac.createBiquadFilter(), h = 330 - k * 9 + Math.random() * 26; o.type = 'sawtooth'; o.frequency.setValueAtTime(h * 0.96, q); o.frequency.linearRampToValueAtTime(h * 1.06, q + l * 0.4); o.frequency.linearRampToValueAtTime(h * 0.94, q + l);
+    p.type = 'bandpass'; p.Q.value = 4; p.frequency.setValueAtTime(700 + Math.random() * 500, q); p.frequency.linearRampToValueAtTime(1100 + Math.random() * 1200, q + l); e.gain.setValueAtTime(0.0001, q); e.gain.linearRampToValueAtTime(0.5, q + 0.03); e.gain.linearRampToValueAtTime(0.0001, q + l); o.connect(p).connect(e).connect(band); o.start(q); o.stop(q + l + 0.02); q += l + 0.03 + Math.random() * 0.05;
+  }
+}
 const SOUND = {
+  rauschen: () => radio(4, 0.16), funk: () => { radio(8.6, 0.2, 3); for (const d of [3, 6.2]) { tone(523, 519, 1.8, 0.05, 'sine', d); tone(1318, 1310, 1, 0.018, 'sine', d); } }, kurz: () => { hiss(0.5, 0.7, 2600); for (const d of [0, 0.12, 0.3]) tone(900 - d * 900, 120, 0.09, 0.3, 'square', d); tone(82, 62, 3.4, 0.4, 'sine', 1.9); },
+  flut: () => { hiss(4.5, 0.5, 420); tone(52, 40, 4.5, 0.4, 'sine'); tone(110, 104, 3.6, 0.14, 'triangle', 0.8); }, welle: () => { hiss(2.6, 0.35, 520); for (const [f, d] of [[294, 0.6], [349, 1.7], [440, 2.8], [392, 4.1]]) tone(f, f, 1.9, 0.13, 'triangle', d); },
   spit: () => { hiss(0.22, 0.6, 1100); tone(420, 120, 0.18, 0.25, 'triangle'); }, splat: () => { hiss(0.16, 0.5, 600); gurgle(3, 0.2, 420); }, snap: () => hiss(0.12, 0.35, 1400),
   thud: () => { hiss(0.3, 0.9, 200); tone(80, 30, 0.45, 0.7, 'sine'); }, tear: () => { hiss(0.7, 0.9, 900); gurgle(8, 0.3, 200); voice(170, 1.2, 0.9, { to: 0.6, open: 1.4, rasp: 1.2, shake: 20 }); },
   stairs: () => { for (let i = 0; i < 5; i++) tone(120 + i * 9, 60, 0.09, 0.35, 'triangle', i * 0.16); hiss(0.7, 0.12, 380); }, floor: () => [330, 415, 494].forEach((f, i) => tone(f, f, 0.45, 0.16, 'triangle', i * 0.1)),
@@ -95,6 +107,7 @@ const SOUND = {
   dead: () => { tone(160, 38, 1.8, 0.4, 'sawtooth'); hiss(1.6, 0.4, 300); },
   raid: () => [0, 0.45, 0.9].forEach(d => { tone(233, 220, 0.4, 0.22, 'sawtooth', d); tone(155, 147, 0.4, 0.2, 'square', d); }),
   shot: () => { hiss(0.12, 0.45, 1500); tone(180, 60, 0.12, 0.25, 'square'); }, hit: () => { hiss(0.18, 0.5, 600); tone(130, 60, 0.18, 0.3); },
+  salve: () => { hiss(0.16, 0.5, 900); tone(150, 48, 0.17, 0.3, 'square'); },
   bolt: () => { tone(620, 210, 0.13, 0.13, 'sawtooth'); hiss(0.08, 0.2, 2600); }, steal: () => tone(260, 170, 0.22, 0.18, 'square'),
   sunk: () => { hiss(0.9, 0.7, 500); tone(140, 35, 0.8, 0.4, 'sawtooth'); }, raidend: () => [330, 440, 554].forEach((f, i) => tone(f, f, 0.4, 0.14, 'triangle', i * 0.12)),
   door: () => { hiss(0.25, 0.4, 420); tone(95, 60, 0.3, 0.25); }, swing: () => hiss(0.13, 0.3, 1900),
