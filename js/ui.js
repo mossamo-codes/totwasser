@@ -59,13 +59,15 @@ export function hud(S) {
   $('lass').hidden = S.salv?.g !== 'schloss'; $('act').hidden = !a; $('act').classList.toggle('hot', !!S.salv); set('actlabel', a);
   const hand = G.handGun(S), arm = $('arm');
   arm.hidden = S.in ? G.safe(S) : (!hand || S.salv?.g === 'schloss' || !(night || S.bandits.some(q => q.mode !== 'patrol' || Math.hypot(q.x - S.boat.x, q.y - S.boat.y) < 420) || S.sea.length));
-  if (!arm.hidden) {
+  if (arm.hidden) $('lade').hidden = true; else {
     const pic = '#i-' + (S.in ? S.weapon : 'harpune'); if ($('armpic').getAttribute('href') !== pic) $('armpic').setAttribute('href', pic);
     const tier = S.in ? G.tierOf(S) : 0; arm.dataset.tier = tier; arm.setAttribute('aria-label', S.in ? tr`${tr(NAME[S.weapon])}, ${tr(G.TIERS[tier].name)}, Waffe wechseln` : tr('Harpune abfeuern'));
     const gun = S.in && G.equipped(S).gun; const has = gun ? G.loaded(S) : 0, rest = gun ? Math.floor(S.ammo / G.uses(S.weapon)) - has : 0, txt = gun ? `${has}<i>/${G.clipMax(S)}</i><small>${tr`${rest} übrig`}</small>` : ''; if ($('ammo').dataset.t !== txt) { $('ammo').dataset.t = txt; $('ammo').innerHTML = txt; } $('lade').hidden = !gun || G.safe(S) || !!S.in.load || !rest || has >= G.clipMax(S); arm.classList.toggle('gun', !!gun); arm.classList.toggle('dry', !!gun && !S.in.load && G.loaded(S) < Math.min(3, G.clipMax(S)));
     const p = S.in ? (S.in.load ? S.in.load.t / S.in.load.of : 0) : G.reload(S); $('load').style.height = p * 100 + '%';
     arm.classList.toggle('ready', p >= 1); arm.classList.toggle('aim', !S.in && p >= 1 && G.inRange(S));
   }
+  const aid = $('hilfe'); aid.hidden = !S.in || G.safe(S) || !S.kits; // Erste Hilfe unter der Waffe, leuchtet, wenn es eng wird
+  if (!aid.hidden) { set('hilfen', S.kits + ''); aid.classList.toggle('low', G.weak(S)); aid.classList.toggle('off', S.life >= G.maxLife(S)); aid.setAttribute('aria-label', tr`Erste-Hilfe-Paket benutzen, noch ${S.kits}`); }
   document.body.classList.toggle('sea', !S.in); $('flag').toggleAttribute('hidden', !G.pirates(S));
   set('hint', hint(S)); const nr = G.STEPS.indexOf(S.story.step); $('hint').dataset.n = S.tut && !S.tut.off && nr < 7 && !S.salv ? tr`Schritt ${nr + 1} von 7` : ''; $('hint').hidden = !$('hint').textContent;
 }
@@ -75,6 +77,7 @@ function hint(S) {
   const night = G.isNight(S);
   if (G.haven(S.in?.i) && G.safe(S)) return S.in.i === G.ISLE ? isleHint(S) : mallHint(S);
   if (S.in) {
+    if (S.kits && G.weak(S)) return tr('Wenig Leben! Tippe unter der Waffe auf das Erste-Hilfe-Paket.');
     if (S.in.full) return tr('Rucksack voll. Bring ihn aufs Schiff oder tippe oben auf die Leiste und wirf etwas weg.');
     const q = G.floorOf(S), P = G.planOf(S), n = G.infected(S);
     if (S.houses[S.in.i].clear) return S.houses[S.in.i].fate === 'pilz' ? tr('Alles geholt. Die Pilze kommen zurück, geh nach draußen.') : S.houses[S.in.i].fate === 'meer' ? tr('Alles geholt. Sobald du draußen bist, versinkt das Haus im Meer.') : G.worth(S, S.in.i) > 25 ? tr`Alles geholt. Draußen bröckelt das Haus auf ${G.worth(S, S.in.i) - 25} %.` : tr('Alles geholt. Sobald du draußen bist, stürzt das Haus ein.');
@@ -112,6 +115,8 @@ function hint(S) {
   if (S.sea.some(q => q.kind === 'spucker' && q.mode === 'aim')) return tr('Sie würgt etwas hoch. Fahr quer zu ihr weg!');
   if (S.sea.some(q => q.kind === 'hai') && S.stats.sharks < 2) return S.sea.some(q => q.mode === 'aim' || q.mode === 'charge') ? tr('Der Hai schießt heran! Dreh scharf ab oder schieß.') : tr('Eine Flosse kreist um dich. Licht hilft hier nicht.');
   if (S.sea.length && S.day <= 2) return S.sea.some(q => q.mode === 'aim') ? tr('Sie greift an! Harpune oder ausweichen!') : tr('Eine tote Seeschlange. Halte sie im Scheinwerfer und schieß mit der Harpune.');
+  if (S.town.step === 'ende' && S.boat.x > W.world.city && S.up.harpune < 2) return tr('Hier jagen Haie. Ohne stärkere Harpune und dickeren Rumpf wird es bis zur Insel gefährlich.');
+  if (S.town.step === 'ende' && G.nearDoor(S) !== G.ISLE && (S.guard?.list ?? []).some(q => Math.hypot(q.x - S.boat.x, q.y - S.boat.y) < 620)) return tr('Haie kreisen um die Insel. Warte, bis eine Flosse vorbei ist, und fahr dann zum Steg.');
   const door = G.nearDoor(S), size = W.buildings[door]?.size;
   const home = S.story.step === 'heim'; // dann zählt nur noch der Weg zum Hafen
   if (door === G.MALL) return S.aboard ? tr('Bring die Geretteten hinein.') : ''; if (door === G.ISLE) return S.town.step === 'ende' ? tr('Kehrwieder! Hier wohnen Leute. Frag nach Mila und Kim.') : '';
@@ -183,7 +188,7 @@ export function market(S, msg = '') {
   $('geld').innerHTML = `${icon('muenzen')}<b>${S.money}</b> ${tr('Münzen')}`;
   $('ladenmsg').textContent = msg || (l.some(q => q.k in G.ARMS) ? tr('Heute habe ich etwas Besonderes für dich.') : tr('Heute nur Teile. Waffen bekomme ich nicht jeden Tag.'));
   $('waren').innerHTML = l.map((q, i) => {
-    const w = q.k in G.ARMS, no = G.Q.shopBlock(S, q, room), t = q.tier | 0, info = no === 'aus' ? tr('Ausverkauft') : no === 'voll' ? tr('Schiff voll') : w ? harm(S, q.k, t) + (G.carried(S).length >= G.MAX_ARMS && !S.arms[q.k] ? tr(', kommt in deinen Waffenschrank') : '') : q.k === 'munition' ? tr`${q.pack} Schuss, noch ${q.n} da` : tr`Noch ${q.n} da`;
+    const w = q.k in G.ARMS, no = G.Q.shopBlock(S, q, room), t = q.tier | 0, info = no === 'aus' ? tr('Ausverkauft') : no === 'voll' ? tr('Schiff voll') : w ? harm(S, q.k, t) + (G.carry(S) ? tr(', kommt in den Rucksack') : tr(', kommt in deinen Waffenschrank')) : q.k === 'munition' ? tr`${q.pack} Schuss, noch ${q.n} da` : tr`Noch ${q.n} da`;
     return `<button class="item${w ? ' arm t' + t : ''}" data-do="kauf" data-k="${i}" ${no ? 'disabled' : ''}><i>${icon(w && t ? q.k + '+' + t : q.k)}</i><span><b>${tr(NAME[q.k])}</b>${w ? `<em class="t${t}">${tr(G.TIERS[t].name)}</em>` : ''}<small>${info}</small></span><strong class="${no === 'geld' ? 'no' : ''}">${q.price}${icon('muenzen')}<span class="sr">${tr('Münzen')}</span></strong></button>`;
   }).join('');
   $('ladenship').innerHTML = tr`Teile kommen aufs Schiff: ${G.cargoUsed(S)} von ${G.maxCargo(S)} Plätzen belegt.`;
@@ -250,7 +255,7 @@ const pips = (l, n) => `<span class="pips" aria-label="${tr`Stufe ${l} von ${n}`
 function choose(S, slot) {
   return `<div class="choose"><h3>${tr(WEAR[slot])}</h3>` + Object.keys(G.SETS).map(set => {
     const t = G.partTier(S, set, slot), k = G.keyOf(set, slot), on = S.worn[slot] === set && t >= 0;
-    return `<button class="item${t < 0 ? '' : ' arm t' + t}" data-do="wear" data-k="${slot}" data-set="${set}" aria-pressed="${on}" ${t < 0 || on ? 'disabled' : ''}><i>${icon(k + (t > 0 ? '+' + t : ''))}</i><span><b>${tr(NAME[k])}</b>${t < 0 ? '' : tone(t)}<small>${t < 0 ? set === 'mittel' ? tr('Baust du in der Rüstkammer') : tr('Noch nicht gefunden') : G.says(set, slot, t)}</small></span>${t < 0 ? '' : `<strong>${on ? tr('Angezogen') : tr('Anziehen')}</strong>`}</button>`;
+    return `<button class="item${t < 0 ? '' : ' arm t' + t}" data-do="${on ? 'strip' : 'wear'}" data-k="${slot}" data-set="${set}" aria-pressed="${on}" ${t < 0 ? 'disabled' : ''}><i>${icon(k + (t > 0 ? '+' + t : ''))}</i><span><b>${tr(NAME[k])}</b>${t < 0 ? '' : tone(t)}<small>${t < 0 ? set === 'mittel' ? tr('Baust du in der Rüstkammer') : tr('Noch nicht gefunden') : G.says(set, slot, t)}</small></span>${t < 0 ? '' : `<strong>${on ? tr('Ablegen') : tr('Anziehen')}</strong>`}</button>`;
   }).join('') + '</div>';
 }
 // Was ein gefundenes Teil bringt, verglichen mit dem eigenen derselben Art
@@ -295,7 +300,7 @@ function paints(S) {
     ? `<p aria-live="polite">${tr`Vorschau: ${tr(G.PAINTS[on].name)}`}${pay ? '' : `<small>${tr('Dafür fehlt dir Schrott.')}</small>`}</p><footer><button class="main" data-do="paint" data-k="${on}" ${pay ? '' : 'disabled'}>${tr('Übernehmen')} ${costHtml(S, G.PAINT_COST)}</button><button data-do="tint" data-k="">${tr('Verwerfen')}</button></footer>`
     : `<p>${tr('Tippe auf eine Farbe, dann siehst du sie oben am Boot. Bezahlt wird erst, wenn du sie übernimmst.')}</p>`);
 }
-const extras = S => '<div class="kit">' + [['munition', S.ammo + tr(' Schuss')], ['tasche', S.bags ? tr`${S.bags} von 3, +${S.bags * 2} Plätze im Rucksack` : tr('keine Tasche')], ['muenzen', tr`${S.money} Münzen`]].map(([k, t]) => `<span>${icon(k)}${t}</span>`).join('') + '</div>';
+const extras = S => '<div class="kit">' + [['munition', S.ammo + tr(' Schuss')], ['verband', tr`${S.kits} von ${G.KITS} Erste-Hilfe-Pakete`], ['tasche', S.bags ? tr`${S.bags} von 3, +${S.bags * 2} Plätze im Rucksack` : tr('keine Tasche')], ['muenzen', tr`${S.money} Münzen`]].map(([k, t]) => `<span>${icon(k)}${t}</span>`).join('') + '</div>';
 export const gain = c => Object.entries(c).map(([k, n]) => `<span class="cost">+${n}${icon(k)}<span class="sr"> ${tr(G.ITEMS[k])}</span></span>`).join('');
 function locker(S) {
   const full = G.carried(S).length >= G.MAX_ARMS;
@@ -415,7 +420,7 @@ export function loot(S) {
   const n = G.space(S); $('lootp').innerHTML = `${icon('tasche')}${S.in ? tr('Rucksack') : tr('Schiff')}: ${n > 0 ? tr`noch ${n} ${n === 1 ? tr('Platz') : tr('Plätze')}` : tr('voll')}`;
   $('lootlist').innerHTML = L.items.map((q, i) => {
     const w = q.k in G.ARMS, suit = G.isPart(q.k), t = q.tier | 0, swap = G.swappable(S, q), no = swap ? '' : G.blocked(S, q), hit = (k, t) => hits(S, k, t), have = w && S.arms[q.k] ? hit(q.k, G.tierOf(S, q.k)) : 0;
-    const text = no || (suit ? partGain(S, q.k, t) : w ? harm(S, q.k, t) + (swap ? tr(', nur im Tausch') : !S.arms[q.k] && G.carried(S).length >= G.MAX_ARMS ? tr(', kommt in den Rucksack') : have ? tr`, deine hat ${have}` : G.ARMS[q.k].gun && !q.used ? tr`, dazu ${G.ARMS[q.k].with} Schuss` : '') : q.k === 'verband' ? tr('+35 Leben') : q.k === 'tasche' ? tr('2 Plätze mehr im Rucksack') : q.k === 'muenzen' ? tr('Für den Händler im Kaufhaus') : q.k === 'jacke' ? tr('Milas Name steht darin, und in der Tasche steckt ein Zettel') : q.k === 'munition' ? tr('Für Schusswaffen und Geschütze') : tr('Material fürs Lager'));
+    const text = no || (suit ? partGain(S, q.k, t) : w ? harm(S, q.k, t) + (swap ? tr(', nur im Tausch') : have ? tr`, deine hat ${have}` : G.ARMS[q.k].gun && !q.used ? tr`, dazu ${G.ARMS[q.k].with} Schuss` : '') : q.k === 'verband' ? tr`Bringt ${Math.round(G.maxLife(S) * G.KIT)} Leben zurück, du hast ${S.kits} von ${G.KITS}` : q.k === 'tasche' ? tr('2 Plätze mehr im Rucksack') : q.k === 'muenzen' ? tr('Für den Händler im Kaufhaus') : q.k === 'jacke' ? tr('Milas Name steht darin, und in der Tasche steckt ein Zettel') : q.k === 'munition' ? tr('Für Schusswaffen und Geschütze') : tr('Material fürs Lager'));
     return `<button class="item${w || suit ? ' arm t' + t : ''}" data-do="take" data-k="${i}" ${no ? 'disabled' : ''}><i>${icon((w || suit) && t ? q.k + '+' + t : q.k)}</i><span><b>${q.n > 1 ? q.n + ' × ' : ''}${tr(NAME[q.k])}</b>${w || suit ? `<em class="t${t}">${tr(G.TIERS[t].name)}</em>` : ''}<small>${text}</small></span></button>`;
   }).join('');
   $('takeall').hidden = !L.items.length; $('takeall').disabled = L.items.every(q => G.blocked(S, q) && (q.used || !G.swappable(S, q)));
@@ -443,7 +448,7 @@ export function bag(S, fresh, msg = '') {
   };
   $('bagwear').innerHTML = wear(S); dress($('bagwear'), S);
   $('bags').innerHTML = (msg ? `<p class="why" role="status">${msg}</p>` : '') + spares(S) + `<small>${tr`Bis zu ${G.STACK} gleiche Teile teilen sich einen Platz.`}</small>` + part('pack', tr('Rucksack'), S.pack, G.packUsed(S), G.maxPack(S), S.in ? '' : tr('Wandert von allein aufs Schiff, sobald dort Platz ist.')) + part('cargo', tr('Schiff'), S.cargo, G.cargoUsed(S), G.maxCargo(S), S.in ? tr('Liegt draußen vor der Tür.') : '');
-  $('bagkit').innerHTML = armory(S, S.in ? 'laydown' : '', tr('Ablegen')) + (S.in ? '' : `<small>${tr('Ablegen kannst du Waffen am Hafen im Waffenschrank.')}</small>`) + extras(S);
+  $('bagkit').innerHTML = armory(S, 'laydown', tr('Ablegen')) + `<small>${G.carry(S) ? tr('Abgelegte Waffen kommen in den Rucksack.') : tr('Der Rucksack ist voll. Was du jetzt ablegst, wird rausgeworfen.')}</small>` + extras(S);
 }
 
 // Hauptmenü und Spielstände

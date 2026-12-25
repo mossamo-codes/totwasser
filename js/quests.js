@@ -1,7 +1,7 @@
 // Aufträge im Kaufhaus und auf Kehrwieder: Vorquests, die Story-Quests, Nebenaufträge, Münzen und die Läden.
 // Der Stand liegt in S.town, S.money und S.aboard und ist reines JSON.
 import { MALL, ISLE, buildings } from './world.js';
-import { ARMS, fetchArm, full } from './arms.js';
+import { ARMS } from './arms.js';
 import { dormant, bossy } from './house.js';
 import { TWO } from './dungeon.js';
 
@@ -117,10 +117,11 @@ export function wares(S) {
 }
 // Warum man etwas gerade nicht kaufen kann, leer heißt: geht
 export const shopBlock = (S, q, room) => !q.n ? 'aus' : S.money < q.price ? 'geld' : q.k in PRICE && room(q.k) < 1 ? 'voll' : '';
-export function buyWare(S, i, room) {
+// space: Platz im Rucksack für eine Waffe
+export function buyWare(S, i, room, space = true) {
   const q = wares(S)[i]; if (!q || shopBlock(S, q, room)) return '';
   S.money -= q.price; q.n--;
-  if (q.k in ARMS) { const no = full(S, q.k); S.rack.push({ k: q.k, tier: q.tier }); if (!no) fetchArm(S, S.rack.length - 1); return no ? 'schrank' : 'waffe'; }
+  if (q.k in ARMS) { const no = !space; (no ? S.rack : S.spare).push({ k: q.k, tier: q.tier }); if (!S.arms[q.k]) delete S.clip[q.k]; return no ? 'schrank' : 'waffe'; }
   if (q.k === 'munition') S.ammo += q.pack; else S.cargo.push(q.k);
   return 'ware';
 }

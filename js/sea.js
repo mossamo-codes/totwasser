@@ -1,7 +1,7 @@
 // Was im Wasser lebt. In der Stadt nachts: tote Seeschlangen in drei Arten und der Krake, der unter dem Boot lauert.
 // Im offenen Meer auch am Tag: Zombie-Haie und ein toter Riesenkrake, der größer ist und Schleim um sich wirft.
 import { level } from './level.js';
-import { HARBOR, inSolid, pushOut, ray, deepAt, W, H } from './world.js';
+import { ISLE, buildings, HARBOR, inSolid, pushOut, ray, deepAt, W, H } from './world.js';
 
 export const KRAKEN = { warn: 1.6, hold: 2.4, r: 82, dmg: 14, squeeze: 4 }, ROTTEN = { warn: 2.1, hold: 4.2, r: 128, dmg: 20, squeeze: 6 };
 export const krakenOf = q => q?.kind === 'tot' ? ROTTEN : KRAKEN;
@@ -12,7 +12,7 @@ export const SERPENTS = {
   spucker: { hp: 0.85, dmg: 8, orbit: 235, v: [92, 150, 0], aim: 0.95, size: 1.08, link: 11.5, loot: ['technik', 'kanister', 'kanister'] },
   brut: { hp: 0.3, dmg: 6, orbit: 125, v: [138, 190, 285], aim: 0.5, size: 0.55, link: 7, loot: ['technik'] },
   // Der Hai fürchtet kein Licht. Er schwimmt weite Kreise, nur die Flosse schaut heraus, dann schießt er heran. Angeschossen wird er wilder
-  hai: { hp: 0.95, dmg: 12, orbit: 215, v: [130, 195, 315], aim: 0.8, size: 1.15, link: 5.6, turn: 1.15, bold: 1, loot: ['technik', 'kanister', 'schrott', 'technik'] },
+  hai: { hp: 1.5, dmg: 18, orbit: 215, v: [135, 205, 325], aim: 0.75, size: 1.15, link: 5.6, turn: 1.15, bold: 1, loot: ['technik', 'kanister', 'schrott', 'technik'] },
 };
 export const serpent = q => SERPENTS[q.kind] ?? SERPENTS.beisser;
 export const CALM = 3, SOFT = 90; // Sekunden still, und bis zu diesem Tempo fährt man leise
@@ -28,6 +28,30 @@ export function spawn(S, ev, zone) {
   }
 }
 
+/* ---------- Haie, die um die Insel kreisen: S.guard.list. Kommt man einem zu nah, jagt er (dann steht er mit post in S.sea) ---------- */
+export const WATCH = 230, ROUND = 165; // ab hier bemerken sie das Boot, und so weit schwimmen sie vor dem Ufer
+const guards = S => clamp(Math.round(3 * level(S).many), 2, 4);
+export function patrol(S, dt, ev, ctx) {
+  const I = buildings[ISLE], b = S.boat; if (!I) return;
+  const cx = I.x + I.w / 2, cy = I.y + I.h / 2, rx = I.w / 2 + ROUND, ry = I.h / 2 + ROUND, G = S.guard ??= { day: 0, list: [] };
+  if (Math.hypot(b.x - cx, b.y - cy) > 1500) { for (const q of G.list) q.out = 0; return; }
+  if (G.day !== S.day) { // jeden Tag kommen neue nach, bis der Kreis wieder voll ist
+    const n = guards(S), hp = (115 + S.day * 12) * level(S).sea * SERPENTS.hai.hp; G.day = S.day;
+    for (let k = 0; G.list.length < n && k < 40; k++) { const a = 1.2 + k * (k < n ? 6.283 / n : 2.4), x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry; if (G.list.every(q => Math.hypot(q.x - x, q.y - y) > 330) && Math.hypot(b.x - x, b.y - y) > WATCH + 60) G.list.push({ id: S.day * 100 + k + 1, kind: 'hai', mode: 'patrol', x, y, a: a + 1.57, hp, max: hp, turn: 1, lit: 0, t: 0, trail: Array.from({ length: 15 }, () => [x, y]) }); }
+  }
+  const free = !ctx.safe(b.x, b.y) && !(ctx.night && S.quiet > CALM);
+  for (const q of G.list) {
+    if (q.out) { const o = S.sea.find(o => o.post === q.id); if (o && free && Math.hypot(o.x - b.x, o.y - b.y) < 520) { q.hp = o.hp; continue; } q.out = 0; if (o) { Object.assign(q, { x: o.x, y: o.y, a: o.a, hp: o.hp, trail: o.trail }); S.sea.splice(S.sea.indexOf(o), 1); } }
+    const p = Math.atan2((q.y - cy) / ry, (q.x - cx) / rx) + 0.3, want = Math.atan2(cy + Math.sin(p) * ry - q.y, cx + Math.cos(p) * rx - q.x);
+    q.a += clamp(wrap(want - q.a), -2 * dt, 2 * dt); q.x += Math.cos(q.a) * 100 * dt; q.y += Math.sin(q.a) * 100 * dt; pushOut(q, 14); drag(q);
+    if (free && Math.hypot(q.x - b.x, q.y - b.y) < WATCH) { q.out = 1; S.sea.push({ ...q, out: undefined, post: q.id, mode: 'stalk', t: 1.6 + rnd() * 1.6, turn: rnd() < 0.5 ? 1 : -1 }); ev.push({ k: 'snake', kind: 'hai' }); }
+  }
+}
+// Der Körper zieht hinter dem Kopf her
+function drag(q) {
+  const link = serpent(q).link; let px = q.x, py = q.y;
+  for (const s of q.trail) { const l = Math.hypot(s[0] - px, s[1] - py); if (l > link) { s[0] = px + (s[0] - px) / l * link; s[1] = py + (s[1] - py) / l * link; } [px, py] = s; }
+}
 function spew(S, q, a, K, ev) {
   for (const o of S.day > 3 ? [-0.2, 0, 0.2] : [-0.1, 0.1]) S.globs.push({ x: q.x + Math.cos(a) * 26, y: q.y + Math.sin(a) * 26, vx: Math.cos(a + o) * 205, vy: Math.sin(a + o) * 205, t: 1.75 });
   ev.push({ k: 'spew', x: q.x, y: q.y });
@@ -47,6 +71,7 @@ export function stepSea(S, dt, ev, ctx) {
   const deep = deepAt(b.x), many = ctx.night ? Math.max(1, Math.floor(Math.min(deep ? 3 : 5, 1 + Math.floor(S.day / 2)) * level(S).many)) : deep ? 1 : 0; // am Tag jagt draußen höchstens ein Hai
   if (S.seaT <= 0 && ctx.left > 12) { S.seaT = Math.max(ctx.night ? 9 : 17, (ctx.night ? 23 : 25) - S.day * 2) / level(S).many; if (S.sea.length < many && !hidden && !calm) spawn(S, ev, ctx.zone); }
 
+  if (deep) patrol(S, dt, ev, ctx);
   for (const q of S.sea) {
     const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy) || 1;
     const K = serpent(q); q.t -= dt; q.bash = Math.max(0, (q.bash ?? 0) - dt);
@@ -72,11 +97,10 @@ export function stepSea(S, dt, ev, ctx) {
     q.x += Math.cos(q.a) * v * dt; q.y += Math.sin(q.a) * v * dt;
     { const X = q.x - HARBOR.lampX, Y = q.y - HARBOR.lampY, l = Math.hypot(X, Y) || 1, R = ctx.zone + 12; if (l < R) { q.x += X / l * (R - l); q.y += Y / l * (R - l); if (q.mode === 'charge') { q.mode = 'flee'; q.t = 3; } } } // in die Schutzzone kommt sie nicht
     if (pushOut(q, 14) && q.mode === 'charge') { q.mode = 'stalk'; q.t = 3; } else if (q.mode === 'stalk' && inSolid(q.x, q.y, 20)) q.turn *= rnd() < 0.05 ? -1 : 1;
-    let px = q.x, py = q.y;
-    for (const s of q.trail) { const l = Math.hypot(s[0] - px, s[1] - py); if (l > K.link) { s[0] = px + (s[0] - px) / l * K.link; s[1] = py + (s[1] - py) / l * K.link; } [px, py] = s; }
+    drag(q);
   }
   S.sea = S.sea.filter(q => {
-    if (q.hp <= 0) { S.stats.monsters++; if (q.kind === 'hai') { S.stats.sharks++; S.stats.deep++; } S.spots.push({ x: q.x, y: q.y, rot: q.a, type: 'leucht', loot: [...serpent(q).loot] }); ev.push({ k: 'slayn', x: q.x, y: q.y, kind: q.kind }); return false; }
+    if (q.hp <= 0) { S.stats.monsters++; if (q.kind === 'hai') { S.stats.sharks++; S.stats.deep++; } if (q.post) S.guard.list = S.guard.list.filter(o => o.id !== q.post); S.spots.push({ x: q.x, y: q.y, rot: q.a, type: 'leucht', loot: [...serpent(q).loot] }); ev.push({ k: 'slayn', x: q.x, y: q.y, kind: q.kind }); return false; }
     return Math.hypot(q.x - b.x, q.y - b.y) < (deep !== (q.kind === 'hai') ? 420 : 900); // wer sein Gebiet verlässt, wird nicht weiter verfolgt
   });
 

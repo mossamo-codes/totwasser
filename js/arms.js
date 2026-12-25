@@ -8,7 +8,7 @@ export const ARMS = {
   katana: { name: 'Katana', reach: 58, arc: 1.2, wait: 0.36, dmg: 40, tire: 14 },
   axt: { name: 'Axt', reach: 54, arc: 1.2, wait: 0.48, dmg: 42, tire: 16 },
   doppelaxt: { name: 'Doppelaxt', reach: 60, arc: 1.7, wait: 0.75, dmg: 72, tire: 24, kick: 190 },
-  hammer: { name: 'Vorschlaghammer', reach: 60, arc: 1, wait: 1, dmg: 110, tire: 32, kick: 260, stun: 0.7 },
+  hammer: { name: 'Vorschlaghammer', reach: 60, arc: 1, wait: 1, dmg: 110, tire: 32, kick: 260, stun: 0.35 },
   haken: { name: 'Bootshaken', reach: 84, arc: 0.5, wait: 0.6, dmg: 28, tire: 12, pull: 430, stun: 0.55 }, // zieht heran statt wegzustoßen
   pistole: { name: 'Pistole', gun: true, range: 240, wait: 0.5, dmg: 34, wake: 120, kick: 160, with: 10, clip: 8, load: 1.6 },
   gewehr: { name: 'Sturmgewehr', gun: true, range: 280, wait: 0.12, dmg: 18, with: 24, clip: 24, load: 2.6 },
@@ -22,6 +22,7 @@ export const SHARP = [1, 1.35, 1.75, 2.3]; // Nahkampf-Stufen aus dem Hafen
 export const MAX_BAGS = 3;
 // Ausdauer: Jeder Schlag kostet etwas, nach einer kurzen Pause füllt sie sich wieder
 export const SETBONUS = 6; // Prozent je Farbe für vier Teile derselben Rüstung
+export const KITS = 5, KIT = 0.4; // Erste-Hilfe-Pakete: so viele trägt man, und diesen Anteil Leben bringt eins zurück
 export const BREATH = 100, PAUSE = 0.6, REFILL = 42;
 const GRIP = [1, 0.9, 0.8, 0.7], MAGS = [1, 1.25, 1.5, 1.8], FAST = [1, 0.9, 0.8, 0.7];
 export const isGear = k => k in ARMS || isPart(k);
@@ -51,13 +52,16 @@ export const full = (S, k) => !S.arms[k] && carried(S).length >= MAX_ARMS;
 const owned = (S, k) => Math.max(S.arms[k] ? tierOf(S, k) : -1, ...[...S.rack, ...S.spare].filter(q => q.k === k).map(q => q.tier));
 export function drop1(S, k) { const q = { k, n: 1, tier: tierOf(S, k), used: 1 }; delete S.arms[k]; delete S.tier[k]; if (S.weapon === k) { S.weapon = bestMelee(S); if (S.weapon === 'faust') nextWeapon(S); } return q; }
 export function stash(S, k) { if (!S.arms[k]) return false; const q = drop1(S, k); S.rack.push({ k, tier: q.tier }); return true; }
-export function fetchArm(S, i) { const q = S.rack[i]; if (!q || full(S, q.k)) return false; S.rack.splice(i, 1); if (S.arms[q.k]) stash(S, q.k); S.arms[q.k] = 1; S.tier[q.k] = q.tier; S.weapon = q.k; return true; }
+// Aus dem Schrank auf einen freien Platz. In der Hand bleibt, was man hält
+export function fetchArm(S, i) { const q = S.rack[i]; if (!q || full(S, q.k)) return false; const held = S.weapon; S.rack.splice(i, 1); if (S.arms[q.k]) stash(S, q.k); S.arms[q.k] = 1; S.tier[q.k] = q.tier; if (held === q.k || !S.arms[held]) S.weapon = q.k; return true; }
 // Aus dem Rucksack in die Hand. Sind alle Plätze belegt, wandert dafür die Waffe in den Rucksack, die man gerade hält
 export function drawSpare(S, i) {
   const q = S.spare[i]; if (!q) return false; const out = S.arms[q.k] ? q.k : full(S, q.k) ? (S.arms[S.weapon] ? S.weapon : carried(S)[0]) : null;
   S.spare.splice(i, 1); if (out) { const o = drop1(S, out); S.spare.push({ k: o.k, tier: o.tier }); }
   S.arms[q.k] = 1; S.tier[q.k] = q.tier; S.weapon = q.k; return true;
 }
+// Ablegen unterwegs: die Waffe kommt in den Rucksack
+export function putAway(S, k) { if (!S.arms[k]) return false; const q = drop1(S, k); S.spare.push({ k, tier: q.tier }); return true; }
 export function rackSpares(S) { const n = S.spare.length; S.rack.push(...S.spare.splice(0)); return n; } // am Hafen kommen sie in den Schrank
 // Zerlegen: Grundteile je Waffe, jede Farbstufe bringt einen Schrott mehr, jede zweite dazu ein Stück Technik. Die Teile gehen direkt ins Lager
 const SCRAP = { brechstange: { schrott: 1 }, messer: { schrott: 1 }, schlaeger: { holz: 2 }, katana: { schrott: 2 }, axt: { holz: 1, schrott: 1 }, doppelaxt: { holz: 1, schrott: 2 }, hammer: { holz: 1, schrott: 2 }, haken: { holz: 1, schrott: 1 }, handharpune: { holz: 1, schrott: 2 }, signal: { schrott: 1, technik: 1 }, flinte: { holz: 1, schrott: 2 }, pistole: { schrott: 1, technik: 1 }, gewehr: { schrott: 2, technik: 1 } };
@@ -76,7 +80,7 @@ export function nextWeapon(S) {
 }
 export function bestMelee(S) { return ['katana', 'axt', 'doppelaxt', 'hammer', 'messer', 'schlaeger', 'haken', 'brechstange'].filter(k => S.arms[k]).sort((a, b) => tierOf(S, b) - tierOf(S, a))[0] ?? 'faust'; }
 // Aufwerten in der Rüstkammer: eine Farbe besser, höchstens bis zur Stufe des Gebäudes
-const BETTER = [{ schrott: 6, technik: 1 }, { schrott: 11, technik: 4 }, { schrott: 16, technik: 9 }];
+const BETTER = [{ schrott: 10, technik: 2 }, { schrott: 18, technik: 7 }, { schrott: 27, technik: 15 }];
 export function betterOffer(S, k) { const t = tierOf(S, k); return { cost: BETTER[t] ?? null, why: !BETTER[t] ? '' : S.hafen.ruest > t ? '' : t }; }
 
 // Jeder Zombie lässt etwas fallen. Waffen und Taschen gibt es vor allem in den Endräumen.

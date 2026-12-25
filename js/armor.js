@@ -35,7 +35,8 @@ export const PARTS = Object.fromEntries(Object.entries(SETS).flatMap(([set, s]) 
 export const FOUND = Object.keys(PARTS).filter(k => k[0] !== 'm');
 export const isPart = k => k in PARTS;
 // Welche Farbe man von einem Teil hat, -1 heißt gar nicht
-export const partTier = (S, set, slot) => set === 'mittel' ? S.gear[slot] - 1 : S.fund[set][slot] ?? -1;
+// S.worn[slot] ist leer, wenn man das Teil abgelegt hat. Es bleibt im Inventar
+export const partTier = (S, set, slot) => set === 'mittel' ? S.gear[slot] - 1 : S.fund[set]?.[slot] ?? -1;
 export const piece = (S, slot) => { const set = S.worn[slot], tier = partTier(S, set, slot); return tier < 0 ? null : { set, tier, k: keyOf(set, slot) }; };
 export const partStats = (set, slot, t) => Object.fromEntries(Object.entries(PIECES[set][slot]).map(([k, v]) => [k, v[Math.min(t, v.length - 1)]]));
 export function stats(S) {

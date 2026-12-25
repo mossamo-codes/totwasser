@@ -30,7 +30,7 @@ const mute_ = ms => { deaf = performance.now() + ms; };
 const secret = () => G.mapless(S); // Hardcore: keine Karte
 function go(name) {
   const from = screen; screen = name; U.show(name); stopStick(); held.act = held.arm = false;
-  if (name === 'dead' || name === 'dawn' || name === 'confirm') mute_(900);
+  if (name === 'dead' || name === 'dawn') mute_(900); else if (name === 'confirm') mute_(250); // eine Rückfrage muss sofort antworten
   if (name === 'dock') { if (from !== 'confirm') U.setTab('boot'); U.dock(S); } // nach einer Rückfrage bleibt der Reiter stehen
   if (name === 'dawn') U.dawn(S);
   if (name === 'dead') U.dead(S);
@@ -140,7 +140,7 @@ const DO = {
   umfragezu: () => { $('bogen').removeAttribute('src'); const t = trail.at(-1); back(); if (t === 'reden') U.talk(talk(S, with_.who, with_.n)); mute_(250); },
   back0: () => { go(''); mute_(200); save(); },
   sag: b => say(b.dataset.k),
-  kauf: b => { const i = +b.dataset.k, got = G.Q.buyWare(S, i, k => G.cargoFits(S, k)); if (!got) return; A.play(got === 'ware' ? 'pick' : 'build'); U.market(S, { ware: tr('Gern. Darf es noch etwas sein?'), waffe: tr('Gute Wahl. Pass auf deine Finger auf.'), schrank: tr('Du trägst schon vier. Ich lasse sie in deinen Waffenschrank am Hafen bringen.') }[got]); save(); },
+  kauf: b => { const i = +b.dataset.k, got = G.Q.buyWare(S, i, k => G.cargoFits(S, k), G.carry(S)); if (!got) return; A.play(got === 'ware' ? 'pick' : 'build'); U.market(S, { ware: tr('Gern. Darf es noch etwas sein?'), waffe: tr('Gute Wahl. Ich packe sie dir in den Rucksack.'), schrank: tr('Dein Rucksack ist voll. Ich lasse sie in deinen Waffenschrank am Hafen bringen.') }[got]); save(); },
   ladenzu: () => { go('reden'); U.talk(talk(S, with_.who)); mute_(200); },
   tint: b => { U.preview(b.dataset.k || null); A.play('tap'); U.dock(S); },
   leave: () => { U.preview(null); go(''); save(); },
@@ -153,6 +153,7 @@ const DO = {
   scrap: b => { const i = +b.dataset.k, q = S.rack[i]; if (!q) return; confirm_(scrapAsk(q), tr('Zerlegen'), () => { const ok = S.rack[i] === q && G.scrapRack(S, i); if (ok) A.play('scrap'); go('dock'); if (!ok) U.dock(S, tr('Dafür ist im Lager kein Platz.')); save(); }); },
   slot: b => { U.pick(b.dataset.k); A.play('tap'); clothes(); },
   wear: b => { if (!G.wearPart(S, b.dataset.set, b.dataset.k)) return; U.pick(null); A.play('build'); clothes(); save(); },
+  strip: b => { if (!G.strip(S, b.dataset.k)) return; U.pick(null); A.play('stow', { n: 1 }); clothes(); save(); },
   set: b => { if (!G.wearSet(S, b.dataset.k)) return; A.play('build'); clothes(); save(); },
   draw: b => { if (!G.drawSpare(S, +b.dataset.k)) return; A.play('pick'); U.bag(S); save(); },
   dropspare: b => { if (!G.dropSpare(S, +b.dataset.k)) return; A.play('swing'); U.bag(S); save(); },
@@ -161,7 +162,10 @@ const DO = {
   laden: b => { if (!G.toBoat(S, b.dataset.k)) return; A.play('stow', { n: 1 }); U.dock(S); save(); },
   lagern: b => { if (!G.toStore(S, b.dataset.k)) return; A.play('stow', { n: 1 }); U.dock(S); save(); },
   allelagern: () => { let n = 0; for (const k in G.ITEMS) n += G.toStore(S, k, 999); if (n) A.play('stow', { n: 1 }); U.dock(S); save(); },
-  laydown: b => { if (!G.layDown(S, b.dataset.k)) return; A.play('swing'); U.bag(S); save(); },
+  laydown: b => {
+    const k = b.dataset.k; if (S.arms[k] && !G.carry(S)) { confirm_(tr`Achtung, Inventar voll! ${tr(U.NAME[k])} wird rausgeworfen und ${S.in ? tr('bleibt hier auf dem Boden liegen.') : tr('ist dann weg.')}`, tr('Rauswerfen'), () => { if (G.throwArm(S, k)) A.play('overboard'); go('bag'); U.bag(S, true); save(); }); return; }
+    if (!G.layDown(S, b.dataset.k)) return; A.play('stow', { n: 1 }); U.bag(S); save();
+  },
   take: b => { const q = S.look?.items[+b.dataset.k]; if (q && G.swappable(S, q)) { U.swap(S, +b.dataset.k); go('swap'); mute_(300); return; } if (!G.take(S, +b.dataset.k)) return; A.play('pick'); looted(); },
   takeall: () => { const any = G.takeAll(S), i = S.look.items.findIndex(q => !q.used && G.swappable(S, q)); if (any) A.play('pick'); if (i < 0) looted(); else { save(); U.loot(S); U.swap(S, i); go('swap'); mute_(300); } }, // vierte Waffe: gleich zum Tausch
   lootclose: () => shut(),
@@ -210,7 +214,7 @@ const scrapAsk = q => tr`${tr(G.ARMS[q.k].name)} (${tr(G.TIERS[q.tier | 0].name)
 const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), gun: k => G.mountGun(S, +k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), magazin: () => G.loadTower(S), mann: () => G.manTower(S), ruin: k => G.clearRuin(S, k, ev), better: k => G.better(S, k), paint: k => G.paintBoat(S, k) && (U.preview(null), true), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (performance.now() < deaf) { mute_(700); return; } // wer weitertippt, verlängert die Sperre
+  if (performance.now() < deaf) { if (screen === 'dead' || screen === 'dawn') mute_(700); return; } // wer im Kampf weitertippt, verlängert dort die Sperre
   A.start();
   const d = b.dataset.do, k = b.dataset.k;
   if (DO[d]) DO[d](b);
@@ -240,6 +244,7 @@ for (const [id, f] of [['act', act], ['arm', arm]]) {
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { held[id] = false; });
 }
 
+$('hilfe').addEventListener('pointerdown', e => { e.preventDefault(); if (screen || S.mode !== 'play') return; A.start(); G.useKit(S, ev); }); // Erste Hilfe
 $('lade').addEventListener('pointerdown', e => { e.preventDefault(); if (screen || S.mode !== 'play' || !S.in) return; A.start(); G.reloadGun(S, ev); }); // von Hand nachladen, wann man will
 
 /* ---------- Steuern: Daumen irgendwo auflegen und ziehen ---------- */
@@ -289,6 +294,7 @@ addEventListener('keydown', e => {
   if (e.repeat || screen) return;
   if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); held.act = true; if (!S.in && $('act').hidden) { held.arm = true; arm(); } else act(); }
   if (e.code === 'KeyQ') { held.arm = true; arm(); }
+  if (e.code === 'KeyH') { A.start(); G.useKit(S, ev); }
   if (e.code === 'KeyR' && S.in) { A.start(); G.reloadGun(S, ev); }
 });
 addEventListener('keyup', e => { if (CODES[e.code]) keys[CODES[e.code]] = 0; if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') held.act = held.arm = false; });
@@ -344,7 +350,8 @@ function effects() {
     if (e.k === 'calm') { R.ring(e.x ?? b.x, e.y ?? b.y, 70, '#8fe0bd', 1.6); R.say(b.x, b.y - 24, tr('Ganz still. Sie finden dich nicht.'), '#8fe0bd'); }
     if (e.k === 'overboard') { R.ring(e.x, e.y, 70); R.say(e.x, e.y - 30, tr`${tr(G.ITEMS[e.item])} über Bord!`, '#ff9b7d'); }
     if (e.k === 'empty') R.say(e.x, e.y - 26, tr('Munition leer'), '#ffb489');
-    if (e.k === 'pick') { const heal = e.item === 'verband'; R.say(e.x, e.y - 12, heal ? tr('+35 Leben') : `+${e.n} ${tr(U.NAME[e.item])}`, heal ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 8, ['#ffe9a8', '#e3bd55', '#fffbe8'], 60, 3, 0.6); }
+    if (e.k === 'heal') { A.play('pick'); R.say(e.x, e.y - 14, tr`+${e.n} Leben`, '#8fe0bd'); R.burst(e.x, e.y, 14, ['#8fe0bd', '#d5f4e4', '#c9402a'], 70, 3, 0.7); }
+    if (e.k === 'pick') { const heal = e.item === 'verband'; R.say(e.x, e.y - 12, `+${e.n} ${tr(U.NAME[e.item])}`, heal ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 8, ['#ffe9a8', '#e3bd55', '#fffbe8'], 60, 3, 0.6); }
     if (e.k === 'quest' && e.step === 'heim') R.say(me.x, me.y - 40, tr('Genug Technik!'), '#8fe0bd');
     if (e.k === 'sighted') U.alarm(tr('Piraten wurden gesichtet!'), tr('Achtung, beschütze dein Lager.'));
     if (e.k === 'raid') U.alarm(tr('Die Piraten greifen an!'), tr('Sie wollen dein Lager am Hafen plündern.'));
@@ -382,7 +389,7 @@ function effects() {
     if (e.k === 'lunge') R.burst(e.x, e.y, 10, ['#d5e2cf', '#8fb5a6'], 110, 5, 0.6);
     if (e.k === 'erupt') { R.shake = 1; R.burst(e.x, e.y, 40, ['#d5e2cf', '#8fb5a6', '#8f3d52'], 190, 7, 1); R.ring(e.x, e.y, 130); }
     if (e.k === 'slayn') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#3a6a68', '#c9603f', '#d5e2cf'], 150, 7, 1.3); R.say(e.x, e.y, e.kraken ? e.kind ? tr('Riesenkrake besiegt!') : tr('Krake vertrieben!') : { hai: tr('Zombie-Hai erlegt!'), spucker: tr('Spuckerschlange erlegt!'), brut: tr('Brut erlegt!') }[e.kind] ?? tr('Seeschlange erlegt!'), '#8fe0bd'); }
-    if (e.k === 'loot') { const n = {}; e.got.forEach(k => n[k] = (n[k] || 0) + 1); for (const k in n) R.say(e.x, e.y, k === 'verband' ? tr('+35 Leben') : `+${n[k]} ${tr(G.ITEMS[k])}`, k === 'verband' ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 14, ['#d5e2cf', '#8fb5a6'], 80, 4); R.ring(e.x, e.y, 60); }
+    if (e.k === 'loot') { const n = {}; e.got.forEach(k => n[k] = (n[k] || 0) + 1); for (const k in n) R.say(e.x, e.y, `+${n[k]} ${tr(G.ITEMS[k])}`, k === 'verband' ? '#8fe0bd' : undefined); R.burst(e.x, e.y, 14, ['#d5e2cf', '#8fb5a6'], 80, 4); R.ring(e.x, e.y, 60); }
     if (e.k === 'good') R.burst(b.x, b.y, 6, ['#ffe9a8', '#d5e2cf'], 60, 3, 0.5);
     if (e.k === 'miss') R.shake = 0.35;
     if (e.k === 'slip') { R.burst(b.x, b.y, 10, ['#d8c69a', '#d5e2cf'], 90, 3, 0.6); R.say(b.x, b.y - 44, S.salv?.g === 'haken' ? tr('Der Haken rutscht ab, noch einmal') : tr('Zu straff, das Seil rutscht!'), '#ff9b7d'); }

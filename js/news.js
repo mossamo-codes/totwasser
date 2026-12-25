@@ -2,6 +2,16 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 14, name: 'Alpha 5.4', list: [
+    ['Neue Waffen', 'Gefundene Waffen kommen zuerst in den Rucksack. In der Hand bleibt, was du hältst. Nach dem Kampf wählst du im Inventar selbst.'],
+    ['Ablegen', 'Abgelegte Waffen und Rüstung bleiben im Inventar. Nur wenn der Rucksack voll ist, wird die Waffe rausgeworfen, und das Spiel warnt dich vorher.'],
+    ['Erste Hilfe', 'Du kannst bis zu 5 Erste-Hilfe-Pakete mitnehmen. Der Knopf unter der Waffe benutzt eins. Er leuchtet, wenn du weniger als 30 % Leben hast.'],
+    ['Aufwerten wird teurer', 'Waffen und Rüstung brauchen deutlich mehr Material für die nächste Stufe.'],
+    ['Tasten reagieren sofort', 'Beim Zerlegen und bei anderen Rückfragen hing die Taste manchmal kurz. Das ist behoben.'],
+    ['Vorschlaghammer', 'Er betäubt nur noch halb so lang.'],
+    ['Haie um die Insel', 'Haie drehen dort ihre Runden, und sie sind stärker als bisher. Fahr erst mit gutem Boot und guter Harpune hin.'],
+    ['Stärkere Gegner', 'Sobald du die Insel erreicht hast, halten alle Gegner mehr aus und treffen härter.'],
+  ] },
   { n: 13, name: 'Alpha 5.3', list: [
     ['Umladen', 'Im Hafen schaltest du zwischen „Lager → Boot“ und „Boot → Lager“ um. So nimmst du Teile für Aufträge mit und lagerst sie wieder ein.'],
     ['Stapeln', 'Bis zu 5 gleiche Teile teilen sich einen Platz, im Rucksack und auf dem Schiff. Der Laderaum hat außerdem mehr Plätze.'],

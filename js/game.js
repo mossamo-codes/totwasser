@@ -17,13 +17,13 @@ import { BUILD, PRICE, CAP, MEND, PRESS, TANK, PURSE, CREW, MAG, CLIP, MEN, SAVE
 import { BOATS, BOAT_COST, SLOTS, TURRETS, TURRET_COST, PUNCH, SPARE, stage, slots, slotAt, PAINTS } from './ship.js';
 import { STEPS, newStory, oldStory, stepStory, fixRadio, calling, heard, goal as storyGoal, parts, radioOn, NEED } from './story.js';
 import { STACK, filled, fits, piles } from './stack.js';
-import { drawSpare, rackSpares, ARMS, FISTS, MAX_ARMS, SHARP, TIERS, MAX_BAGS, carried, full, drop1, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped, tierOf, damage, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, isGear, SETBONUS } from './arms.js';
+import { KITS, KIT, drawSpare, putAway, rackSpares, ARMS, FISTS, MAX_ARMS, SHARP, TIERS, MAX_BAGS, carried, full, drop1, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped, tierOf, damage, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, isGear, SETBONUS } from './arms.js';
 import { SETS, SLOTS4, PARTS, MADE, isPart, keyOf, partTier, piece, partStats, stats, setLevel as fullSet, migrateArmor } from './armor.js';
 import { stepPirates, plunder, rest, raiding, raiders, hunted, pirates, chapter, newRaid } from './pirates.js';
 export { PROS, needsPro, guestAt, bearing, bearingTo, PAINTS, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, reloadGun };
 import { moor, stepMoor, landing, lying, tiedTo } from './moor.js';
 export { landing, lying, tied } from './moor.js';
-export { STACK, filled, piles, drawSpare, aimed, bossOn, nearVault, isBoss, BUILD, HOLD, SAVE, MAG, MEN, CLIP, stageName, MALL, ISLE, haven, near, safe, residents, BOATS, SLOTS, TURRETS, PUNCH, SPARE, stage, slots, heard, parts, radioOn, NEED, STEPS, rafts, room, sites, siteOf, taken, RAFT, STORY, CLEAR, LEVELS, level, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, TIERS, tierOf, damage, infected, atExit, threat, maxLife, ARMS, FISTS, MAX_ARMS, carried, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped };
+export { KITS, KIT, STACK, filled, piles, drawSpare, aimed, bossOn, nearVault, isBoss, BUILD, HOLD, SAVE, MAG, MEN, CLIP, stageName, MALL, ISLE, haven, near, safe, residents, BOATS, SLOTS, TURRETS, PUNCH, SPARE, stage, slots, heard, parts, radioOn, NEED, STEPS, rafts, room, sites, siteOf, taken, RAFT, STORY, CLEAR, LEVELS, level, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, TIERS, tierOf, damage, infected, atExit, threat, maxLife, ARMS, FISTS, MAX_ARMS, carried, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped };
 
 export const DAY = 300, NIGHT = 165, CYCLE = DAY + NIGHT; // Sekunden
 export const EVENING = DAY - 50, DAWNING = CYCLE - 28; // ab hier wird angekündigt, was kommt
@@ -62,14 +62,14 @@ export function says(set, slot, t) {
 }
 const pm = f => (f < 1 ? '−' : '+') + Math.abs(Math.round((f - 1) * 100)), made = slot => l => says('mittel', slot, Math.min(MADE - 1, l));
 export const GEAR = {
-  helm: { name: PARTS['m-helm'].name, part: 1, info: made('helm'), cost: [c(1, 3), c(2, 6, 2), c(3, 9, 4), c(4, 13, 7)] },
-  axt: { name: 'Klingen', info: l => tr('Nahkampf ') + to(SHARP, '%', x => Math.round(x * 100))(l), cost: [c(2, 4), c(3, 7, 2), c(4, 11, 4)] },
+  helm: { name: PARTS['m-helm'].name, part: 1, info: made('helm'), cost: [c(2, 5), c(3, 10, 3), c(5, 15, 7), c(7, 21, 11)] },
+  axt: { name: 'Klingen', info: l => tr('Nahkampf ') + to(SHARP, '%', x => Math.round(x * 100))(l), cost: [c(3, 6), c(5, 11, 3), c(7, 18, 7)] },
   rucksack: { name: 'Rucksack', info: l => tr('Mehr dabei, ') + to(PACK, 'Plätze')(l), cost: [c(3, 2), c(6, 5, 1), c(9, 9, 3)] },
-  weste: { name: PARTS['m-weste'].name, part: 1, info: made('weste'), cost: [c(2, 3, 1), c(4, 5, 3), c(6, 8, 5), c(8, 12, 9)] },
-  handschuhe: { name: PARTS['m-handschuhe'].name, part: 1, info: made('handschuhe'), cost: [c(2, 2), c(3, 5, 1), c(4, 8, 3), c(5, 11, 5)] },
-  schuhe: { name: PARTS['m-schuhe'].name, part: 1, info: made('schuhe'), cost: [c(3, 1), c(5, 4, 1), c(7, 7, 3), c(9, 10, 5)] },
-  griff: { name: 'Griffband', kit: 1, info: l => tr`Schläge kosten ${[10, 20, 30][Math.min(2, l)]} % weniger Ausdauer`, cost: [c(3, 2), c(5, 4, 2), c(7, 7, 4)] },
-  magazin: { name: 'Magazine', kit: 1, info: l => tr`${[25, 50, 80][Math.min(2, l)]} % mehr Schuss im Magazin, Nachladen geht schneller`, cost: [c(0, 5, 1), c(0, 9, 3), c(0, 13, 6)] },
+  weste: { name: PARTS['m-weste'].name, part: 1, info: made('weste'), cost: [c(3, 5, 1), c(6, 9, 5), c(10, 13, 8), c(13, 20, 14)] },
+  handschuhe: { name: PARTS['m-handschuhe'].name, part: 1, info: made('handschuhe'), cost: [c(3, 3), c(5, 8, 2), c(7, 13, 5), c(8, 18, 8)] },
+  schuhe: { name: PARTS['m-schuhe'].name, part: 1, info: made('schuhe'), cost: [c(5, 2), c(8, 7, 2), c(11, 12, 5), c(15, 16, 8)] },
+  griff: { name: 'Griffband', kit: 1, info: l => tr`Schläge kosten ${[10, 20, 30][Math.min(2, l)]} % weniger Ausdauer`, cost: [c(5, 3), c(8, 7, 3), c(11, 12, 7)] },
+  magazin: { name: 'Magazine', kit: 1, info: l => tr`${[25, 50, 80][Math.min(2, l)]} % mehr Schuss im Magazin, Nachladen geht schneller`, cost: [c(0, 8, 2), c(0, 14, 5), c(0, 21, 10)] },
 };
 export const maxHull = S => HULL[S.up.rumpf] + S.up.laderaum * 20, maxCargo = S => CARGO[S.up.laderaum], maxPack = S => PACK[S.gear.rucksack] + S.bags * 2, maxSpeed = S => SPEED[S.up.motor];
 // Belegte Plätze: Gleiche Teile stapeln sich, jede zusätzliche Waffe braucht im Rucksack einen eigenen Platz
@@ -126,7 +126,7 @@ export function newGame(lv = 'mittel', map = HUGE + 1 + Math.floor(rnd() * 1e6))
     store: { holz: 0, schrott: 0, technik: 0, kanister: 1 }, gen: 0,
     boat: { x: HARBOR.x, y: HARBOR.y - 30, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, fuel: 100, hurt: 0 },
     cargo: [], pack: [], salv: null, spots: [], hit: 0,
-    gear: { axt: 0, rucksack: 0, weste: 0, helm: 0, handschuhe: 0, schuhe: 0, griff: 0, magazin: 0 }, fund: { leicht: {}, schwer: {} }, worn: { helm: 'mittel', weste: 'mittel', handschuhe: 'mittel', schuhe: 'mittel' }, breath: BREATH, clip: {}, arms: { brechstange: 1 }, rack: [], spare: [], rare: {}, tier: {}, look: null, weapon: 'brechstange', ammo: 0, bags: 0, dry: 0, luck: 2, news: [], life: 100, in: null, houses: {}, clean: {}, over: {}, sea: [], seaT: 6, kraken: null, krakenT: 14,
+    gear: { axt: 0, rucksack: 0, weste: 0, helm: 0, handschuhe: 0, schuhe: 0, griff: 0, magazin: 0 }, fund: { leicht: {}, schwer: {} }, worn: { helm: 'mittel', weste: 'mittel', handschuhe: 'mittel', schuhe: 'mittel' }, breath: BREATH, clip: {}, arms: { brechstange: 1 }, rack: [], spare: [], kits: 0, rare: {}, tier: {}, look: null, weapon: 'brechstange', ammo: 0, bags: 0, dry: 0, luck: 2, news: [], life: 100, in: null, houses: {}, clean: {}, over: {}, sea: [], seaT: 6, kraken: null, krakenT: 14,
     stats: { found: 0, kills: 0, sunk: 0, monsters: 0, houses: 0, sharks: 0, deep: 0 },
     guns: [], gunCool: [], gunAim: [], bandits: [], balls: [], raid: newRaid(), patrol: null, pace: 2, raidLost: 0, gun: 0, tower: 0,
   };
@@ -150,7 +150,7 @@ export function migrate(S) {
   if (!S.clean) { S.clean = {}; S.luck = 2; S.houses = {}; S.in = null; } // die Häuser haben seitdem andere Grundrisse
   S.map ??= 0; delete S.flares; delete S.shots; delete S.unl; // ältere Stände spielen im ersten Viertel weiter
   if (!S.rare) { S.rare = {}; S.houses = {}; S.in = null; } // seit es kleine und große Häuser gibt, sind die Grundrisse anders
-  S.pack ??= []; for (const k in GEAR) S.gear[k] ??= 0; S.breath ??= BREATH; S.clip ??= {};
+  S.kits ??= 0; S.pack ??= []; for (const k in GEAR) S.gear[k] ??= 0; S.breath ??= BREATH; S.clip ??= {};
   S.tier ??= Object.fromEntries(Object.keys(S.rare).map(k => [k, 2])); S.look ??= null;
   if (!S.rack) S.in = null; // Stände aus den ersten Fassungen: Die Häuser sind heute anders geschnitten, also steht man wieder vor der Tür
   if (!S.rack) { // früher trug man alle fünf Waffen: die drei stärksten bleiben am Mann, der Rest liegt im Schrank
@@ -320,6 +320,10 @@ export { SETBONUS, SETS, SLOTS4, PARTS, MADE, isPart, isGear, keyOf, partTier, p
 export function wearPart(S, set, slot) {
   if (partTier(S, set, slot) < 0 || S.worn[slot] === set) return false;
   const f = S.life / maxLife(S); S.worn[slot] = set; S.life = maxLife(S) * f; return true;
+}
+// Ablegen: das Teil bleibt im Inventar, nur der Platz am Körper wird frei
+export function strip(S, slot) {
+  if (!piece(S, slot)) return false; const f = S.life / maxLife(S); S.worn[slot] = ''; S.life = maxLife(S) * f; return true;
 }
 export function wearSet(S, set) { let any = false; for (const k of SLOTS4) any = wearPart(S, set, k) || any; return any; }
 // Ein gefundenes Teil zieht man gleich an, wenn der Platz leer ist oder dort schon dieselbe Rüstung sitzt
@@ -581,22 +585,31 @@ const bagOf = S => S.in ? S.pack : S.cargo;
 export const space = S => S.in ? maxPack(S) - packUsed(S) : maxCargo(S) - cargoUsed(S);
 const fit = (S, k) => S.in ? packFits(S, k) : cargoFits(S, k);
 export const carry = S => packUsed(S) < maxPack(S); // Platz für eine weitere Waffe im Rucksack
+const upper = (S, q) => S.arms[q.k] && (q.tier | 0) > tierOf(S, q.k); // besser als die gleiche Waffe, die man schon trägt
 // Was einem Teil im Weg steht, leer heißt: man kann es nehmen
-export const blocked = (S, q) => q.k in ITEMS ? (fit(S, q.k) > 0 ? '' : S.in ? tr('Rucksack voll') : tr('Schiff voll')) : q.k === 'verband' && S.life >= maxLife(S) ? tr('Du bist gesund') : q.k === 'tasche' && S.bags >= MAX_BAGS ? tr('Mehr Taschen kannst du nicht tragen') : isPart(q.k) && (q.tier | 0) <= partTier(S, PARTS[q.k].set, PARTS[q.k].slot) ? tr('Du hast schon ein besseres') : q.k in ARMS && swappable(S, q) ? tr('Du trägst schon 4 Waffen, und der Rucksack ist voll') : '';
+export const blocked = (S, q) => q.k in ITEMS ? (fit(S, q.k) > 0 ? '' : S.in ? tr('Rucksack voll') : tr('Schiff voll')) : q.k === 'verband' && S.kits >= KITS ? tr`Mehr als ${KITS} kannst du nicht tragen` : q.k === 'tasche' && S.bags >= MAX_BAGS ? tr('Mehr Taschen kannst du nicht tragen') : isPart(q.k) && (q.tier | 0) <= partTier(S, PARTS[q.k].set, PARTS[q.k].slot) ? tr('Du hast schon ein besseres') : q.k in ARMS && swappable(S, q) ? tr('Du trägst schon 4 Waffen, und der Rucksack ist voll') : q.k in ARMS && S.arms[q.k] && !carry(S) && !upper(S, q) ? tr('Rucksack voll') : '';
 export const swappable = (S, q) => q.k in ARMS && full(S, q.k) && !carry(S); // geht nur im Tausch
+// Neue Waffen kommen in den Rucksack, in der Hand bleibt, was man hält. Ist er voll, geht es auf einen freien Platz.
+// Nur mit leeren Händen nimmt man sie gleich in die Hand
+function stow1(S, q, L) {
+  const bare = !S.arms[S.weapon], was = S.weapon; if (!S.arms[q.k]) delete S.clip[q.k];
+  if (carry(S) && !bare) { S.spare.push({ k: q.k, tier: q.tier | 0 }); return; }
+  if (S.arms[q.k]) L.items.unshift(drop1(S, q.k)); // die schwächere gleiche Waffe bleibt liegen
+  S.arms[q.k] = 1; S.tier[q.k] = q.tier | 0; if (bare || was === q.k) S.weapon = q.k;
+}
 // swap: die Waffe, die man dafür liegen lässt. Mit scrap wird sie zerlegt, und was nicht mehr hineinpasst, fällt auf den Boden
 export function take(S, i, swap, scrap) {
   const L = S.look, q = L?.items[i]; if (q && swap && S.arms[swap] && swappable(S, q)) { const old = drop1(S, swap); if (scrap) shred(S, scrapOf(old)); else L.items.push(old); }
   if (!q || blocked(S, q)) return false;
   if (q.k in ITEMS) { const n = Math.min(q.n, fit(S, q.k)); for (let k = 0; k < n; k++) { bagOf(S).push(q.k); L.got.push(q.k); } if (!L.again) S.stats.found += n; q.n -= n; }
   else {
-    if (q.k === 'verband') { S.life = Math.min(maxLife(S), S.life + 35); q.n--; }
+    if (q.k === 'verband') { S.kits++; q.n--; }
     else if (q.k === 'munition') { S.ammo += q.n; q.n = 0; }
     else if (q.k === 'muenzen') { S.money += q.n; q.n = 0; }
     else if (KEEPSAKES.includes(q.k)) { L.kept = 1; q.n = 0; }
     else if (q.k === 'tasche') { S.bags++; S.news.push(q.k); q.n = 0; }
     else if (isPart(q.k)) { gain(S, q); q.n = 0; }
-    else { if (full(S, q.k)) S.spare.push({ k: q.k, tier: q.tier | 0 }); else { S.arms[q.k] = 1; S.tier[q.k] = q.tier | 0; S.weapon = q.k; } delete S.clip[q.k]; if (!q.used) { S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.tier ? '+' + q.tier : '')); } q.n = 0; }
+    else { stow1(S, q, L); if (!q.used) { S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.tier ? '+' + q.tier : '')); } q.n = 0; }
   }
   L.items = L.items.filter(q => q.n > 0); return true;
 }
@@ -629,8 +642,17 @@ export function closeLook(S, ev) {
   }
   if (L.got.length) ev.push({ k: 'loot', x: L.x, y: L.y, got: L.got });
 }
-// Waffe im Haus auf den Boden legen
-export function layDown(S, k) {
-  if (!S.in || !S.arms[k]) return false; (floorOf(S).drops ??= []).push({ ...drop1(S, k), x: S.in.x, y: S.in.y, t: 99, hold: 1, left: 1 }); return true;
+// Waffe ablegen: Sie kommt in den Rucksack, auf den Boden wirft man sie erst von dort
+export const layDown = (S, k) => carry(S) && putAway(S, k);
+// Ist der Rucksack voll, wirft man sie nach einer Warnung weg: im Haus auf den Boden, auf dem Wasser über Bord
+export function throwArm(S, k) {
+  if (!S.arms[k]) return false; const q = drop1(S, k); if (S.in) (floorOf(S).drops ??= []).push({ ...q, x: S.in.x, y: S.in.y, t: 99, hold: 1, left: 1 }); return true;
+}
+// Erste-Hilfe-Paket benutzen
+export const LOW = 0.3; // unter diesem Anteil Leben leuchtet der Knopf
+export const weak = S => S.life < maxLife(S) * LOW;
+export function useKit(S, ev) {
+  if (S.mode !== 'play' || !S.kits || S.life >= maxLife(S)) return false;
+  const n = Math.round(Math.min(maxLife(S) - S.life, maxLife(S) * KIT)); S.kits--; S.life = Math.min(maxLife(S), S.life + maxLife(S) * KIT); ev.push({ k: 'heal', n, x: S.in?.x ?? S.boat.x, y: S.in?.y ?? S.boat.y }); return true;
 }
 function harm(S, ev, n, why) { S.boat.hp -= n * (level(S).boat ?? 1); S.why = why; S.hit = 0.25; }

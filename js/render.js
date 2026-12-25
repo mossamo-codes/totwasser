@@ -426,6 +426,7 @@ export class Renderer {
     for (const q of vis) if (q.kind === MALL) this.quay(q, S, T); else this.door(q, S, T);
     this.buoys(S, T);
     if (S.kraken) { if (S.kraken.kind) drawRotten(this, S.kraken, T); else this.kraken(S.kraken, T); }
+    for (const q of S.guard?.list ?? []) if (!q.out && see(q.x, q.y, 120)) drawSerpent(this, q, T); // Haie auf ihrer Runde um die Insel
     for (const q of S.sea) drawSerpent(this, q, T);
     for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T, S.patrol?.sus);
     if (S.mode !== 'dead') { this.boat(S, T); this.ropes(S, T); }
@@ -451,6 +452,7 @@ export class Renderer {
     if (K && K.t < N.warn) { // Warnring liegt über der Dunkelheit, sonst sieht man ihn nicht
       g.globalAlpha = 0.65 + Math.sin(T * 14) * 0.3; g.strokeStyle = '#ff9b7d'; g.lineWidth = 3.5; g.setLineDash([14, 10]); g.beginPath(); g.arc(K.x, K.y, N.r, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
+    for (const q of S.guard?.list ?? []) if (!q.out && see(q.x, q.y, 120)) serpentGlow(this, q, T);
     for (const q of S.sea) serpentGlow(this, q, T);
     globs(this, S, T);
     for (const q of [...S.sea, ...(K?.t > N.warn ? [K] : [])]) if (q.max && q.hp < q.max) { // Lebensbalken nach dem ersten Treffer

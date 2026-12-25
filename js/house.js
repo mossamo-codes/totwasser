@@ -4,7 +4,7 @@ import { PUNCH } from './ship.js';
 import { level, age } from './level.js';
 import { gift } from './story.js';
 import { stats, isPart, PARTS, partTier } from './armor.js';
-import { ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier, tire, refill, BREATH, PAUSE, clipMax, loaded, uses, isGear, loadTime } from './arms.js';
+import { KITS, ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier, tire, refill, BREATH, PAUSE, clipMax, loaded, uses, isGear, loadTime } from './arms.js';
 import { guestAt, guestsOn, freed } from './crew.js';
 import { special, dungeonPlan } from './dungeon.js';
 import { buildings, rng, MALL, ISLE, haven } from './world.js';
@@ -389,7 +389,7 @@ function pickup(S, fit, items, ev) {
     if (q.k in items) { const all = q.n || 1, n = Math.min(all, fit(q.k)); if (!n) { m.full = true; return true; } for (let j = 0; j < n; j++) S.pack.push(q.k); if (!q.used) S.stats.found += n; if (n < all) { q.n = all - n; m.full = true; return true; } }
     else if (q.k === 'munition') S.ammo += q.n;
     else if (q.k === 'muenzen') S.money += q.n;
-    else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
+    else if (q.k === 'verband') { if (S.kits >= KITS) return true; S.kits++; }
     ev.push({ k: 'pick', x: q.x, y: q.y, item: q.k, n: q.n });
     return false;
   });
