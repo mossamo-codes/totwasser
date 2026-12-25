@@ -1086,4 +1086,9 @@ export const EN = {
   'Haie drehen dort ihre Runden, und sie sind stärker als bisher. Fahr erst mit gutem Boot und guter Harpune hin.': 'Sharks patrol there, and they are stronger than before. Only go with a good boat and a good harpoon.',
   'Stärkere Gegner': 'Stronger enemies',
   'Sobald du die Insel erreicht hast, halten alle Gegner mehr aus und treffen härter.': 'Once you have reached the island, all enemies can take more and hit harder.',
+  'Alpha 5.41': 'Alpha 5.41',
+  'Tasten': 'Buttons',
+  'Alle Tasten im Spiel reagieren beim ersten Tipp. Pause, Inventar und Karte gehen jetzt auch, während dein Daumen steuert.': 'Every button in the game responds to the first tap. Pause, inventory and map now also work while your thumb is steering.',
+  'Funkspruch am Morgen': 'Morning radio call',
+  'Sitzt jemand fest, sagt dir der Funkspruch wieder, in welchem Haus.': 'When someone is trapped, the radio call tells you which house again.',
 };

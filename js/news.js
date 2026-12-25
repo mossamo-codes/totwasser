@@ -2,6 +2,10 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 15, name: 'Alpha 5.41', list: [
+    ['Tasten', 'Alle Tasten im Spiel reagieren beim ersten Tipp. Pause, Inventar und Karte gehen jetzt auch, während dein Daumen steuert.'],
+    ['Funkspruch am Morgen', 'Sitzt jemand fest, sagt dir der Funkspruch wieder, in welchem Haus.'],
+  ] },
   { n: 14, name: 'Alpha 5.4', list: [
     ['Neue Waffen', 'Gefundene Waffen kommen zuerst in den Rucksack. In der Hand bleibt, was du hältst. Nach dem Kampf wählst du im Inventar selbst.'],
     ['Ablegen', 'Abgelegte Waffen und Rüstung bleiben im Inventar. Nur wenn der Rucksack voll ist, wird die Waffe rausgeworfen, und das Spiel warnt dich vorher.'],

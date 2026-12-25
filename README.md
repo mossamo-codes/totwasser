@@ -1,6 +1,6 @@
 # Totwasser
 
-Alpha 5.4 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser. Und auf Kanal 16 meldet sich eine Kinderstimme.
+Alpha 5.41 eines Survival-Spiels fürs Handy, direkt im Browser. Tagsüber birgst du mit dem Boot Vorräte in einer überfluteten Stadt und durchsuchst Häuser voller Zombies. Nachts jagt etwas im Wasser. Und auf Kanal 16 meldet sich eine Kinderstimme.
 
 Spielbar auf Deutsch und Englisch. A survival game for your phone, playable in English and German.
 

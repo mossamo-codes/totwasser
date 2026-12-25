@@ -1,3 +1,4 @@
+import { placeName } from './dungeon.js';
 import * as G from './game.js';
 import * as W from './world.js';
 import * as H from './house.js';
@@ -25,12 +26,13 @@ const copy = o => JSON.parse(JSON.stringify(o));
 const save = () => { if (saved && screen !== 'title') { // ohne begonnenes Spiel gibt es nichts zu sichern
   store.set('', S); store.set('-morgen', check); saved = true; } };
 const checkpoint = () => { check = copy(S); save(); };
-let deaf = 0; // bis dahin sind Menütasten taub, damit ein Tipp aus dem Spiel nichts auslöst
+let deaf = 0, limit = 0; // bis dahin sind Menütasten taub, damit ein Tipp aus dem Spiel nichts auslöst
 const mute_ = ms => { deaf = performance.now() + ms; };
 const secret = () => G.mapless(S); // Hardcore: keine Karte
 function go(name) {
   const from = screen; screen = name; U.show(name); stopStick(); held.act = held.arm = false;
-  if (name === 'dead' || name === 'dawn') mute_(900); else if (name === 'confirm') mute_(250); // eine Rückfrage muss sofort antworten
+  if (name === 'dead') { mute_(500); limit = deaf + 3500; } // nur hektisches Weitertippen aus dem Kampf verlängert die Sperre, und höchstens so lange
+  else if (name === 'dawn') mute_(from ? 300 : 700); else if (name === 'confirm') mute_(250); // Rückfragen müssen sofort antworten
   if (name === 'dock') { if (from !== 'confirm') U.setTab('boot'); U.dock(S); } // nach einer Rückfrage bleibt der Reiter stehen
   if (name === 'dawn') U.dawn(S);
   if (name === 'dead') U.dead(S);
@@ -57,7 +59,7 @@ function confirm_(text, yes, fn) { $('conft').textContent = text; $('yes').textC
 const slot = n => { const q = store.get('-platz' + n); return q && valid(q.S) ? q : null; };
 const showSlots = saving => { U.slots([1, 2, 3].map(slot), saving, S); };
 function start(state, from) { S = state; check = from; G.useMap(S); saved = true; R.scene(); R.fall = null; R.inCam = null; R.cam.x = S.boat.x; R.cam.y = S.boat.y; trail.length = 0; resume(); save(); U.quiet(); if (S.t < 1 && !Coach.on(S)) hello(); }
-const called_ = () => { const q = S.call, p = q && G.PROS[q.k]; if (p) U.alarm(tr`Funkspruch von ${p.name}`, q.self ? tr`${tr(p.job)}. Hat sich allein bis zum Hafen durchgeschlagen.` : q.k2 ? tr`${p.name} und ${G.PROS[q.k2].name} sitzen zusammen fest: ${U.placeName(W.buildings[q.i].kind)} im ${tr(G.bearing(q.i))}. Sie sind auf verschiedenen Etagen.` : U.placeName(W.buildings[q.i].kind) ? tr`${tr(p.job)}, sitzt fest: ${U.placeName(W.buildings[q.i].kind)} im ${tr(G.bearing(q.i))}. Such auf allen Etagen.` : tr`${tr(p.job)}, sitzt in einem Haus im ${tr(G.bearing(q.i))} fest. Achte auf das rote Blinklicht.`, 'mensch', 'day'); };
+const called_ = () => { const q = S.call, p = q && G.PROS[q.k]; if (p) U.alarm(tr`Funkspruch von ${p.name}`, q.self ? tr`${tr(p.job)}. Hat sich allein bis zum Hafen durchgeschlagen.` : q.k2 ? tr`${p.name} und ${G.PROS[q.k2].name} sitzen zusammen fest: ${placeName(W.buildings[q.i].kind)} im ${tr(G.bearing(q.i))}. Sie sind auf verschiedenen Etagen.` : placeName(W.buildings[q.i].kind) ? tr`${tr(p.job)}, sitzt fest: ${placeName(W.buildings[q.i].kind)} im ${tr(G.bearing(q.i))}. Such auf allen Etagen.` : tr`${tr(p.job)}, sitzt in einem Haus im ${tr(G.bearing(q.i))} fest. Achte auf das rote Blinklicht.`, 'mensch', 'day'); };
 const hello = () => U.alarm(tr`Tag ${S.day}`, S.day === 1 && !G.radioOn(S) ? tr('Das Funkgerät ist tot. Für die Reparatur brauchst du 2 Technik.') : G.pirates(S) ? tr('Piraten wurden gesichtet. Beschütze dein Lager!') : tr('Die Sonne geht auf. Sammle Vorräte, bevor es dunkel wird.'), 'sonne', 'day');
 
 // Intro: beim ersten Start auf diesem Gerät und vor jedem neuen Spiel, aber nicht zweimal hintereinander
@@ -82,14 +84,14 @@ for (const k of ['musik', 'klang']) {
 }
 // Neue Version: Wer schon gespielt hat, bestätigt einmal, was neu ist. Neue Spieler sehen gleich das Intro
 let since = VERSION.n; // zuletzt bestätigte Version
-const home = () => { if (since < VERSION.n) { U.news(NEWS.filter(v => v.n > since)); go('news'); mute_(500); } else if (store.get('-intro')) go('title'); else film(() => go('title')); };
+const home = () => { if (since < VERSION.n) { U.news(NEWS.filter(v => v.n > since)); go('news'); mute_(350); } else if (store.get('-intro')) go('title'); else film(() => go('title')); };
 // Bleibt das Spiel tagelang offen, fragt es beim Zurückkommen nach, ob es etwas Neues gibt
 let offered = VERSION.n, asked = 0;
 async function look4() {
   if (Date.now() - asked < 60000) return; asked = Date.now();
   try {
     const { n } = await (await fetch('version.json', { cache: 'no-store' })).json();
-    if (n > offered && (screen === 'title' || screen === 'pause')) { offered = n; open('update'); mute_(500); } else if (n > offered) asked = 0;
+    if (n > offered && (screen === 'title' || screen === 'pause')) { offered = n; open('update'); mute_(350); } else if (n > offered) asked = 0;
   } catch { /* ohne Netz einfach weiterspielen */ }
 }
 async function reload() { // alle Dateien frisch holen, damit nicht alte und neue gemischt laufen
@@ -209,12 +211,23 @@ function say(id) {
 }
 // Funkspruch um acht: hält das Spiel an
 let after = null;
-function radio(then = null) { after = then; go('funk'); mute_(500); U.radio(false); A.play('funk'); }
+function radio(then = null) { after = then; go('funk'); mute_(350); U.radio(false); A.play('funk'); }
 const scrapAsk = q => tr`${tr(G.ARMS[q.k].name)} (${tr(G.TIERS[q.tier | 0].name)}) zerlegen? Du bekommst ${Object.entries(G.scrapOf(q)).map(([k, n]) => `${n} ${tr(G.ITEMS[k])}`).join(', ')}. Die Waffe ist dann weg.`;
 const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), gun: k => G.mountGun(S, +k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), magazin: () => G.loadTower(S), mann: () => G.manTower(S), ruin: k => G.clearRuin(S, k, ev), better: k => G.better(S, k), paint: k => G.paintBoat(S, k) && (U.preview(null), true), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (performance.now() < deaf) { if (screen === 'dead' || screen === 'dawn') mute_(700); return; } // wer im Kampf weitertippt, verlängert dort die Sperre
+  const b = e.target.closest('button'); if (!b) return; if (b === second && performance.now() < secondT) { second = null; return; }
+  press(b);
+});
+// Liegt schon ein Finger auf dem Steuerkreis, macht der Browser aus dem zweiten keinen Klick. Die Tasten im Spielbild lösen dann beim Loslassen aus
+let second = null, secondT = 0;
+$('hud').addEventListener('pointerup', e => {
+  if (e.isPrimary || e.pointerType !== 'touch') return; const b = e.target.closest('button[data-do]'), r = b?.getBoundingClientRect();
+  if (!b || e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return;
+  second = b; secondT = performance.now() + 500; press(b);
+});
+document.addEventListener('touchstart', () => {}, { passive: true }); // erst damit leuchten gedrückte Tasten auf dem iPhone auf
+function press(b) {
+  if (performance.now() < deaf) { if (screen === 'dead') deaf = Math.max(deaf, Math.min(limit, performance.now() + 300)); return; }
   A.start();
   const d = b.dataset.do, k = b.dataset.k;
   if (DO[d]) DO[d](b);
@@ -226,7 +239,7 @@ document.addEventListener('click', e => {
     if (d === 'sleep') go('dawn'); else U.dock(S, done ?? '');
     save();
   }
-});
+}
 function act() {
   if (screen || S.mode !== 'play') return; if (S.salv?.g === 'winde') { A.start(); return; } // hier zählt das Halten
   A.start();
@@ -240,8 +253,9 @@ function repeat() {
   if (S.in) { if (held.act && S.in.cool <= 0 && (!G.equipped(S).gun || S.in.load || G.aimed(S))) G.action(S, ev); } else if (held.arm) G.harpoon(S, ev);
 }
 for (const [id, f] of [['act', act], ['arm', arm]]) {
-  $(id).addEventListener('pointerdown', e => { e.preventDefault(); held[id] = true; f(); });
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { held[id] = false; });
+  let who = null; $(id).addEventListener('pointerdown', e => { e.preventDefault(); held[id] = true; who = e.pointerId; f(); });
+  $(id).addEventListener('pointerleave', () => { held[id] = false; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === who) held[id] = false; }, true); // am Fenster, denn die Taste kann unter dem Finger verschwinden
 }
 
 $('hilfe').addEventListener('pointerdown', e => { e.preventDefault(); if (screen || S.mode !== 'play') return; A.start(); G.useKit(S, ev); }); // Erste Hilfe
@@ -254,9 +268,10 @@ function stopStick() { stick = null; inp.x = inp.y = 0; $('stick').hidden = true
 $('film').addEventListener('click', () => /* nicht pointerdown, sonst trifft der letzte Tipp das Menü darunter */ { A.start(); Film.next(); });
 $('funk').addEventListener('pointerdown', e => { if (performance.now() > deaf && $('funkbtn').hidden) { U.radio(true); mute_(350); } });
 $('game').addEventListener('pointerdown', e => {
-  if (screen || stick) return;
+  if (screen) return;
   A.start();
-  if (S.salv && !['schloss', 'winde'].includes(S.salv.g)) G.action(S, ev);
+  if (S.salv && !['schloss', 'winde'].includes(S.salv.g)) G.action(S, ev); // auch mit dem zweiten Daumen
+  if (stick) return;
   const pad = !S.salv && $('pad').getBoundingClientRect(), px = pad && pad.left + pad.width / 2, py = pad && pad.top + pad.height / 2, on = pad?.width && Math.hypot(e.clientX - px, e.clientY - py) < pad.width / 2 + 16; // Daumen auf dem gezeichneten Kreis: seine Mitte zählt
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, live: !S.salv, game: S.salv?.g, tap: !S.salv && !S.in && onMap(e.clientX, e.clientY) ? e.timeStamp : 0, x0: e.clientX, y0: e.clientY };
   if (on) { stick.x = px; stick.y = py; stick.tap = 0; steer(e); }
@@ -334,7 +349,7 @@ function effects() {
     if (e.k === 'grow') { G.grow(S); setTimeout(() => U.alarm(tr('Die Karte ist größer geworden'), tr('Hinter der Stadt liegt jetzt offenes Meer. Dort jagt etwas anderes als Schlangen.'), 'karte', 'day'), 900); }
     if (e.k === 'town' && NEWS_OF[e.step]) U.alarm(...NEWS_OF[e.step](), 'day');
     if (e.k === 'leine') { R.ring(e.x, e.y, 34, '#d5e2cf', 0.7); R.burst(e.x, e.y, 7, ['#d5e2cf', '#a57e53'], 46, 3, 0.45); R.shake = Math.max(R.shake, 0.12); }
-    if (e.k === 'moored' && e.i === 'hafen' && e.go && !S.unl && !screen) { go('dock'); mute_(400); save(); }
+    if (e.k === 'moored' && e.i === 'hafen' && e.go && !S.unl && !screen) { go('dock'); mute_(350); save(); }
     if (e.k === 'door') held.act = false; // sonst schlägt man drinnen gleich los
     if (e.k === 'door' || e.k === 'stairs') { R.sure = null; R.scene(); R.inCam = null; }
     if (e.k === 'whack') { R.burst(e.x, e.y, 9, ['#7a2a22', '#a9b886', '#5c7154'], 110, 4, 0.5); R.shake = 0.35; }
@@ -413,7 +428,7 @@ function effects() {
     if (e.k === 'aboard') R.say(b.x, b.y - 14, e.rest ? tr`Schiff voll, ${e.rest} im Rucksack` : tr`${e.n} ${e.n === 1 ? tr('Teil') : tr('Teile')} aufs Schiff`, e.rest ? '#ffb489' : '#8fe0bd');
     if (e.k === 'stow') R.fly.push({ x: b.x, y: b.y, k: e.item, t: 0, i: e.n });
     if (e.k === 'unloaded') {
-      if (e.menu && !screen) { go('dock'); mute_(400); U.dock(S, e.left ? tr`Lager voll. ${e.left} ${e.left === 1 ? tr('Teil bleibt') : tr('Teile bleiben')} auf dem Schiff.` : tr`${e.n} ${e.n === 1 ? tr('Teil') : tr('Teile')} eingelagert.`, e.got); } else R.say(b.x, b.y - 14, e.left ? tr('Lager voll!') : tr('Alles im Lager'), e.left ? '#ffb489' : '#8fe0bd');
+      if (e.menu && !screen) { go('dock'); mute_(350); U.dock(S, e.left ? tr`Lager voll. ${e.left} ${e.left === 1 ? tr('Teil bleibt') : tr('Teile bleiben')} auf dem Schiff.` : tr`${e.n} ${e.n === 1 ? tr('Teil') : tr('Teile')} eingelagert.`, e.got); } else R.say(b.x, b.y - 14, e.left ? tr('Lager voll!') : tr('Alles im Lager'), e.left ? '#ffb489' : '#8fe0bd');
       save();
     }
     if (e.k === 'evening') U.alarm(tr('Es wird Abend'), S.in ? tr('Bald ist Nacht. Im Dunkeln verwandeln sie sich. Sieh zu, dass du rauskommst.') : tr('Bald ist Nacht. Fahr zum Hafen oder mach dich bereit.'), 'sonne', 'eve');
