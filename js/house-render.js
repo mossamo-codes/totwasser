@@ -1,15 +1,17 @@
 // Zeichnet das Innere der Häuser: Räume, Möbel, Männchen, Taschenlampe
+import { sack, sackLight } from './berg-render.js';
 import { TAU, clamp, lerp, canvas, blob, slab, poly } from './paint.js';
 import { rng } from './world.js';
 import { ARMS } from './arms.js';
-import { near, residents, planOf, sight, overgrown, TILE as T } from './house.js';
+import { isBoss, near, residents, planOf, sight, overgrown, TILE as T } from './house.js';
 import { fitting, decor, lights, gate } from './mall-render.js';
 import { isleFitting, village, cliff } from './isle-render.js';
 import { locked } from './quests.js';
+import { dungeonFitting, tanks, tankLight, vaultDoor, signs } from './dungeon-render.js';
 import { person, man, zombie, eyes, corpse, glob } from './figures.js';
 const TINT = ['255,200,90', '110,215,90', '80,165,255', '185,110,255', '255,150,50', '170,240,255']; // Schein der Farbstufen
 import { growth, wallGrowth, curtain, spores } from './fungus.js';
-import { dark, isNight, floorOf, chestFree, tierOf } from './game.js';
+import { dark, isNight, floorOf, chestFree, tierOf, isGear } from './game.js';
 
 const FLOORS = [['#6b5138', '#7f6345', '#533d2a'], ['#5f6f69', '#768781', '#495752'], ['#6d3f38', '#80504a', '#55302b'], ['#665f4d', '#7a725d', '#504a3b'], ['#4f5d38', '#64723f', '#3f4c2e'], ['#5b615c', '#70776f', '#454b47']];
 const PAPER = ['#8f8463', '#74857f', '#9a6a55', '#837a62', '#5c6a42', '#747b72'];
@@ -51,10 +53,11 @@ function paintHouse(P, clean, wild) {
   }
   if (isle && P.open) cliff(g, P);
   if (!P.safe) wallGrowth(g, P, clean);
-  for (const it of P.items) if (typeof it.look === 'string') { if (!isleFitting(g, it, r)) fitting(g, it, r); } else furniture(g, it, r, !!P.boss);
+  for (const it of P.items) if (typeof it.look === 'string') { if (!dungeonFitting(g, it, r, P) && !isleFitting(g, it, r)) fitting(g, it, r); } else furniture(g, it, r, !!P.boss);
   finish(g, P, r, at);
-  if (P.up) steps(g, P.up.at, P.up.inward, true);
-  if (P.f) { steps(g, P.exit, P.inward, false); return c; }
+  signs(g, P); const down = P.kind === 'aquarium'; // im Aquarium geht es abwärts
+  if (P.up) steps(g, P.up.at, P.up.inward, !down);
+  if (P.f) { if (down) { steps(g, P.exit, P.inward, true); return c; } steps(g, P.exit, P.inward, false); return c; }
   const [ex, ey] = P.exit; g.fillStyle = '#a57e53'; for (let k = -2; k < 2; k++) if (P.inward[0]) g.fillRect(ex - 17, ey + k * 17, 34, 15); else g.fillRect(ex + k * 17, ey - 17, 15, 34);
   g.fillStyle = 'rgba(40,22,10,.4)'; for (let k = 0; k < 26; k++) { const x = ex + (r() - 0.5) * 60, y = ey + (r() - 0.5) * 60; if (Math.abs(x - ex) < (P.inward[0] ? 16 : 32) && Math.abs(y - ey) < (P.inward[0] ? 32 : 16)) g.fillRect(x, y, P.inward[0] ? 5 + r() * 8 : 0.7, P.inward[0] ? 0.7 : 5 + r() * 8); }
   return c;
@@ -142,11 +145,16 @@ export function item(g, k) {
 }
 const star = (g, x, y, a) => { const b = a * 0.24; poly(g, [[x, y - a], [x + b, y - b], [x + a, y], [x + b, y + b], [x, y + a], [x - b, y + b], [x - a, y], [x - b, y - b]]); g.fill(); };
 
+function rock(g, x, y, n) {
+  const r = rng(n * 77 + 5); g.fillStyle = 'rgba(6,10,10,.72)'; blob(g, x + T / 2, y + T / 2 + 2, T * 0.62, T * 0.54, 10, r, 0.3); g.fill();
+  for (let k = 0; k < 15; k++) { const s = 15 - k * 0.6, X = x + r() * (T - s), Y = y + r() * (T - s); g.fillStyle = 'rgba(6,10,10,.5)'; g.fillRect(X + 2, Y + 3, s, s * 0.8); g.fillStyle = ['#8d8a78', '#6d6a5c', '#a7a08a', '#54584f'][k % 4]; slab(g, X, Y, s, s * 0.8, r, 5); g.fill(); }
+  g.strokeStyle = '#4c3826'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 2, y + T - 6); g.lineTo(x + T - 4, y + 7); g.stroke(); g.strokeStyle = '#8f6b45'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x + 2, y + T - 7.5); g.lineTo(x + T - 4, y + 5.5); g.stroke();
+}
 export function drawHouse(R, S, dt) {
   const { g, dg, w, h, d } = R, m = S.in, P = planOf(S), done = floorOf(S), free = chestFree(S), time = (R.time += dt), z = R.z * 1.22;
   const key = P.seed + '/' + P.f + '/' + (done.day ?? S.day) + '/' + !!done.gate, wild = !P.safe && overgrown(S, m.i);
   if (key !== artKey) { // der Durchgang zählt gerade vielleicht als Wand, gemalt wird er immer offen
-    const cells = (P.end?.gate ?? []).map(([x, y]) => y * P.C + x), was = cells.map(c => P.g[c]);
+    const cells = [...(P.end?.gate ?? []), ...(P.vault?.gate ?? [])].map(([x, y]) => y * P.C + x), was = cells.map(c => P.g[c]);
     if (artKey.split('/')[0] !== '' + P.seed) R.inCam = null;
     cells.forEach(c => { P.g[c] = 0; }); art = paintHouse(P, done.gate, wild); cells.forEach((c, i) => { P.g[c] = was[i]; }); artKey = key;
   }
@@ -162,8 +170,10 @@ export function drawHouse(R, S, dt) {
   view(); g.drawImage(art, 0, 0, P.C * T, P.R * T);
   for (const it of P.items) if (it.box) { // geöffnet oder noch lohnend
     const x = it.x * T, y = it.y * T;
+    if (done.lost?.includes(it.id)) { rock(g, x, y, it.id); continue; } // im abgenutzten Haus liegt hier nur noch Schutt
     if (done.open.includes(it.id)) { g.fillStyle = 'rgba(12,16,16,.62)'; g.fillRect(x + 6, y + 6, T - 12, T - 12); }
   }
+  tanks(g, P, time, done.trap); if (P.vault) vaultDoor(g, P, done.vault, S.houses[m.i].key, time);
   curtain(g, P, done.gate, time);
   if (locked(S, m.i, m.f)) gate(g, P.up.at, P.up.inward);
   for (const o of R.marks) {
@@ -171,16 +181,22 @@ export function drawHouse(R, S, dt) {
     g.globalAlpha = clamp(3 - o.t * 0.4, 0, 0.7); if (o.t > 8) continue; const r = rng(Math.floor(o.a * 999)); g.fillStyle = '#6d8a2c'; blob(g, o.x, o.y, 17, 12, 16, r, 0.35, o.a); g.fill(); g.fillStyle = '#b9d24a'; blob(g, o.x - 2, o.y - 2, 10, 6, 12, r, 0.35, o.a); g.fill();
   } g.globalAlpha = 1;
   for (const q of m.z) {
-    const boss = q.kind === 'knaeuel', size = boss ? 50 : q.kind === 'brocken' ? 34 : 23;
+    const boss = isBoss(q.kind), size = boss ? 50 : q.kind === 'jaeger' ? 40 : (q.kind === 'brocken' ? 34 : 23) * (q.mut ? 1.2 : 1);
     if (q.wind > 0 && q.move === 'dash') { // Bahn, auf der sich das Knäuel gleich wälzt
-      const l = Math.min(230, sight(P, q.x, q.y, q.a, 230)); g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.globalAlpha = 0.28 + Math.sin(time * 22) * 0.12; g.fillStyle = '#e0452c'; g.fillRect(0, -34, l, 68); for (let k = 30; k < l; k += 34) poly(g, [[k, -26], [k + 22, 0], [k, 26], [k + 8, 0]]), g.fill(); g.restore(); g.globalAlpha = 1;
+      const v = boss ? 1 : q.kind === 'brocken' ? 0.72 : 0.5, L = q.kind === 'laeufer' ? 165 : 220, l = Math.min(L, sight(P, q.x, q.y, q.a, L)); g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.globalAlpha = 0.28 + Math.sin(time * 22) * 0.12; g.fillStyle = '#e0452c'; g.fillRect(0, -34 * v, l, 68 * v); for (let k = 30; k < l; k += 34 * v) poly(g, [[k, -26 * v], [k + 22 * v, 0], [k, 26 * v], [k + 8 * v, 0]]), g.fill(); g.restore(); g.globalAlpha = 1;
     } else if (q.wind > 0 && q.move !== 'spit') { g.globalAlpha = 0.5; g.fillStyle = q.move === 'fan' ? '#9db83a' : '#c9402a'; blob(g, q.x, q.y, size, size, 14, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     zombie(g, q, q.awake ? time * (q.stun > 0 ? 0.2 : 1.1) : time * 0.3);
     if (q.flash > 0) R.glow(q.x, q.y, size * 1.3, '255,190,150', q.flash * 4);
+    if (q.pin > 0) { g.save(); g.translate(q.x, q.y); g.rotate(q.a + 2.6); g.lineCap = 'round'; for (const [c, l] of [['#15191b', 4], ['#d5ddd2', 2]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(-4, 0); g.lineTo(24, 0); g.stroke(); } g.restore(); }
+    if (q.turning > 0) { R.glow(q.x, q.y, 40 + (1.3 - q.turning) * 50, '255,130,50', 0.35 + Math.sin(time * 30) * 0.15); if (Math.random() < 0.5) R.burst(q.x, q.y, 1, ['#ff9440', '#7a2a22', '#e2b172'], 90, 4, 0.6); }
+    if (q.key) { const y = q.y - size - 20 + Math.sin(time * 3) * 2; R.glow(q.x, y, 30, '255,214,110', 0.7); g.save(); g.translate(q.x, y); g.rotate(-0.6); g.strokeStyle = '#3a2a0c'; g.lineWidth = 5.4; for (const l of [5.4, 2.8]) { g.lineWidth = l; g.strokeStyle = l > 4 ? '#3a2a0c' : '#ffd25e'; g.beginPath(); g.arc(-6, 0, 4, 0, TAU); g.moveTo(-2, 0); g.lineTo(10, 0); g.lineTo(10, 4); g.moveTo(6, 0); g.lineTo(6, 3.4); g.stroke(); } g.restore(); }
     if (q.hp < (q.max ?? 60)) { const w = boss ? 62 : 28, y = q.y - size - 8; g.fillStyle = 'rgba(8,14,16,.9)'; g.fillRect(q.x - w / 2 - 1, y - 1, w + 2, boss ? 8 : 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - w / 2, y, w * Math.max(0, q.hp) / (q.max ?? 60), boss ? 6 : 4); }
   }
   const talk = P.safe || m.folk?.length ? near(S) : null;
-  for (const q of [...(P.safe ? residents(S, P) : []), ...(m.folk ?? [])]) { const d = Math.hypot(m.x - q.x, m.y - q.y); person(g, q === talk ? { ...q, a: Math.atan2(m.y - q.y, m.x - q.x) } : q, time); if (!P.safe && !q.with && d > 60) R.glow(q.x, q.y, 60, '160,235,200', 0.3 + Math.sin(time * 3) * 0.1); }
+  for (const q of [...(P.safe ? residents(S, P) : []), ...(m.folk ?? [])]) { const d = Math.hypot(m.x - q.x, m.y - q.y); person(g, q === talk ? { ...q, a: Math.atan2(m.y - q.y, m.x - q.x), k: q.k ?? q.pro } : q.pro ? { ...q, k: q.pro } : q, time); if (!P.safe && !q.with && d > 60) R.glow(q.x, q.y, 60, '160,235,200', 0.3 + Math.sin(time * 3) * 0.1); }
+  // Der Horcher hört: Wellen laufen von dir zu ihm
+  const hunter = m.z.find(q => q.kind === 'jaeger');
+  if (hunter && m.hush < 0.9) for (let k = 0; k < 3; k++) { const f = (time * 0.9 + k / 3) % 1; g.globalAlpha = (1 - f) * 0.4; g.strokeStyle = hunter.hears ? '#ff9b7d' : '#dfe6d8'; g.lineWidth = 2.5; g.beginPath(); g.arc(m.x, m.y, 18 + f * 230, 0, TAU); g.stroke(); } g.globalAlpha = 1;
   if (S.mode !== 'dead') man(g, m, S, tierOf(S));
   for (const q of m.spit ?? []) glob(g, q, time);
   R.boltsFx(dt); R.particles(dt);
@@ -189,10 +205,12 @@ export function drawHouse(R, S, dt) {
   const cone = [[m.x, m.y]], range = 285, half = 0.52;
   for (let i = 0; i <= 40; i++) { const a = m.a + (i / 20 - 1) * half, l = Math.min(range, sight(P, m.x, m.y, a, range) + 22); cone.push([m.x + Math.cos(a) * l, m.y + Math.sin(a) * l]); }
   dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, R.dark.width, R.dark.height);
-  dg.fillStyle = `rgba(6,13,17,${P.safe ? (P.open ? lerp(0.12, 0.72, dn) : lerp(0.42, 0.62, dn)) : lerp(0.6, 0.87, dn)})`; dg.fillRect(0, 0, R.dark.width, R.dark.height);
+  dg.fillStyle = `rgba(6,13,17,${P.safe ? (P.open ? lerp(0.12, 0.72, dn) : lerp(0.42, 0.62, dn)) : P.kind === 'aquarium' && P.f ? 0.8 : Math.min(0.96, lerp(0.6, 0.87, dn) + (m.black > 0 ? 0.34 * clamp(m.black / 4, 0, 1) : 0))})`; dg.fillRect(0, 0, R.dark.width, R.dark.height);
   dg.setTransform(z / 2, 0, 0, z / 2, w / 4 - cx * z / 2, h / 4 - cy * z / 2); dg.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a, shape) => { const q = dg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.6, `rgba(0,0,0,${a * 0.75})`); q.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = q; if (shape) { poly(dg, shape); dg.fill(); } else dg.fillRect(x - r, y - r, r * 2, r * 2); };
   hole(m.x, m.y, 92, 0.85); hole(m.x, m.y, range * 1.08, 1, cone); hole(P.exit[0], P.exit[1], 95, 0.85); for (const [x, y, r] of P.lamps ?? []) hole(x, y, r * (1.05 + Math.sin(time * 5 + x) * 0.015), 0.9);
+  for (const [x, y, w2, h2] of tankLight(P)) { dg.fillStyle = 'rgba(0,0,0,.62)'; dg.fillRect(x, y, w2, h2); hole(x + w2 / 2, y + h2, w2 * 0.7, 0.4); }
+  if (R.flare && (R.flare.t += dt) > 1.6) R.flare = null; if (R.flare) hole(R.flare.x, R.flare.y, 420, 1 - R.flare.t / 1.6); // Leuchtkugel
   const sure = R.sure; if (sure && (sure.t += dt) > (sure.small ? 2.4 : 3.4)) R.sure = null;
   if (R.sure) { const f = Math.min(1, sure.t / 1.1) * (sure.small ? 0.6 : 1), a = Math.min(1, ((sure.small ? 2.4 : 3.4) - sure.t) / 1.6) * (sure.small ? 0.7 : 1); hole(sure.x, sure.y, 60 + 560 * f, 0.8 * a); } // Haus gesichert: Licht läuft durch alle Räume
   g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(R.dark, 0, 0, w, h); R.sepia(dn * 0.1); view();
@@ -201,9 +219,11 @@ export function drawHouse(R, S, dt) {
     if (f < 1) for (const [o, c, l] of [[0, '#fff1c4', 7], [0.1, '#8fe0bd', 4]]) { const q = Math.max(0, f - o); g.globalAlpha = (1 - f) * 0.9; g.strokeStyle = c; g.lineWidth = l * (1 - f * 0.5); g.beginPath(); g.arc(sure.x, sure.y, 30 + 430 * q, 0, TAU); g.stroke(); } g.globalAlpha = 1;
     if (Math.random() < 0.8) { const b = Math.random() * TAU, l = 40 + Math.random() * 170; R.burst(sure.x + Math.cos(b) * l, sure.y + Math.sin(b) * l, 1, ['#ffe9a8', '#fff6d8', '#8fe0bd'], 26, 3, 1.2); }
   }
+  if (R.flare) R.glow(R.flare.x, R.flare.y, 330, '255,110,70', 0.75 * (1 - R.flare.t / 1.6));
   for (const [x, y, r] of P.lamps ?? []) R.glow(x, y, r, '255,190,105', P.open ? 0.1 + dn * 0.2 : 0.26);
+  for (const [x, y, w2, h2] of tankLight(P)) R.glow(x + w2 / 2, y + h2 * 0.8, w2 * 0.62, '90,200,220', 0.26 + Math.sin(time * 1.1 + x) * 0.05);
   if (P.safe && P.kind !== ISLE) lights(g, P, time);
-  if (dn < 1 && !P.open) { // Tageslicht fällt durch die Fenster der oberen Wand
+  if (dn < 1 && !P.open && !(P.kind === 'aquarium' && P.f)) { // Tageslicht fällt durch die Fenster der oberen Wand
     g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(190,205,160,${0.1 * (1 - dn)})`;
     for (let x = 1; x < P.C - 1; x++) if (P.g[P.C + x] !== 1 && P.g[x] === 1 && x % 2) poly(g, [[x * T + 8, T], [x * T + 28, T], [x * T + 62, T * 3.6], [x * T + 26, T * 3.6]]), g.fill();
     g.globalCompositeOperation = 'source-over';
@@ -211,7 +231,8 @@ export function drawHouse(R, S, dt) {
   const q = g.createRadialGradient(m.x, m.y, 4, m.x, m.y, range); q.addColorStop(0, 'rgba(255,232,170,.26)'); q.addColorStop(1, 'rgba(255,220,150,0)');
   g.globalCompositeOperation = 'lighter'; g.fillStyle = q; poly(g, cone); g.fill(); g.globalCompositeOperation = 'source-over';
   R.glow(P.exit[0], P.exit[1], 80, dn < 0.5 ? '190,220,190' : '110,150,170', 0.35);
-  for (const e of m.z) { const c = isNight(S) ? '255,120,70' : '205,228,100'; for (const [x, y, q] of eyes(e, time * (e.awake ? 1.1 : 0.3))) { g.globalAlpha = e.awake ? 0.95 : 0.35; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); if (e.awake) R.glow(x, y, q * 4, c, e.kind === 'knaeuel' ? 0.2 : 0.35); } g.globalAlpha = 1; }
+  for (const e of m.z) { const c = isNight(S) ? '255,120,70' : '205,228,100'; for (const [x, y, q] of eyes(e, time * (e.awake ? 1.1 : 0.3))) { g.globalAlpha = e.awake ? 0.95 : 0.35; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); if (e.awake) R.glow(x, y, q * 4, c, isBoss(e.kind) ? 0.2 : 0.35); } g.globalAlpha = 1; }
+  for (const q of m.z) if (q.mut) R.glow(q.x, q.y, 46, q.kind === 'spucker' ? '190,220,80' : '255,130,60', 0.2 + Math.sin(time * 4 + q.x) * 0.06); if (hunter) R.glow(hunter.x, hunter.y, 80, hunter.hears ? '255,120,70' : '220,190,140', hunter.hears ? 0.5 : 0.28);
   for (const q of m.spit ?? []) R.glow(q.x, q.y, 34, '190,220,80', 0.5);
   if (P.up) { const pulse = 0.4 + Math.sin(time * 3) * 0.12; R.glow(P.up.at[0], P.up.at[1], done.gate ? 105 : 70, done.gate ? '255,214,130' : '150,190,190', done.gate ? pulse + 0.15 : pulse); }
 
@@ -229,8 +250,9 @@ export function drawHouse(R, S, dt) {
     for (let k = 0; k < (seen ? 3 : 1); k++) { const f = (time * 0.9 + it.id * 0.37 + k * 0.33) % 1; g.globalAlpha = Math.sin(f * Math.PI) * (seen ? 1 : 0.5); star(g, X + Math.sin(it.id * 5 + k * 2.4 + Math.floor(time * 0.9 + it.id * 0.37 + k * 0.33)) * 15, Y - 6 + Math.cos(it.id * 3 + k * 1.9) * 11, 3 + Math.sin(f * Math.PI) * 6); }
     g.globalAlpha = 1;
   }
+  for (const q of S.beutel ?? []) if (q.i === m.i && q.f === m.f) { sackLight(R, q.x, q.y, time); sack(R, q.x, q.y, time); }
   for (const q of done.drops ?? []) {
-    const big = q.k === 'tasche' || q.k in ARMS, z2 = big ? 1.35 : 1, y = q.y - 3 + Math.sin(time * 4 + q.x) * 2.5;
+    const big = q.k === 'tasche' || isGear(q.k), z2 = big ? 1.35 : 1, y = q.y - 3 + Math.sin(time * 4 + q.x) * 2.5;
     const t = q.tier ?? (q.blue ? 2 : 0), hue = TINT[t]; if (t) { g.save(); g.translate(q.x, q.y); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) { g.rotate(TAU / 7 + time * 0.02); g.fillStyle = `rgba(${hue},.17)`; poly(g, [[0, 0], [64, -9], [64, 9]]); g.fill(); } g.restore(); }
     R.glow(q.x, q.y, big ? 52 : 32, t ? hue : big ? '255,200,90' : '220,235,200', big ? 0.75 : 0.45);
     g.save(); g.translate(q.x - 12 * z2, y - 12 * z2); g.scale(z2, z2); item(g, q.k); g.restore();

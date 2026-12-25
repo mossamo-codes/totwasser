@@ -10,6 +10,15 @@ const LOOK = {
   oda: { bg: ['#2f3a4a', '#54667f'], coat: ['#4d5d73', '#7b8fa8', '#2b3645'], skin: ['#d6a98a', '#f2cfb4', '#94684c'], hair: ['#e2e0d4', '#ffffff'], style: 'kapuze', extra: 'schal' },
   hinnerk: { bg: ['#1f3c44', '#3f6f78'], coat: ['#b98c2b', '#e3bd55', '#6d5016'], skin: ['#c0805c', '#e2a988', '#7d4c33'], hair: ['#b9b7ac', '#e4e2d8'], style: 'muetze', extra: 'bart' },
   levke: { bg: ['#3a2f45', '#695a7c'], coat: ['#6f3f58', '#a06a86', '#3f2030'], skin: ['#e0b090', '#f6d3b8', '#9c6a4c'], hair: ['#a8482a', '#d8734a'], style: 'lang' },
+  ruest: { bg: ['#3a2c22', '#6e5138'], coat: ['#5a3d2a', '#8a6242', '#35221a'], skin: ['#c98f66', '#e6b58c', '#8a5638'], hair: ['#8b8a82', '#c4c3b8'], style: 'kurz', extra: 'bart' },
+  kran: { bg: ['#2a3f45', '#4f727a'], coat: ['#b0532f', '#dd7f52', '#6d2f18'], skin: ['#b57b55', '#dca57c', '#7a4a30'], hair: ['#a8854a', '#d6b46e'], style: 'muetze' },
+  werkstatt: { bg: ['#233a40', '#3f6a72'], coat: ['#2f6a74', '#559aa4', '#1b3f46'], skin: ['#d6a07a', '#f0c6a0', '#94603f'], hair: ['#8f2d20', '#c9502f'], style: 'tuch' },
+  turm: { bg: ['#29362f', '#4b6152'], coat: ['#3d4a38', '#647a58', '#232c20'], skin: ['#8a5638', '#b87f57', '#54331f'], hair: ['#1c1816', '#4a3f38'], style: 'dutt', extra: 'schal' },
+  trupp: { bg: ['#17333c', '#2f6472'], coat: ['#24505a', '#43808c', '#143038'], skin: ['#5f3f2b', '#8a6044', '#38241a'], hair: ['#17130f', '#3a2f28'], style: 'kurz', extra: 'schnauz' },
+  destille: { bg: ['#4a2f1c', '#8a5a34'], coat: ['#8a5a3c', '#ba8459', '#553422'], skin: ['#e0b090', '#f6d3b8', '#9c6a4c'], hair: ['#d8b25a', '#f2dc98'], style: 'lang' },
+  garten: { bg: ['#2b3f28', '#55753f'], coat: ['#5b7a44', '#88aa66', '#384c2a'], skin: ['#c98f66', '#e6b58c', '#8a5638'], hair: ['#5a3a22', '#8a5f3a'], style: 'locken', extra: 'bart' },
+  presse: { bg: ['#30333c', '#575d6b'], coat: ['#4a4f5a', '#747b8a', '#2b2f37'], skin: ['#b57b55', '#dca57c', '#7a4a30'], hair: ['#3a281c', '#64452e'], style: 'kurz', extra: 'schnauz' },
+  palisade: { bg: ['#3f3222', '#77603f'], coat: ['#93693f', '#c4966a', '#5c4026'], skin: ['#8a5638', '#b87f57', '#54331f'], hair: ['#a8854a', '#d6b46e'], style: 'dutt' },
 };
 const GUEST = n => { const s = [['#c98f66', '#e6b58c', '#8a5638'], ['#8a5a3c', '#b47e58', '#54331f'], ['#e0b090', '#f6d3b8', '#9c6a4c'], ['#6b4630', '#93664a', '#40281a']][n % 4], c = [['#4c6a72', '#7597a0', '#2a3f45'], ['#6e5a3a', '#9c8358', '#40331f'], ['#5a4a66', '#84708f', '#352b3e'], ['#4f6a48', '#7a9870', '#2c3e28'], ['#8a4a3c', '#b87260', '#542a20']][n % 5], h = [['#3a281c', '#64452e'], ['#1c1816', '#3c342e'], ['#a8854a', '#d6b46e'], ['#8b8a82', '#b9b8ae']][(n * 3 + 1) % 4]; return { bg: ['#2a4044', '#46656a'], coat: c, skin: s, hair: h, style: ['kurz', 'lang', 'kapuze', 'dutt'][(n * 7 + 2) % 4], extra: n % 3 ? '' : 'bart' }; };
 

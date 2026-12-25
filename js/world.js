@@ -1,7 +1,7 @@
 // Die Karte: ein überflutetes Stadtviertel mit Hafen. Jedes Spiel hat einen eigenen Startwert (S.map),
 // daraus entsteht immer dieselbe Karte. Startwert 0 ist das erste, von Hand gelegte Viertel, bis BIG sind es
-// die kleinen Karten der ersten Alpha, ab BIG die großen. Alte Spielstände behalten so ihre Stadt.
-export const BIG = 1e7;
+// die kleinen Karten der ersten Alpha, ab BIG die großen, ab HUGE die noch größeren mit viel Wasser um den Hafen. Alte Spielstände behalten so ihre Stadt.
+export const BIG = 1e7, HUGE = 2e7;
 export let W = 2480, H = 2760;
 export const HARBOR = { x: 1240, y: 2500, lampX: 1240, lampY: 2585, dockR: 95 };
 export const world = { seed: -1, land: '', edge: true, cols: 5, rows: 6, exits: [], wide: false, city: 2480, key: '', rocks: [], wrecks: [], isle: null }; // edge: der Kai liegt am unteren Kartenrand
@@ -128,24 +128,46 @@ export const reaches = (f, q) => !!q && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1
    C = Kirche, G = großes Haus, H = Krankenhaus, P = Park, . = offenes Wasser,
    K = Hafen, links und rechts davon Wasser zum Anbauen, darunter X = zwei kleine Häuser auf künftigem Baugrund */
 const MIX_BIG = [...'HGGGGCC' + 'VVVVSSSS' + 'NNNNNN' + 'QQQQQQQQQ' + 'DDDDDD' + 'PPPPPPPPP' + '.......'];
-function layBig(seed) {
-  const cols = 7, rows = 8, r = rng(seed * 3 + 1), mix = rng(seed), l = [...MIX_BIG];
-  resize(cols, rows, 2 * X0 + cols * CW, Y0 + rows * CH + 110);
+/* Ab HUGE: 8 mal 9 Felder. Rund um den Hafen bleibt ein ganzer Ring aus Feldern offenes Wasser. Dazu kommen vier besondere Häuser:
+   B = Polizeistation, H = Krankenhaus, U = Schule, jeweils über zwei Felder, dahinter > oder v für die Richtung. A = Aquarium.
+   Zwei Felder bleiben für das Kaufhaus frei */
+const MIX_HUGE = [...'GGGGCC' + 'VVVVVSSSSS' + 'NNNNNNNN' + 'QQQQQQQQQQQQQQ' + 'DDDDDD' + 'PPPPPPP' + '...'];
+function fieldsHuge(cols, rows, mix) {
+  const at = Array(cols * rows).fill(''), any = n => Math.floor(mix() * n), get = (i, j) => i < 0 || j < 0 || i >= cols || j >= rows ? '#' : at[j * cols + i], put = (i, j, c) => { at[j * cols + i] = c; };
+  const ki = 2 + any(cols - 4), kj = 2 + any(rows - 4), off = (i, j) => Math.max(Math.abs(i - ki), Math.abs(j - kj));
+  for (let j = kj - 1; j <= kj + 1; j++) for (let i = ki - 1; i <= ki + 1; i++) put(i, j, '~');
+  put(ki, kj, 'K'); put(ki, kj - 2, 'Q'); put(ki + (mix() < 0.5 ? 2 : -2), kj, 'Q'); // die ersten kleinen Häuser für den Anfang
+  const placed = [], wide = (c, far, more = '>v') => { for (let n = 0; n < 400; n++) { const i = any(cols), j = any(rows), d = more[any(more.length)], [a, b] = d === '>' ? [i + 1, j] : [i, j + 1], near = placed.some(([x, y]) => Math.hypot(x - i, y - j) < 3.2 - n / 160);
+    if (get(i, j) || get(a, b) || near || off(i, j) > far + n / 100) continue; put(i, j, c + d); put(a, b, '-'); placed.push([i, j]); return; } };
+  wide('M', 3, '>'); for (const c of 'BHU') wide(c, 9);
+  const l = [...MIX_HUGE, 'A']; l.splice(l.indexOf('Q'), 2); for (let i = l.length - 1; i > 0; i--) { const k = any(i + 1); [l[i], l[k]] = [l[k], l[i]]; }
+  for (let n = 0; n < at.length; n++) if (!at[n]) at[n] = l.pop() ?? '.';
+  return { at, ki, kj };
+}
+function fieldsBig(cols, rows, mix) {
+  const l = [...MIX_BIG];
   for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(mix() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; }
   const ki = 1 + Math.floor(mix() * (cols - 2)), kj = 1 + Math.floor(mix() * (rows - 2)), at = Array(cols * rows).fill(''), put = (i, j, c) => { at[j * cols + i] = c; };
   put(ki, kj, 'K'); put(ki - 1, kj, '.'); put(ki + 1, kj, '.'); put(ki, kj + 1, 'X');
   l.splice(l.indexOf('Q'), 1); put(ki, kj - 1, 'Q'); // gegenüber vom Hafen stehen kleine Häuser für den Anfang
   for (let n = 0; n < at.length; n++) if (!at[n]) at[n] = l.pop();
+  return { at, ki, kj };
+}
+function layBig(seed) {
+  const huge = seed >= HUGE, cols = huge ? 8 : 7, rows = huge ? 9 : 8, r = rng(seed * 3 + 1); resize(cols, rows, 2 * X0 + cols * CW, Y0 + rows * CH + 110);
+  const { at, ki, kj } = (huge ? fieldsHuge : fieldsBig)(cols, rows, rng(seed));
 
   buildings.length = parks.length = spots.length = 0; world.edge = false; fields = []; buildings[MALL] = null;
-  const add = (x, y, w, h, size, kind = 'block') => { const b = { x, y, w, h, kind, size, tall: size === 'gross' ? 175 : size === 'klein' ? 44 + r() * 26 : kind === 'church' ? 90 : 84 + r() * 46, seed: Math.floor(r() * 1e9) }; floorsOf(b); buildings.push(b); };
+  const add = (x, y, w, h, size, kind = 'block') => { const b = { x, y, w, h, kind, size, tall: size === 'koloss' ? 205 : size === 'gross' ? 175 : size === 'klein' ? 44 + r() * 26 : kind === 'church' ? 90 : 84 + r() * 46, seed: Math.floor(r() * 1e9) }; floorsOf(b); buildings.push(b); };
   Object.assign(pier, { x: X0 + ki * CW + 60, y: Y0 + kj * CH + 150 });
   at.forEach((c, n) => {
-    const i = n % cols, j = (n - i) / cols, q = m => r() * m; if (c === '.' || c === 'P') fields.push([i, j]);
+    const i = n % cols, j = (n - i) / cols, q = m => r() * m; if (c === '.' || c === 'P') fields.push([i, j]); if (c[0] === 'M') fields.push([i, j], [i + 1, j]);
     const x = X0 + i * CW + 75 + q(20), y = Y0 + j * CH + 75 + q(20), w = CW - 150 - q(20), h = CH - 150 - q(20);
     const small = (px, py) => add(px + q(8), py + q(8), 92 + q(18), 80 + q(16), 'klein');
     if (c === 'G') add(x, y, w, h, 'gross');
     if (c === 'H') add(x, y, w, h, 'gross', 'hospital');
+    if (c.length > 1 && c[0] !== 'M') add(x, y, w + (c[1] === '>' ? CW : 0), h + (c[1] === 'v' ? CH : 0), 'koloss', { B: 'polizei', H: 'hospital', U: 'schule' }[c[0]]);
+    if (c === 'A') add(x, y, w, h, 'gross', 'aquarium');
     if (c === 'C') add(x + 55, y, w - 110, h, 'normal', 'church');
     if (c === 'V') { add(x - 14, y, w / 2 - 34, h, 'normal'); add(x + w / 2 + 48, y, w / 2 - 34, h, 'normal'); }
     if (c === 'S') { add(x, y - 12, w, h / 2 - 34, 'normal'); add(x, y + h / 2 + 46, w, h / 2 - 34, 'normal'); }
@@ -158,7 +180,7 @@ function layBig(seed) {
   Object.assign(HARBOR, { x: pier.x + 160, y: pier.y - 60, lampX: pier.x + 160, lampY: pier.y + 25 });
   const front = Y0 + kj * CH; world.exits = [[60, front], [W - 60, front]];
   terrain();
-  const free = flow(HARBOR.x, HARBOR.y); doors(rng(seed * 5 + 2), q => reaches(free, q)); finds(rng(seed * 7 + 3), seed, 46, free);
+  const free = flow(HARBOR.x, HARBOR.y); doors(rng(seed * 5 + 2), q => reaches(free, q)); finds(rng(seed * 7 + 3), seed, huge ? 60 : 46, free);
 }
 // Zufallskarte: 5 mal 6 Felder, eines davon ist die Hafeninsel. Immer 29 Häuser.
 const MIX = [...'HC' + 'F'.repeat(11) + 'VVVVSSSS' + 'PPPPPP' + '..'];
@@ -195,7 +217,7 @@ function lay(seed) {
   doors(rng(seed ? seed * 5 + 2 : 515)); finds(rng(seed ? seed * 7 + 3 : 4242), seed);
 }
 // Drei Größen: das Krankenhaus und drei Blöcke sind groß und gehen über drei Etagen, schmale Häuser sind oft klein
-const floorsOf = b => { b.floors = b.size === 'gross' ? 3 : 1; };
+const floorsOf = b => { b.floors = b.kind === 'schule' ? 3 : b.size === 'koloss' ? 4 : b.size === 'gross' ? 3 : 1; };
 function sizes() {
   const by = [...buildings].sort((a, b) => a.seed - b.seed), narrow = b => Math.min(b.w, b.h) < 140, big = by.filter(b => b.kind === 'block' && !narrow(b)).slice(0, 3);
   for (const b of buildings) {

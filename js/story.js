@@ -37,7 +37,7 @@ export const heard = S => { S.story.step = 'fertig'; };
 export function goal(S) {
   const k = S.story.step, b = S.boat; if (S.in || S.salv) return null;
   const near = l => l.reduce((a, q) => { const d = Math.hypot(q.x - b.x, q.y - b.y); return !a || d < a.d ? { x: q.x, y: q.y, i: q.i, d } : a; }, null);
-  if (k === 'bergen') return near(S.spots.filter(s => s.loot.length && s.type !== 'leucht'));
+  if (k === 'bergen') return near(S.spots.filter(s => s.loot.length && ['auto', 'container', 'tonne'].includes(s.type)));
   if (k === 'haus' || k === 'technik') { const l = buildings.map((q, i) => ({ ...q.door, i, small: q.size === 'klein' })).filter(q => !S.clean[q.i] && !dormant(S, q.i) && !S.houses[q.i]?.clear), s = l.filter(q => q.small); return near(s.length ? s : l); }
   if (k === 'heim' || (k === 'funk' && Math.hypot(b.x - HARBOR.x, b.y - HARBOR.y) > HARBOR.dockR)) return { x: HARBOR.x, y: HARBOR.y, d: 0 };
   return null;

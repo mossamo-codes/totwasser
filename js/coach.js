@@ -1,5 +1,6 @@
 // Tutorial: hält das Spiel an, hebt genau eine Stelle hervor und erklärt sie. Jede Lektion kommt einmal, S.tut merkt sich welche
 import * as G from './game.js';
+import * as W from './world.js';
 import { tr } from './lang.js';
 
 const $ = id => document.getElementById(id), TILE = 36;
@@ -15,22 +16,22 @@ const LESSONS = [
   { id: 'start', when: c => sea(c) && step(c.S) === 'fahren', at: c => c.spot(c.S.boat, innerHeight < 520 ? 36 : 52), title: 'Das bist du', text: 'Hier am Hafen bist du sicher. Aber dein Funkgerät ist kaputt. Du brauchst 2 Technik, und die gibt es in den Häusern der Stadt.' },
   { id: 'pfeil', when: c => sea(c) && step(c.S) === 'bergen' && c.mark, at: c => [...c.mark, 34], title: 'Folge dem weißen Pfeil', text: 'Er zeigt immer zum nächsten Ziel. Der gelbe Pfeil zeigt zurück zum Hafen.' },
   { id: 'bergen', when: c => sea(c) && G.canSalvage(c.S), at: '#act', tap: 'act', title: 'Hier treiben Vorräte', text: 'Tippe auf „Bergen“.' },
-  { id: 'zeiger', when: c => !c.screen && c.S.salv?.p > 0.02, at: c => c.spot(c.S.boat, 74), title: 'Im richtigen Moment tippen', text: 'Ist der Zeiger im hellen Feld, tippe irgendwohin. Dann geht es schneller. Von allein klappt es auch.' },
+  { id: 'zeiger', when: c => !c.screen && c.S.salv?.p > 0.02 && c.S.salv.g === 'ring', at: c => c.spot(c.S.boat, 74), title: 'Im richtigen Moment tippen', text: 'Ist der Zeiger im hellen Feld, tippe irgendwohin. Dann geht es schneller. Von allein klappt es auch.' },
   { id: 'beute', when: c => c.screen === 'loot', at: '#lootlist', low: '#lootlist .item', title: 'Deine Beute', text: 'Solange das Fenster offen ist, steht das Spiel. Tippe an, was du mitnehmen willst.' },
   { id: 'inventar', when: c => sea(c) && c.S.cargo.length, at: '#cargo', tap: 'bag', title: 'Dein Inventar', text: 'Hier siehst du, wie voll dein Schiff ist. Tippe darauf, um hineinzuschauen.' },
   { id: 'taschen', when: c => c.screen === 'bag', at: '#bags', low: '#bags h3', title: 'Rucksack und Schiff', text: 'Im Haus sammelst du in den Rucksack. Zurück am Boot wandert alles aufs Schiff. Ist es voll, wirf etwas weg oder bring es zum Hafen.' },
   { id: 'waffen', when: c => c.screen === 'bag', at: '#bagkit', low: '#bagkit h3', title: 'Höchstens 3 Waffen', text: 'Mehr kannst du nicht tragen. Findest du eine vierte, musst du dich entscheiden. Munition darfst du so viel haben, wie du willst.' },
   { id: 'zeit', when: c => sea(c) && c.S.tut.inventar, at: '.top', gap: 1.5, title: 'Behalte die Uhr im Auge', text: 'Die Sonne wandert nach rechts. Um 20 Uhr wird es Nacht: Dann jagen Seemonster, und Zombies werden stärker. Sei bis dahin am Hafen.' },
   { id: 'balken', when: c => sea(c) && c.S.tut.zeit, at: '.bars', gap: 5, title: 'Rumpf und Tank', text: 'Der rote Balken ist dein Boot, der gelbe dein Sprit. Tanken kannst du am Hafen. Reparieren geht, sobald dort ein Kran steht.' },
-  { id: 'karte', when: c => sea(c) && c.S.tut.balken, at: '#map', gap: 5, tap: 'karte', title: 'Die Karte', text: 'Tippe sie an, dann wird sie groß. Orange Punkte sind Häuser mit Zombies.' },
-  { id: 'rein', when: c => sea(c) && c.label === tr('Reingehen') && ['haus', 'technik'].includes(step(c.S)), at: '#act', tap: 'act', title: 'Ein Haus', text: 'Drinnen liegt Technik, aber da ist auch jemand. Tippe auf „Reingehen“.' },
+  { id: 'karte', when: c => sea(c) && c.S.tut.balken && c.map, at: '#map', gap: 5, tap: 'karte', title: 'Die Karte', text: 'Tippe sie an, dann wird sie groß. Wo du noch nicht warst, liegt Nebel. Orange Punkte sind Häuser mit Zombies.' },
+  { id: 'rein', when: c => sea(c) && c.label === tr('Beitreten') && ['haus', 'technik'].includes(step(c.S)), at: '#act', tap: 'act', title: 'Ein Haus', text: 'Drinnen liegt Technik, aber da ist auch jemand. Tippe auf „Beitreten“.' },
   { id: 'leben', when: c => !c.screen && c.S.in && c.S.in.i !== G.MALL, at: '#lifebox', title: 'Drinnen zählt dein Leben', text: 'Wird der Balken knapp, lauf zurück zur Tür. Am Hafen wirst du wieder ganz gesund.' },
   { id: 'rot', when: c => !c.screen && c.S.in && c.windup(), at: c => c.spot(c.windup(), 46), title: 'Weg da!', text: 'Leuchtet ein Zombie rot auf, schlägt er gleich zu. Geh einen Schritt zurück und schlag danach zu.' },
   { id: 'kampf', when: c => !c.screen && c.label === tr('Zuschlagen') && G.threat(c.S, 150), at: '#act', title: 'Wehr dich', text: 'Mit der gelben Taste schlägst du zu. Gedrückt halten schlägt immer weiter.' },
   { id: 'kiste', when: c => calm(c) && step(c.S) === 'technik' && box(c.S) && c.spot(box(c.S), 40), at: c => c.spot(box(c.S), 40), gap: 1, title: 'Was glitzert, ist Beute', text: 'Stell dich vor die Kiste und bleib stehen. Dann durchsuchst du sie.' },
   { id: 'rucksack', when: c => calm(c) && c.S.pack.length, at: '#cargo', gap: 1, title: 'Dein Rucksack', text: 'Hier drin ist weniger Platz als auf dem Schiff. Tippe darauf, wenn du etwas ablegen willst.' },
   { id: 'wechsel', when: c => calm(c) && G.carried(c.S).length > 1, at: '#arm', gap: 1, title: 'Waffe wechseln', text: 'Mit dieser Taste nimmst du die nächste Waffe in die Hand.' },
-  { id: 'raus', when: c => calm(c) && step(c.S) === 'heim' && c.mark, at: c => [...c.mark, 34], title: 'Das reicht!', text: 'Du hast genug Technik. Der weiße Pfeil zeigt zur Tür. Du kannst auch erst noch weiter suchen.' },
+  { id: 'raus', when: c => calm(c) && step(c.S) === 'heim' && c.mark, at: c => [...c.mark, 34], title: 'Das reicht!', text: 'Du hast genug Technik. Der weiße Pfeil zeigt zur Tür, lauf einfach hinaus. Du kannst auch erst noch weiter suchen.' },
   { id: 'heim', when: c => sea(c) && step(c.S) === 'heim' && c.mark, at: c => [...c.mark, 34], title: 'Zurück zum Hafen', text: 'Halte dort am Kai an. Dann wird alles von allein ins Lager geladen.' },
   { id: 'anlegen', when: c => sea(c) && step(c.S) === 'funk' && c.label === tr('Anlegen'), at: '#act', tap: 'act', title: 'Geschafft', text: 'Die Technik liegt im Lager. Tippe auf „Anlegen“.' },
   { id: 'funk', when: c => c.screen === 'dock' && step(c.S) === 'funk', at: '#quest button', tap: 'radio', title: 'Das Funkgerät', text: 'Du hast alles, was du brauchst. Repariere es.' },

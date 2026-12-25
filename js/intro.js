@@ -28,7 +28,7 @@ function skyline(g, w, seed, base, hi, body, face, lit, level, T) {
     x += b + r() * 12;
   }
 }
-// Figur von der Seite. h: Größe, c: Jacke, helm: gelber Helm wie im Spiel, arm: Winkel der Arme
+// Figur von der Seite. h: Größe, c: Jacke, helm: Mütze wie im Spiel, arm: Winkel der Arme
 function person(g, x, y, h, c, { helm = '', arm = 0.3, dir = 1, hood = '', lean = 0 } = {}) {
   g.save(); g.translate(x, y); g.scale(dir * h / 100, h / 100); g.rotate(lean);
   g.fillStyle = '#171f22'; poly(g, [[-12, 0], [-10, -42], [-1, -42], [-2, 0]]); g.fill(); poly(g, [[3, 0], [0, -42], [11, -42], [13, 0]]); g.fill();
@@ -88,7 +88,7 @@ const ART = [
     g.fillStyle = '#2a2a24'; g.fillRect(-48, -46, 3, 34); g.fillStyle = '#ffe2a0'; g.fillRect(-52, -58, 11, 13); g.restore(); glow(g, bx - 46, by - 52, 54, '255,215,130', 0.7);
     g.fillStyle = '#10191c'; poly(g, [[-w, 452], [-52, 446], [-44, 470], [-58, 800], [-w, 800]]); g.fill(); g.fillStyle = '#2f3b3a'; poly(g, [[-w, 446], [-50, 440], [-44, 452], [-w, 460]]); g.fill(); g.fillStyle = '#1d2829'; for (let k = 0; k < 5; k++) g.fillRect(-w / 2 + 14 + k * 34, 500, 18, 28);
     g.fillStyle = 'rgba(150,190,180,.12)'; poly(g, [[-w, 540], [-55, 536], [-58, 542], [-w, 548]]); g.fill();
-    person(g, -96, 443, 92, '#5b6a3f', { helm: '#e3bd55', arm: lerp(1.35, 0.35, clamp(t * 2 - 0.8, 0, 1)) }); rain(g, w, T, 110, 0.22);
+    person(g, -96, 443, 92, '#44697c', { helm: '#b9ae95', arm: lerp(1.35, 0.35, clamp(t * 2 - 0.8, 0, 1)) }); rain(g, w, T, 110, 0.22);
   },
   function sporen(g, w, t, T) {
     sky(g, w, '#171d1c', '#33362c', '#4a4030'); skyline(g, w, 70, 430, 260, '#20292a', '#1b2324', 0, 0, T);
@@ -113,7 +113,7 @@ const ART = [
     skyline(g, w, 63, 440, 130, '#0c161b', '#0a1318', 0, 0, T); water(g, w, 440, T, '#132a31', '#0a1418'); crate(g, w, 520);
     const on = clamp(t * 5, 0, 1); radio(g, 6, 514, 1.18, on > 0.4 || (T * 12 | 0) % 2 > 0, T, 0.62 + Math.sin(T * 7) * 0.012 * on);
     g.lineWidth = 2; for (let k = 0; k < 4; k++) { const q = ((T * 0.42 + k / 4) % 1), a = (1 - q) * 0.4 * on; g.strokeStyle = `rgba(255,205,130,${a})`; g.beginPath(); for (let i = -20; i <= 20; i++) { const f = -Math.PI / 2 + i / 20 * 0.85, d = 40 + q * 250 + Math.sin(i * 0.9 + T * 9) * 3.5 * on; g.lineTo(104 + Math.cos(f) * d, 284 + Math.sin(f) * d * 0.8); } g.stroke(); }
-    person(g, -w / 2 > -230 ? -140 : -190, 640, 176, '#4d5b37', { helm: '#e3bd55', arm: 0.95, lean: 0.1 }); g.fillStyle = 'rgba(8,14,20,.28)'; g.fillRect(-w, 0, w * 2, FLOOR); glow(g, 34, 464, 210, '255,180,80', 0.2 * on);
+    person(g, -w / 2 > -230 ? -140 : -190, 640, 176, '#3d5f70', { helm: '#b9ae95', arm: 0.95, lean: 0.1 }); g.fillStyle = 'rgba(8,14,20,.28)'; g.fillRect(-w, 0, w * 2, FLOOR); glow(g, 34, 464, 210, '255,180,80', 0.2 * on);
   },
   function aus(g, w, t, T) {
     const f = clamp(1 - t * 3.4, 0, 1), show = clamp((t - 0.36) * 3, 0, 1); sky(g, w, '#070c10', '#0b1317', '#070b0c'); g.save(); g.globalAlpha = 1 - show; crate(g, w, 520); radio(g, 6, 514, 1.18, f > 0.5 && Math.random() > 0.4, T, 0.62);

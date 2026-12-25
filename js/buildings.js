@@ -118,6 +118,21 @@ const ART = {
     for (let k = 0; k < 3; k++) { shed(g, -37 + k * 18, -36, 17, 40, '#a9b3ac', '#5d6b58', '#3e4a3b', r); glass(g, -35 + k * 18, -33, 13, 8); } for (const y of [-31, -14]) { box(g, 21, y, 12, 12, '#5a2a1e', '#8a4632', 5); disc(g, 27, y + 6, 3.6, '#140f0d'); }
     g.fillStyle = `rgba(255,176,84,${0.4 + 0.3 * night})`; g.fillRect(-35, 4, 50, 4); g.fillStyle = '#1c2324'; g.fillRect(-37, 10, 74, 11); g.fillStyle = '#4a5452'; g.fillRect(-37, 10, 74, 1.6); g.fillRect(-37, 19.4, 74, 1.6); const s = (T * 9) % 12; g.fillStyle = '#e3bd55'; for (let k = 0; k < 6; k++) { const x = -36 + k * 12 + s; g.fillRect(x, 12.5, 2.6, 6); g.fillRect(x + 4, 12.5, 2.6, 6); } crate(-34, 24); crate(-12, 24); crate(10, 24);
   },
+  ruest(g, l, T, night) { // Nähstube, Rüstkammer, Waffenschmiede
+    const r = rng(31), warm = `rgba(255,176,84,${0.4 + 0.3 * night})`, bust = (x, y, c, h) => { disc(g, x + 2, y + 3, 7, 'rgba(8,16,18,.45)'); g.fillStyle = c; blob(g, x, y, 8.5, 5, 9, none, 0); g.fill(); g.fillStyle = h; blob(g, x - 2, y - 1.4, 4.6, 2.4, 7, none, 0); g.fill(); disc(g, x, y, 3, '#d8cda9'); };
+    const shield = (x, y, a, b) => { g.fillStyle = a; poly(g, [[x - 5, y - 6], [x + 5, y - 6], [x + 5, y + 1], [x, y + 7], [x - 5, y + 1]]); g.fill(); g.fillStyle = b; poly(g, [[x - 5, y - 6], [x, y - 6], [x, y + 7], [x - 5, y + 1]]); g.fill(); };
+    if (l === 1) { // Tisch mit Stoffbahnen unter einem Sonnensegel
+      planks(g, -34, -30, 68, 60, r, 9); g.fillStyle = 'rgba(8,16,18,.45)'; g.fillRect(-26, -22, 56, 28); g.fillStyle = '#6f3f58'; poly(g, [[-32, -28], [28, -28], [24, 0], [-28, -2]]); g.fill(); g.fillStyle = '#a06a86'; poly(g, [[-32, -28], [28, -28], [-2, -14]]); g.fill(); line(g, '#e8dcb4', 1.4, [-32, -28], [-2, -14], [24, 0]);
+      box(g, -30, 6, 40, 15, '#6b4a2f', '#93693f', 3); g.fillStyle = '#4c6a72'; g.fillRect(-27, 8, 13, 10); g.fillStyle = '#d2a036'; g.fillRect(-12, 9, 10, 8); disc(g, 4, 13, 3, '#a8432c'); bust(21, 12, '#48635b', '#6c8b7e'); return;
+    }
+    if (l === 2) { // Haus mit Schild, davor die Westen auf Ständern
+      planks(g, -37, -34, 74, 68, r, 9); shed(g, -36, -33, 72, 38, '#c08a5a', '#8a5a3c', '#5f3a26', r); shield(0, -14, '#8d9994', '#c9d2c6'); glass(g, -30, -28, 14, 10); glass(g, 16, -28, 14, 10); g.fillStyle = '#182022'; g.fillRect(-32, 5, 64, 5); g.fillStyle = warm; g.fillRect(-32, 5, 64, 5); bust(-24, 21, '#48635b', '#6c8b7e'); bust(-4, 21, '#4f5a57', '#8d9994'); box(g, 13, 14, 20, 14, '#54534a', '#7d7b6c', 3); shield(23, 21, '#a8432c', '#d9653f'); return;
+    }
+    g.fillStyle = '#3a4240'; g.fillRect(-38, -36, 76, 72); shed(g, -38, -38, 50, 44, '#8fa0a6', '#4a5a61', '#2f3d43', r); shield(-14, -17, '#d9a02c', '#ffe0a0'); glass(g, -33, -33, 12, 9); glass(g, -7, -33, 12, 9); // Schmiede mit offener Esse
+    box(g, 17, -34, 18, 18, '#5a2a1e', '#8a4632', 5); disc(g, 26, -25, 5.4, '#140f0d'); box(g, 15, -8, 21, 17, '#2f3a3c', '#5f6b69', 3); flame(g, 25.5, 0, 6.5 + Math.sin(T * 7) * 0.6, T); disc(g, 25.5, 0, 3.6, '#fff0b8');
+    g.fillStyle = warm; g.fillRect(-34, 6, 44, 4); g.fillStyle = '#23292b'; poly(g, [[14, 18], [30, 18], [34, 21], [27, 24], [27, 29], [17, 29], [17, 24], [12, 21]]); g.fill(); g.fillStyle = '#8d9994'; g.fillRect(14, 18, 16, 2); if (Math.sin(T * 2.4) > 0.75) { g.fillStyle = '#fff3cf'; for (let k = 0; k < 5; k++) g.fillRect(16 + Math.random() * 14, 13 + Math.random() * 8, 1.6, 1.6); }
+    bust(-28, 23, '#263135', '#4a5a61'); bust(-11, 23, '#263135', '#8d9994'); for (const [x, c] of [[-1, '#c9d2c6'], [3, '#a9b4ac'], [7, '#e8dcb4']]) line(g, c, 1.6, [x, 14], [x + 1, 31]);
+  },
   palisade(g, l) { // Lager für den Nachschub, je nachdem, woraus der Zaun ist
     planks(g, -32, -30, 64, 60, rng(27), 9);
     if (l < 3) for (let k = 0; k < 7; k++) { g.save(); g.translate(-26, -24 + k * 4.4); g.fillStyle = k % 2 ? '#93693f' : '#6b4a2f'; poly(g, [[0, 0], [40, 0], [47, 2], [40, 4], [0, 4]]); g.fill(); g.restore(); }
@@ -126,8 +141,29 @@ const ART = {
     box(g, 10, 8, 20, 18, '#4a524e', '#7f8a86', 4); g.fillStyle = '#8f2d20'; g.fillRect(14, 13, 12, 4);
   },
   turm(g, l) { g.save(); g.scale(1.7, 1.7); turret(g, l, -0.6, 1, 2); g.restore(); },
+  lager(g, l) { g.save(); g.scale(0.72, 0.72); lagerArt(g, l); g.restore(); },
   licht(g, l) { g.save(); g.scale(1.5, 1.5); g.translate(0, -8); lamps(g, l, true); g.restore(); },
 };
+// Lager: erst eine schiefe Holzhütte, dann ein Lagerhaus mit Vordach, zuletzt die große Halle
+export function lagerArt(g, l, sign = '') {
+  const r = rng(31), label = (x, y, w, s) => { if (!sign) return; g.fillStyle = '#2a1712'; g.fillRect(x - w / 2, y - 8, w, 16); g.fillStyle = '#e8dcb4'; g.font = `800 ${s}px "Alegreya Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, x, y + 1); g.textBaseline = 'alphabetic'; };
+  if (l < 2) {
+    g.save(); g.rotate(-0.04); g.fillStyle = 'rgba(8,16,18,.5)'; g.fillRect(-24, -20, 60, 52); planks(g, -30, -27, 60, 26, rng(5), 6.5); planks(g, -30, 0, 60, 24, rng(6), 6.5); g.fillStyle = 'rgba(10,14,14,.34)'; g.fillRect(-30, 0, 60, 24); // Bretterdach, eine Hälfte im Schatten
+    g.fillStyle = '#a57e53'; g.fillRect(-31, -2.5, 62, 4.5); g.fillStyle = 'rgba(255,235,190,.18)'; g.fillRect(-30, -27, 60, 2);
+    g.fillStyle = '#4f6a63'; slab_(g, -22, -21, 17, 15, 0.12); g.fillStyle = '#8a5a34'; slab_(g, 6, 6, 19, 12, -0.16); g.fillStyle = '#1a1512'; g.fillRect(12, -19, 9, 8); // Flicken und ein Loch
+    g.fillStyle = '#4f7046'; for (const [x, y] of [[-26, 20], [-16, 22], [25, -23], [20, 21]]) { blob(g, x, y, 6, 4, 7, r, 0.4); g.fill(); }
+    g.restore(); g.fillStyle = '#2a1f17'; g.fillRect(-9, 23, 18, 8); g.fillStyle = '#6b4a2f'; g.fillRect(-9, 23, 18, 2.4); box(g, 34, 6, 13, 13, '#7f5a34', '#b1824c', 3); barrel(g, 42, -8, '#7a3a24', 7); label(0, 13, 50, 12); return;
+  }
+  if (l === 2) {
+    g.fillStyle = 'rgba(8,16,18,.5)'; g.fillRect(-36, -26, 86, 64); planks(g, -44, -33, 84, 30, rng(8), 6); planks(g, -44, -3, 84, 30, rng(9), 6); g.fillStyle = 'rgba(60,96,92,.34)'; g.fillRect(-44, -33, 84, 60); g.fillStyle = 'rgba(8,12,14,.36)'; g.fillRect(-44, -3, 84, 30);
+    g.fillStyle = '#c9a878'; g.fillRect(-45, -5, 86, 4); for (const x of [-26, 14]) { g.fillStyle = '#23292b'; g.fillRect(x - 1, -25, 14, 12); glass(g, x, -24, 12, 10); }
+    g.fillStyle = 'rgba(8,16,18,.5)'; g.fillRect(-20, 30, 46, 14); g.fillStyle = '#4f2f22'; g.fillRect(-24, 25, 46, 15); g.fillStyle = '#7a4a34'; for (let k = 0; k < 6; k++) g.fillRect(-23 + k * 7.6, 25, 6, 15); // Vordach
+    box(g, 41, -26, 13, 13, '#7f5a34', '#b1824c', 3); box(g, 43, -10, 12, 12, '#5a6462', '#98a39c', 3); barrel(g, 48, 12, '#8a3524', 7); label(-2, 14, 62, 14); return;
+  }
+  shed(g, -52, -38, 104, 76, '#a8513b', '#873c2b', '#4f2119', r); for (const x of [-38, -8, 22]) glass(g, x, -29, 17, 9); for (const x of [-30, 26]) { disc(g, x, 6, 6, '#23292b'); disc(g, x, 6, 4.4, '#8d9994'); }
+  g.fillStyle = '#23292b'; g.fillRect(-22, 31, 44, 9); g.fillStyle = '#c9a03f'; for (let k = 0; k < 5; k++) g.fillRect(-20 + k * 9, 33, 5, 5); label(0, 19, 72, 15);
+}
+const slab_ = (g, x, y, w, h, a) => { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(a); g.fillRect(-w / 2, -h / 2, w, h); g.restore(); };
 export const paintBuilding = (g, k, l, T = 0, night = 0) => ART[k]?.(g, l, T, night);
 
 // Plattform des Turms mit Waffe: Bogen, schwere Harpune, Geschütz mit Besatzung

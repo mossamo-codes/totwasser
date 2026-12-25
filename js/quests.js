@@ -2,7 +2,8 @@
 // Der Stand liegt in S.town, S.money und S.aboard und ist reines JSON.
 import { MALL, ISLE, buildings } from './world.js';
 import { ARMS, fetchArm, full } from './arms.js';
-import { dormant } from './house.js';
+import { dormant, bossy } from './house.js';
+import { TWO } from './dungeon.js';
 
 export const PATH = ['hin', 'nele', 'licht', 'retten', 'dunkel', 'ada', 'glocke', 'jacke',
   'ende', 'oda', 'keller', 'bild', 'haie', 'yusuf', 'messer', 'suppe', 'frei']; // ab 'ende' geht es zur Insel, bei 'frei' ist die Geschichte bisher zu Ende
@@ -30,15 +31,19 @@ function give(S, c) {
 export const waiting = (S, i) => S.town?.lost.find(q => q.i === i)?.n | 0;
 export const missing = S => S.town.lost.reduce((n, q) => n + q.n, 0);
 const rescuing = S => S.town.step === 'retten' || S.town.jobs.rettung?.on;
+// Auf welcher Etage sie sitzen. fs steht nur bei den ganz großen Häusern, sonst sind alle im Erdgeschoss
+export const hidden = (S, i, f) => { const q = S.town?.lost.find(q => q.i === i); return !q?.n ? 0 : q.fs ? q.fs.filter(n => n === f).length : f ? 0 : q.n; };
+// Je Haus ein Mensch, nie dort, wo schon ein Fachmann wartet. Nur in einem ganz großen Haus dürfen es zwei sein
 function search(S) {
-  const m = buildings[MALL], l = buildings.map((b, i) => ({ b, i })).filter(({ b, i }) => b.door && b.size !== 'gross' && !S.clean[i] && !S.gone?.[i] && !dormant(S, i))
-    .sort((p, q) => Math.hypot(p.b.x - m.x, p.b.y - m.y) - Math.hypot(q.b.x - m.x, q.b.y - m.y)).slice(0, 9).sort(() => rnd() - 0.5).slice(0, 3);
-  S.town.lost = l.map(({ i }) => ({ i, n: 0 })); S.aboard = 0;
-  for (let k = 0; l.length && k < CREW; k++) S.town.lost[k % l.length].n++;
-  return l.length;
+  const at = buildings[MALL], m = buildings.map((b, i) => ({ b, i })).filter(({ b, i }) => b.door && !S.guests?.some(q => q.i === i) && !S.clean[i] && !S.gone?.[i] && !dormant(S, i)), huge = m.filter(q => TWO(q.b) > 1);
+  const l = m.filter(q => !bossy(q.b)).sort((p, q) => Math.hypot(p.b.x - at.x, p.b.y - at.y) - Math.hypot(q.b.x - at.x, q.b.y - at.y)).slice(0, 12).sort(() => rnd() - 0.5), dungeon = S.town.step !== 'licht' && huge.length && rnd() < 0.5 ? pick(huge) : null;
+  S.town.lost = dungeon ? [{ i: dungeon.i, n: 2, fs: [1, 2 - (dungeon.b.floors < 4)] }] : []; S.aboard = 0;
+  for (const { i } of l) if (missing(S) < CREW) S.town.lost.push({ i, n: 1 });
+  for (let k = 0; S.town.lost.length && missing(S) < CREW; k++) S.town.lost[k % S.town.lost.length].n++; // die Stadt ist fast leer: dann rücken sie doch zusammen
+  return S.town.lost.length;
 }
 export const fetched = S => rescuing(S) && !missing(S); // alle an Bord
-export function rescued(S, i) { const q = S.town.lost.find(q => q.i === i); if (!q?.n) return false; q.n--; return true; }
+export function rescued(S, i, f = 0) { const q = S.town.lost.find(q => q.i === i); if (!q?.n) return false; q.n--; if (q.fs) q.fs.splice(q.fs.indexOf(f), 1); return true; }
 function home(S) { S.town.saved += S.aboard; S.aboard = 0; S.town.lost = []; }
 
 /* ---------- Hauptweg ---------- */
@@ -53,7 +58,7 @@ function bell(S) {
 }
 function kitchen(S) { // Yusufs Messer: im Krankenhaus, sonst in einem anderen großen Haus
   const l = buildings.map((b, i) => ({ b, i })).filter(({ b, i }) => b.door && !S.clean[i] && !S.gone?.[i] && !dormant(S, i));
-  return (l.find(q => q.b.kind === 'hospital') ?? l.find(q => q.b.size === 'gross') ?? l.find(q => q.b.size === 'normal') ?? l[0])?.i ?? -1;
+  return (l.find(q => q.b.kind === 'hospital') ?? l.find(q => bossy(q.b)) ?? l.find(q => q.b.size === 'normal') ?? l[0])?.i ?? -1;
 }
 export const sharks = S => Math.min(SHARKS, Math.max(0, (S.stats.sharks | 0) - (S.town.sharks0 | 0)));
 export const bellAt = S => S.town.target;
@@ -101,7 +106,7 @@ export function endJob(S, k) {
 }
 
 /* ---------- Laden: jeden Tag neue Ware, ab und zu eine Waffe, nie besser als Blau ---------- */
-const PRICE = { holz: 3, schrott: 4, kanister: 5, technik: 9 }, WEAPON = { brechstange: 18, messer: 24, axt: 34, pistole: 46, gewehr: 62 }, FACTOR = [1, 1.7, 2.8];
+const PRICE = { holz: 3, schrott: 4, kanister: 5, technik: 9 }, WEAPON = { brechstange: 18, messer: 24, schlaeger: 26, axt: 34, hammer: 44, doppelaxt: 46, katana: 48, haken: 28, handharpune: 52, signal: 40, flinte: 56, pistole: 46, gewehr: 62 }, FACTOR = [1, 1.7, 2.8];
 export const GUN_ODDS = 0.25;
 export function wares(S) {
   const t = S.town, at = t.shop === 'levke' ? 'stock2' : 'stock'; if (t[at]?.day === S.day) return t[at].list; // jeder Laden hat eigene Ware

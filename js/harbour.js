@@ -1,6 +1,7 @@
 // Der Hafen als eigene Plattform: Bauplätze, Pontons auf dem Wasser, Stockwerke in die Höhe und die Gebäude darauf.
 import { tr } from './lang.js';
 import { PUNCH } from './ship.js';
+import { oldPros } from './crew.js';
 import { world, terrain, flow, reaches, HARBOR, buildings, pier, W, H } from './world.js';
 
 const c = (holz, schrott, technik = 0, kanister = 0) => Object.fromEntries(Object.entries({ holz, schrott, technik, kanister }).filter(e => e[1]));
@@ -13,15 +14,19 @@ export const MAG = 60, CLIP = 20, MEN = 2; // Geschützturm am Hafen: Magazin, S
 // stages: so heißt es in jeder Stufe. info(l) beschreibt, was die nächste Stufe bringt, bei l = 3 die erreichte
 export const BUILD = {
   kran: { name: 'Kran', stages: ['Handkran', 'Stahlkran', 'Hafenkran'], info: l => [tr('Repariert dein Boot und hebt Geschütze an Bord'), tr('Für Geschütze der Stufe 2, flickt mehr je Holz, räumt Ruinen weg'), tr('Für Geschütze der Stufe 3, repariert nachts von allein'), tr('Hebt jedes Geschütz, repariert nachts von allein')][l], cost: [c(5, 4), c(9, 9, 2), c(12, 14, 5)] },
-  werkstatt: { name: 'Werkstatt', stages: ['Werkstatt', 'Bootswerkstatt', 'Werft'], info: l => [tr('Baut dein Boot zum Kutter um'), tr('Baut dein Boot zum Patrouillenboot um'), tr('Baut dein Boot zum Kanonenboot um'), tr('Baut alles')][l] + tr`, Boot und Ausrüstung kosten ${SAVE[Math.min(3, l + 1)]} % weniger`, cost: [c(7, 6), c(11, 11, 3), c(14, 16, 7)] },
+  werkstatt: { name: 'Werkstatt', stages: ['Werkstatt', 'Bootswerkstatt', 'Werft'], info: l => [tr('Baut dein Boot zum Kutter um'), tr('Baut dein Boot zum Patrouillenboot um'), tr('Baut dein Boot zum Kanonenboot um'), tr('Baut alles')][l] + tr`, das Boot kostet ${SAVE[Math.min(3, l + 1)]} % weniger`, cost: [c(7, 6), c(11, 11, 3), c(14, 16, 7)] },
   turm: { name: 'Wachturm', stages: ['Bogenturm', 'Harpunenturm', 'Geschützturm'], info: l => [tr('Schießt mit Pfeilen auf Piraten und Seemonster'), tr('Schwere Harpune: trifft härter und weiter'), tr('Schießt schnell und sehr weit, braucht Munition und zwei Leute'), tr('Schießt schnell und sehr weit, braucht Munition und zwei Leute')][l], cost: [c(6, 4), c(9, 7, 2), c(12, 16, 7)] },
   trupp: { name: 'Bergungstrupp', stages: ['Ruderboot', 'Zwei Boote', 'Bergungskahn'], info: l => tr`${CREW[Math.min(3, l + 1)]} Teile jeden Morgen` + (l ? tr`, dazu ${PURSE[Math.min(3, l + 1)]} Münzen` : ''), cost: [c(5, 0, 0, 1), c(8, 3, 0, 2), c(12, 6, 0, 3)] },
   destille: { name: 'Destille', stages: ['Kupferkessel', 'Doppelkessel', 'Tanklager'], info: l => [tr('Brennt jeden Morgen einen Kanister'), tr('2 Kanister jeden Morgen, jeder füllt drei Viertel vom Tank'), tr('3 Kanister jeden Morgen, dein Boot startet immer vollgetankt'), tr('3 Kanister jeden Morgen, dein Boot startet immer vollgetankt')][l], cost: [c(4, 8, 1), c(6, 11, 3), c(8, 15, 6)] },
   garten: { name: 'Dachgarten', stages: ['Hochbeete', 'Gewächshaus', 'Obstgarten'], info: l => tr`+${GREENS[Math.min(3, l + 1)]} Leben für dich` + ['', tr(', morgens bist du wieder ganz gesund'), tr(', und in Häusern heilst du langsam'), tr(', und in Häusern heilst du langsam')][l], cost: [c(8, 2), c(12, 4, 1), c(16, 7, 3)] },
   presse: { name: 'Munitionsfabrik', stages: ['Werkbank', 'Presse', 'Munitionsfabrik'], info: l => tr`${PRESS[Math.min(3, l + 1)]} Schuss jeden Morgen, Kugeln treffen ${Math.round(PUNCH[Math.min(3, l + 1)] * 100 - 100)} % härter` + (l ? tr(', füllt den Geschützturm nach') : ''), cost: [c(2, 9, 2), c(3, 13, 4), c(5, 17, 7)] },
-  palisade: { name: 'Palisade', stages: ['Holzpfähle', 'Stacheldraht', 'Stahlwand'], info: l => l ? tr('Hält Piraten noch länger auf und reißt ihre Boote auf') : tr('Piraten brauchen länger zum Plündern'), cost: [c(10, 2), c(15, 5), c(20, 10, 2)] },
+  ruest: { name: 'Rüstkammer', stages: ['Nähstube', 'Rüstkammer', 'Waffenschmiede'], info: l => [tr('Baut die ganze Treibgutrüstung bis Grün, wertet Waffen bis Grün auf'), tr('Treibgutrüstung und Waffen bis Blau'), tr('Treibgutrüstung und Waffen bis Lila'), tr('Baut die beste Ausrüstung, wertet Waffen bis Lila auf')][l] + tr`, Ausrüstung kostet ${SAVE[Math.min(3, l + 1)]} % weniger`, cost: [c(6, 5, 1), c(10, 10, 4), c(13, 15, 8)] },
+  palisade: { name: 'Palisade', stages: ['Holzpfähle', 'Stacheldraht', 'Stahlwand'], info: l => l ? tr('Hält Piraten noch länger auf und reißt ihre Boote auf') : tr('Bei Überfällen brauchen Piraten länger zum Plündern. Die kommen erst ab Kapitel 2'), cost: [c(10, 2), c(15, 5), c(20, 10, 2)] },
 };
-export const stageName = (k, l) => tr(BUILD[k]?.stages[l - 1] ?? ['Laterne', 'Doppellicht', 'Flutlicht'][l - 1] ?? '');
+// Das Lager steht schon da und braucht keinen Bauplatz. Es ist zu Anfang nur eine Hütte. HOLD: so viele Teile passen je Stufe hinein
+export const HOLD = [50, 50, 100, 150];
+export const HALL = { name: 'Lager', stages: ['Lagerhütte', 'Lagerhaus', 'Lagerhalle'], info: l => l < 3 ? tr`Platz für ${HOLD[l + 1]} Teile statt ${HOLD[l]}` : tr`Platz für ${HOLD[3]} Teile`, cost: [null, c(14, 10), c(22, 20, 4)] };
+export const stageName = (k, l) => tr((k === 'lager' ? HALL : BUILD[k])?.stages[l - 1] ?? ['Laterne', 'Doppellicht', 'Flutlicht'][l - 1] ?? '');
 export const RAFT = [c(8, 5), c(11, 8, 1), c(14, 11, 2), c(17, 14, 3)], STORY = [c(12, 10, 1), c(18, 16, 4)], CLEAR = c(4, 0, 0, 2);
 
 /* ---------- Bauplätze ---------- */
@@ -55,7 +60,7 @@ export const rafts = S => Object.keys(RAFTS).map(k => ({ k, name: 'Ponton ' + RA
 
 // Alle Bauplätze in der Reihenfolge, in der sie belegt werden. h: wie hoch über dem Wasser
 export function sites(S) {
-  const at = (id, x, y, h = 0) => ({ id, x: pier.x + x, y: pier.y + y, h }), out = [at('a', 268, 62), at('b', 268, 148)];
+  const at = (id, x, y, h = 0) => ({ id, x: pier.x + x, y: pier.y + y, h }), out = [at('a', 268, 62), at('b', 268, 148)]; if ((S.extra | 0) < 2) out.push(at('c', 172, 206, 50)); // Terrasse über der Südkante
   for (const k of S.decks ?? []) { const q = raftRect(k); out.push({ id: k, x: q.x + q.w / 2, y: q.y + q.h / 2 + (k[0] === 's' ? 6 : 0), h: 0 }); }
   if (S.hafen.stock > 0) out.push(at('1', 72, 84, 70)); if (S.hafen.stock > 1) out.push(at('2', 172, 104, 150));
   for (let k = 0; k < (S.extra | 0); k++) out.push(at('x' + k, 164, 84 + k * 80)); // ältere Stände hatten mehr gebaut, als am Kai Platz ist
@@ -71,5 +76,6 @@ export function upgradeOld(S) {
   for (const k of [...Object.keys(BUILD), 'stock']) h[k] ??= 0;
   S.decks ??= []; S.gone ??= {}; S.extra ??= Math.max(0, taken(S) - 2);
   S.mag ??= 0; S.men ??= 0;
+  oldPros(S);
   if (!S.place) { S.place = {}; for (const k in BUILD) if (h[k]) assign(S, k); }
 }

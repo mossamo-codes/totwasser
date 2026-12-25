@@ -13,6 +13,12 @@ export const TURRET_COST = [c(2, 8, 4, 1), c(3, 13, 7, 2), c(5, 19, 11, 3)];
 export const PUNCH = [1, 1.15, 1.3, 1.5]; // bessere Kugeln aus der Munitionsfabrik
 export const SPARE = 10; // so viel Schuss lassen die Geschütze immer für dich übrig
 
+// Anstriche aus der Werkstatt: dunkle Seite, helle Seite, Lichtkante. Ohne Eintrag bleibt die Farbe der Bauart
+export const PAINTS = {
+  natur: { name: 'Original' }, blau: { name: 'Blau', c: ['#173a63', '#2a66a3', '#a9cdec'] }, schwarz: { name: 'Schwarz', c: ['#0b0f12', '#20272c', '#7f8d95'] },
+  rot: { name: 'Rot', c: ['#5f1712', '#a32a20', '#eba690'] }, gruen: { name: 'Grün', c: ['#1d3f2a', '#357049', '#b0d6ae'] }, gelb: { name: 'Gelb', c: ['#8a5a14', '#d9a02c', '#ffe9ae'] },
+  weiss: { name: 'Weiß', c: ['#8f9a98', '#dfe3da', '#ffffff'] }, lila: { name: 'Lila', c: ['#35204f', '#5f3f8a', '#cdb4ec'] },
+};
 export const stage = S => S.up.laderaum;
 export const slots = S => SLOTS[stage(S)].map(([name, x, y], i) => ({ i, name, x, y, lv: S.guns[i] | 0 }));
 // Platz an Bord in Weltkoordinaten

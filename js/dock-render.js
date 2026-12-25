@@ -1,15 +1,17 @@
 // Der Hafen im Bild: Kai, Pontons, Stockwerke und alle Gebäude darauf. R ist der Renderer.
 import { tr } from './lang.js';
-import { box, barrel, planks, shed, paintBuilding, turret, lamps } from './buildings.js';
+import { box, barrel, planks, lagerArt, paintBuilding, turret, lamps } from './buildings.js';
 import { HARBOR, pier, world, rng } from './world.js';
 import { BUILD, raftRect, sites, siteOf } from './harbour.js';
 import { armed, dark, genOn, radioOn } from './game.js';
+import { person } from './figures.js';
+import { PROS } from './crew.js';
 import { TAU, clamp, blob, slab, poly } from './paint.js';
 
 export const CARGO_COLORS = { holz: ['#7f5a34', '#b1824c'], schrott: ['#5a6462', '#98a39c'], technik: ['#2f6b5c', '#7fcfae'], kanister: ['#9c3524', '#d9653f'] };
 export function building(R, S, k, x, y, T, scale = 1) {
   const g = R.g, l = S.hafen[k]; g.save(); g.translate(x, y); g.scale(scale, scale); paintBuilding(g, k, l, T, dark(S.t)); g.restore();
-  if ((k === 'destille' || (k === 'werkstatt' || k === 'presse') && l > 2) && Math.random() < 0.05) R.burst(x + (k === 'destille' ? -14 : 26) * scale, y + (k === 'destille' ? 10 : -16) * scale, 1, ['rgba(120,130,126,.5)', 'rgba(70,80,80,.5)'], 12, 10, 2.4);
+  if ((k === 'destille' || (k === 'werkstatt' || k === 'presse' || k === 'ruest') && l > 2) && Math.random() < 0.05) R.burst(x + (k === 'destille' ? -14 : 26) * scale, y + (k === 'destille' ? 10 : -16) * scale, 1, ['rgba(120,130,126,.5)', 'rgba(70,80,80,.5)'], 12, 10, 2.4);
 }
 
 export function raftArt(g, S, key, T) {
@@ -41,8 +43,7 @@ export function harbour(R, S, T) {
     g.fillStyle = '#33271c'; g.fillRect(x, p.y - 62, 24, 66);
     for (let y = 0; y < 62; y += 9) { g.fillStyle = y % 18 ? '#745638' : '#866847'; g.fillRect(x - 1, p.y - 62 + y, 26, 7.4); }
   }
-  shed(g, 1098, 2606, 104, 76, '#a8513b', '#873c2b', '#4f2119', r); // Lagerhalle
-  g.fillStyle = '#2a1712'; g.fillRect(1114, 2652, 72, 20); g.fillStyle = '#e8dcb4'; g.font = '800 15px "Alegreya Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tr('LAGER'), 1150, 2663); g.textBaseline = 'alphabetic';
+  g.save(); g.translate(1150, 2644); lagerArt(g, S.hafen.lager ?? 1, tr('LAGER')); g.restore(); // wächst mit dem Ausbau
   Object.keys(CARGO_COLORS).forEach((k, row) => { // Vorrat stapelt sich sichtbar neben der Halle, eine Reihe je Material
     for (let n = 0; n < Math.min(8, S.store[k]); n++) { const x = 1098 + n * 13, y = 2694 + row * 14; g.fillStyle = 'rgba(10,18,20,.4)'; g.fillRect(x + 2, y + 2, 11, 11); g.fillStyle = CARGO_COLORS[k][0]; g.fillRect(x, y, 11, 11); g.fillStyle = CARGO_COLORS[k][1]; poly(g, [[x, y], [x + 11, y], [x, y + 9]]); g.fill(); }
   });
@@ -63,6 +64,8 @@ export function harbour(R, S, T) {
   // Bauplätze: leer nur ein abgesteckter Grundriss, sonst das Gebäude
   const L = sites(S), at = Object.fromEntries(Object.keys(BUILD).filter(k => S.hafen[k]).map(k => [siteOf(S, k).id, k]));
   for (const q of L) { if (q.h) continue; const k = at[q.id]; if (k === 'turm') continue; if (k) building(R, S, k, q.x, q.y, T); else empty(g, q.x, q.y); }
+  // Fachleute stehen bei ihrem Gebäude, die anderen warten am Kai
+  Object.keys(PROS).forEach((k, n) => { if (!S.pros?.[k]) return; const q = S.hafen[k] ? siteOf(S, k) : null; if (q?.h) return; const x = q ? q.x + 27 : pier.x + 212 + (n % 5) * 17, y = q ? q.y + 27 : pier.y + 184 - Math.floor(n / 5) * 14; g.save(); g.translate(x, y); g.scale(0.52, 0.52); person(g, { x: 0, y: 0, k, a: 1.6 + Math.sin(T * 0.4 + n * 2) * 0.7 }, T); g.restore(); });
   if (S.hafen.palisade) stakes(g, S);
 
   g.save(); g.translate(pier.x - p.x, pier.y - p.y);
@@ -104,16 +107,17 @@ function stakes(g, S) {
 const FLOORS = [[14, 38, 118, 92, 70], [116, 56, 114, 96, 150]];
 export function heights(R, S, cx, cy, T) {
   const g = R.g, L = sites(S), at = Object.fromEntries(Object.keys(BUILD).filter(k => S.hafen[k]).map(k => [siteOf(S, k).id, k]));
-  FLOORS.slice(0, S.hafen.stock).forEach(([ox, oy, w, h, up], n) => {
+  [...(L.some(q => q.id === 'c') ? [[128, 170, 88, 72, 50, 'c']] : []), ...FLOORS.slice(0, S.hafen.stock)].forEach(([ox, oy, w, h, up, id]) => {
+    const n = id ? 2 : +(up > 100);
     const k = 1 + up * 0.00095, X = x => cx + (x - cx) * k, Y = y => cy + (y - cy) * k, x = pier.x + ox, y = pier.y + oy, r = rng(n + 70);
     g.fillStyle = 'rgba(6,14,16,.42)'; g.fillRect(x + 6, y + 8, w, h);
     g.strokeStyle = '#33271c'; g.lineWidth = 6; for (const [a, b] of [[4, 4], [w - 4, 4], [4, h - 4], [w - 4, h - 4], [w / 2, h - 4]]) { g.beginPath(); g.moveTo(x + a, y + b); g.lineTo(X(x + a), Y(y + b)); g.stroke(); }
     g.save(); g.translate(X(x), Y(y)); g.scale(k, k); planks(g, 0, 0, w, h, r, 9);
     g.fillStyle = '#241a12'; g.fillRect(0, h - 1, w, 6); g.fillRect(w - 1, 0, 5, h + 5); g.fillStyle = 'rgba(255,230,180,.16)'; g.fillRect(0, 0, w, 2.5);
     g.strokeStyle = '#8f7f58'; g.lineWidth = 1.4; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#5f442c'; for (let q = 0; q <= 4; q++) for (const e of [3, h - 3]) g.fillRect(3 + q * (w - 6) / 4 - 2, e - 2, 4.5, 4.5);
-    g.fillStyle = '#2a1f17'; g.fillRect(n ? 0 : w - 22, h - 26, 20, 22); g.fillStyle = '#a57e53'; for (let q = 0; q < 4; q++) g.fillRect(n ? 1 : w - 21, h - 24 + q * 5.4, 18, 3); // Treppe
+    if (!id) { g.fillStyle = '#2a1f17'; g.fillRect(n ? 0 : w - 22, h - 26, 20, 22); g.fillStyle = '#a57e53'; for (let q = 0; q < 4; q++) g.fillRect(n ? 1 : w - 21, h - 24 + q * 5.4, 18, 3); } // Treppe
     g.restore();
-    const q = L.find(e => e.id === String(n + 1)), what = at[q.id]; if (what === 'turm') return; if (what) building(R, S, what, X(q.x), Y(q.y), T, k * 0.96); else empty(g, X(q.x), Y(q.y), k);
+    const q = L.find(e => e.id === (id ?? String(n + 1))), what = at[q.id]; if (what === 'turm') return; if (what) building(R, S, what, X(q.x), Y(q.y), T, k * 0.96); else empty(g, X(q.x), Y(q.y), k);
   });
   if (S.hafen.turm) tower(R, S, cx, cy, siteOf(S, 'turm'));
 }

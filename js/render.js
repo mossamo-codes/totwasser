@@ -5,15 +5,21 @@ import { KRAKEN, krakenOf } from './sea.js';
 import { drawRotten } from './deep-render.js';
 import { PAD, overgrowth, plug } from './fungus.js';
 import { drawIsle, drawReef } from './isle-render.js';
-import { dark, lamp, DAY, genOn, speedOf, lightR, zoneR, cleaned, overgrown, dormant } from './game.js';
+import { dark, lamp, DAY, genOn, speedOf, lightR, zoneR, cleaned, overgrown, dormant, fogAt, rainAt, sunAt } from './game.js';
+import { worth } from './house.js';
+import { signalBuoys, signalLights, smoke, farSmoke } from './marks-render.js';
+import { rain, drops, glitter, sunlight, fogBank, swathes } from './sky-render.js';
+import { wornArt, rubble, boards, stageOf } from './wear-render.js';
 
 import { TAU, clamp, lerp, mix, canvas, blob, slab, poly } from './paint.js';
 import { drawHouse, item } from './house-render.js';
 import { harbour, heights, CARGO_COLORS } from './dock-render.js';
 import { drawBoat } from './boat-art.js';
+import { guestAt } from './crew.js';
 import { mallRoof } from './mall-render.js';
 import { person } from './figures.js';
 import { SHAPE, TURRETS, stage } from './ship.js';
+import { wreck, wreckLight, special, sack, sackLight } from './berg-render.js';
 import { drawSerpent, serpentGlow, globs } from './sea-render.js';
 
 /* ---------- vorgezeichnete Teile ---------- */
@@ -21,6 +27,27 @@ const S1 = 2; // Auflösung der Dächer
 const ROOFS = [['#8a6f5c', '#a3836a', '#6b5547'], ['#6f7a74', '#87938a', '#555f5b'], ['#9a8a6a', '#b5a37d', '#786a50'], ['#7b5a50', '#96695a', '#5e443d'], ['#5f6d78', '#768591', '#47535c']];
 const WALLS = ['#5a473c', '#4a524e', '#665a44', '#523a34', '#3f4850'];
 
+// Die besonderen Häuser erkennt man schon vom Wasser aus am Dach
+const LANDMARK = {
+  polizei(g, w, h, r, taken) { // Schriftzug, Antennenmast und das Blaulicht einer abgestürzten Streife
+    const x = w / 2, y = h / 2; taken.push([x - 104, y - 34, 208, 68]); g.fillStyle = '#26384c'; g.fillRect(x - 104, y - 30, 208, 60); g.strokeStyle = '#d8cfae'; g.lineWidth = 3; g.strokeRect(x - 98, y - 24, 196, 48);
+    g.fillStyle = '#e4e0cc'; g.font = '800 40px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLIZEI', x, y + 2); grimeBit(g, x, y, r);
+    for (const [a, b] of [[34, 34], [w - 34, 34]]) { taken.push([a - 22, b - 22, 44, 44]); g.fillStyle = 'rgba(20,26,28,.4)'; blob(g, a + 5, b + 6, 20, 20, 12, r, 0.05); g.fill(); g.fillStyle = '#c9c4ae'; blob(g, a, b, 19, 19, 16, r, 0.02); g.fill(); g.fillStyle = '#8d8f84'; blob(g, a + 2, b + 2, 13, 13, 14, r, 0.02); g.fill(); g.strokeStyle = '#3a4448'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(a, b); g.lineTo(a + 11, b - 13); g.stroke(); }
+  },
+  schule(g, w, h, r, taken) { // Sportfeld auf dem Dach und ein Uhrenturm mit der Glocke
+    const q = w > h, W = q ? Math.min(210, w * 0.46) : w * 0.62, H = q ? h * 0.62 : Math.min(210, h * 0.46), x = q ? 26 : (w - W) / 2, y = q ? (h - H) / 2 : 26; taken.push([x, y, W, H]); g.fillStyle = '#7b4433'; g.fillRect(x, y, W, H); g.fillStyle = '#4c6a4f'; g.fillRect(x + 9, y + 9, W - 18, H - 18);
+    g.strokeStyle = '#e2dcc2'; g.lineWidth = 2.4; g.strokeRect(x + 14, y + 14, W - 28, H - 28); g.beginPath(); if (q) { g.moveTo(x + W / 2, y + 14); g.lineTo(x + W / 2, y + H - 14); } else { g.moveTo(x + 14, y + H / 2); g.lineTo(x + W - 14, y + H / 2); } g.stroke(); g.beginPath(); g.arc(x + W / 2, y + H / 2, 17, 0, TAU); g.stroke(); grimeBit(g, x + W / 2, y + H / 2, r);
+    const a = q ? w - 62 : w / 2, b = q ? h / 2 : h - 62; taken.push([a - 38, b - 38, 76, 76]); g.fillStyle = 'rgba(20,26,28,.45)'; g.fillRect(a - 26, b - 24, 66, 68); g.fillStyle = '#6b3b2a'; g.fillRect(a - 34, b - 34, 68, 68); g.fillStyle = '#94583c'; poly(g, [[a - 34, b - 34], [a + 34, b - 34], [a, b]]); g.fill(); g.fillStyle = '#4f2a1e'; poly(g, [[a - 34, b + 34], [a + 34, b + 34], [a, b]]); g.fill();
+    g.fillStyle = '#efe6c8'; g.beginPath(); g.arc(a, b, 20, 0, TAU); g.fill(); g.strokeStyle = '#2c241c'; g.lineWidth = 3; g.stroke(); g.lineWidth = 2.6; g.beginPath(); g.moveTo(a, b); g.lineTo(a, b - 13); g.moveTo(a, b); g.lineTo(a + 9, b + 5); g.stroke();
+  },
+  aquarium(g, w, h, r, taken) { // gläserne Kuppel, darunter schimmert das Becken, daneben ein Fisch aus Blech
+    const x = w / 2, y = h * 0.42, R = Math.min(w, h) * 0.3; taken.push([x - R - 6, y - R - 6, R * 2 + 12, R * 2 + 12]); g.fillStyle = 'rgba(20,26,28,.45)'; g.beginPath(); g.arc(x + 7, y + 9, R + 4, 0, TAU); g.fill(); g.fillStyle = '#59727a'; g.beginPath(); g.arc(x, y, R + 5, 0, TAU); g.fill();
+    const q = g.createRadialGradient(x - R * 0.3, y - R * 0.3, 4, x, y, R); q.addColorStop(0, '#a8ecec'); q.addColorStop(0.45, '#3f9fb0'); q.addColorStop(1, '#144a5c'); g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); g.strokeStyle = 'rgba(205,226,226,.75)'; g.lineWidth = 2; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); g.stroke(); } g.beginPath(); g.arc(x, y, R * 0.55, 0, TAU); g.stroke();
+    g.fillStyle = '#10242c'; poly(g, [[x + R * 0.2, y + R * 0.1], [x + R * 0.62, y - R * 0.05], [x + R * 0.8, y + R * 0.4], [x + R * 0.36, y + R * 0.6]]); g.fill(); // eingeschlagene Scheibe
+    const b = h - 34; if (b - 16 > y + R + 6) { taken.push([x - 52, b - 20, 104, 40]); g.fillStyle = 'rgba(20,26,28,.4)'; g.beginPath(); g.ellipse(x + 4, b + 6, 40, 15, 0, 0, TAU); g.fill(); g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(x + 6, b, 36, 15, 0, 0, TAU); g.fill(); poly(g, [[x - 24, b], [x - 48, b - 16], [x - 42, b], [x - 48, b + 16]]); g.fill(); g.fillStyle = '#f2c27a'; g.beginPath(); g.ellipse(x + 8, b - 5, 24, 5, 0, 0, TAU); g.fill(); g.fillStyle = '#f7f2da'; g.beginPath(); g.arc(x + 28, b - 3, 5, 0, TAU); g.fill(); g.fillStyle = '#141a1c'; g.beginPath(); g.arc(x + 29.4, b - 3, 2.3, 0, TAU); g.fill(); }
+  },
+};
+const grimeBit = (g, x, y, r) => { for (let k = 0; k < 7; k++) { g.fillStyle = `rgba(28,38,36,${0.12 + r() * 0.2})`; blob(g, x + (r() - 0.5) * 170, y + (r() - 0.5) * 60, 8 + r() * 22, 4 + r() * 9, 7, r, 0.5); g.fill(); } };
 function roof(b) {
   const r = rng(b.seed), c = canvas(b.w * S1, b.h * S1), g = c.getContext('2d');
   g.scale(S1, S1);
@@ -45,6 +72,7 @@ function roof(b) {
   weather(g, w, h, r, lo, hi);
   const taken = [];
   if (b.size === 'riesig') { mallRoof(g, w, h, r); taken.push([0, 0, w, h]); }
+  if (LANDMARK[b.kind] && b.size !== 'riesig' && b.kind !== 'hospital') LANDMARK[b.kind](g, w, h, r, taken);
   if (r() < 0.4 && w > 130 && h > 110 && b.kind === 'block') {
     taken.push([w / 2 - 66, h / 2 - 36, 132, 72]); // Hilferuf, von Überlebenden gemalt
     g.save(); g.translate(w / 2, h / 2); g.rotate((r() - 0.5) * 0.5); g.globalAlpha = 0.75; g.fillStyle = '#e0d5b4';
@@ -358,14 +386,14 @@ export class Renderer {
   // Neue Karte: Dächer, Grund und Treibgut neu malen
   scape() {
     const grown = this.map === String(world.seed) && world.wide; this.map = world.key; this.fall = null; this.zone = 0; if (buildings[ISLE]) buildings[ISLE].img = null;
-    for (const b of withMall()) { b.hue = b.seed % ROOFS.length; b.img = b.ruin = null; }
+    for (const b of withMall()) { b.hue = b.seed % ROOFS.length; b.img = b.ruin = b.worn = null; }
     this.bed = seabed(); litter(); if (!grown) { this.cam.x = HARBOR.x; this.cam.y = HARBOR.y - 60; }
   }
 
   draw(S, dt) {
     if (this.map !== world.key) this.scape();
     if (S.in) { drawHouse(this, S, dt); return; }
-    const { g, w, h, z, cam } = this, b = S.boat, T = (this.time += dt), dk = dark(S.t), L = lamp(S);
+    const { g, w, h, z, cam } = this, b = S.boat, T = (this.time += dt), nk = dark(S.t), mist = fogAt(S), wet = rainAt(S, nk), sun = sunAt(S, nk), dk = Math.max(nk, mist * 0.42), L = lamp(S); // nk: echte Nacht, dk: dazu die Düsternis im Nebel
     const k = 1 - Math.exp(-3 * dt), vw = w / z / 2, vh = h / z / 2;
     cam.x += (b.x + b.vx * 0.35 - cam.x) * k; cam.y += (b.y + b.vy * 0.35 + 24 / z - cam.y) * k;
     cam.x = W > vw * 2 ? clamp(cam.x, vw - 40, W - vw + 40) : W / 2;
@@ -376,42 +404,47 @@ export class Renderer {
     const flat = () => g.setTransform(this.d, 0, 0, this.d, 0, 0);
     const view = () => g.setTransform(this.d * z, 0, 0, this.d * z, this.d * (w / 2 - cx * z), this.d * (h / 2 - cy * z));
 
-    flat(); g.fillStyle = mix([62, 88, 86], [14, 32, 40], dk); g.fillRect(0, 0, w, h);
+    flat(); g.fillStyle = mix([62 + 14 * sun, 88 + 14 * sun, 86 + 6 * sun], [14, 32, 40], dk); g.fillRect(0, 0, w, h);
     view(); this.water(S, T, cx, cy, vw, vh);
+    glitter(this, sun, T, cx, cy, vw, vh); drops(this, wet, T, cx, cy, vw, vh);
     this.ready(cx, cy);
     const vis = buildings.filter((q, i) => (!q.gone || this.fall?.i === i) && see(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h)));
     { const q = buildings[MALL]; if (q && see(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + 160)) vis.push(q); }
     if (world.wide) { const q = buildings[ISLE]; for (const o of world.rocks) if (see(o.x, o.y, 150)) drawReef(g, o, false); for (const o of world.wrecks) if (see(o.x, o.y, 220)) drawReef(g, o, true); if (see(q.x + q.w / 2, q.y + q.h / 2, 460)) drawIsle(this, q, S, T); }
-    this.sinking(S, dt); buildings.forEach((q, i) => { q.wild = overgrown(S, i) ? this.fall?.wild && this.fall.i === i ? clamp((this.fall.t - 0.3) / 2.6, 0.001, 1) : 1 : 0; });
+    this.sinking(S, dt); buildings.forEach((q, i) => { q.wear = S.clean[i] ? 0 : stageOf(worth(S, i)); q.wearing = this.fall?.worn && this.fall.i === i ? clamp((this.fall.t - 0.4) / 1.6, 0, 1) : 1; q.wild = overgrown(S, i) ? this.fall?.wild && this.fall.i === i ? clamp((this.fall.t - 0.3) / 2.6, 0.001, 1) : 1 : 0; });
     this.shadows(vis, S.t, dk);
+    for (const q of vis) if (q.wear && !q.gone) rubble(g, q, q.wear, T);
     this.junk(see, T);
-    this.wakes(S, dt);
+    signalBuoys(this, see, T); this.wakes(S, dt);
 
-    S.spots.forEach(s => { if (s.loot.length && see(s.x, s.y, 60)) this.spot(s, T); });
+    this.salv = S.salv && { i: S.salv.i, s: S.spots[S.salv.i], p: S.salv.p };
+    S.spots.forEach(s => { if (s.loot.length && see(s.x, s.y, special(s) ? 210 : 60)) special(s) ? wreck(this, s, T) : s.type === 'beutel' ? sack(this, s.x, s.y, T, true) : this.spot(s, T); });
     for (const p of parks) if (see(p.x + p.w / 2, p.y + p.h / 2, 260)) this.park(p, b, T);
     harbour(this, S, T);
     for (const q of vis) if (q.kind === MALL) this.quay(q, S, T); else this.door(q, S, T);
     this.buoys(S, T);
     if (S.kraken) { if (S.kraken.kind) drawRotten(this, S.kraken, T); else this.kraken(S.kraken, T); }
     for (const q of S.sea) drawSerpent(this, q, T);
-    for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T);
+    for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T, S.patrol?.sus);
     if (S.mode !== 'dead') this.boat(S, T);
 
     const far = q => Math.hypot(q.x + q.w / 2 - cx, q.y + q.h / 2 - cy);
     for (const q of props.posts) if (see(q.x, q.y, 60)) this.post(q, cx, cy);
     vis.sort((p, q) => far(q) - far(p)).forEach(q => this.building(q, cx, cy));
     heights(this, S, cx, cy, T);
-    this.gloom(dk, cx, cy, vw, vh, T); this.shotsFx(S, dt); this.particles(dt);
-    if (dk < 0.6) this.birds(T, cx, cy, 1 - dk / 0.6);
+    smoke(this, S, see, T);
+    this.gloom(dk, cx, cy, vw, vh, T, sun); this.shotsFx(S, dt); this.particles(dt);
+    if (dk < 0.4) this.birds(T, cx, cy, 1 - dk / 0.4);
 
     // Morgen- und Nachtdunst zieht über das Wasser
-    const haze = Math.max(clamp(1 - S.t / 70, 0, 1) * 0.8, dk * 0.5, 0.42 + Math.sin(T * 0.05) * 0.14);
+    const haze = Math.max(clamp(1 - S.t / 70, 0, 1) * 0.8, nk * 0.5, (0.42 + Math.sin(T * 0.05) * 0.14) * (1 - sun * 0.7));
     if (haze > 0) for (let i = 0; i < 9; i++) {
       const n = 620, x = ((i * 271 + T * (7 + i % 3 * 4)) % (vw * 2 + n * 2)) - vw - n, y = ((i * 397) % (vh * 2 + 200)) - vh - 100;
       g.globalAlpha = haze; g.drawImage(this.mist, cx + x, cy + y, n, n * 0.42);
     }
-    g.globalAlpha = 1;
-    if (dk > 0.01) this.night(S, dk, L, cx, cy, view, vis);
+    g.globalAlpha = 1; swathes(this, Math.max(mist, nk * 0.3), vis, T, cx, cy, vw, vh);
+    if (dk > 0.01) this.night(S, dk, L, cx, cy, view, vis, nk);
+    if (mist > 0.01) { flat(); fogBank(this, S, mist, nk, z, cx, cy, T); view(); }
     const K = S.kraken, N = krakenOf(K);
     if (K && K.t < N.warn) { // Warnring liegt über der Dunkelheit, sonst sieht man ihn nicht
       g.globalAlpha = 0.65 + Math.sin(T * 14) * 0.3; g.strokeStyle = '#ff9b7d'; g.lineWidth = 3.5; g.setLineDash([14, 10]); g.beginPath(); g.arc(K.x, K.y, N.r, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -421,25 +454,26 @@ export class Renderer {
     for (const q of [...S.sea, ...(K?.t > N.warn ? [K] : [])]) if (q.max && q.hp < q.max) { // Lebensbalken nach dem ersten Treffer
       g.fillStyle = '#10201f'; g.fillRect(q.x - 24, q.y - 34, 48, 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - 23, q.y - 33, 46 * Math.max(0, q.hp) / q.max, 4);
     }
+    S.spots.forEach(s => { if (special(s) && s.loot.length && see(s.x, s.y, 200)) wreckLight(this, s, T); });
+    S.spots.forEach(s => { if (s.type === 'beutel' && s.loot.length && see(s.x, s.y, 80)) sackLight(this, s.x, s.y, T); });
+    S.spots.forEach(s => { if (s.type === 'treibgut' && s.loot.length && see(s.x, s.y, 80)) this.glow(s.x, s.y, 44, '255,190,110', 0.42); });
     S.spots.forEach((s, i) => { if (s.type === 'leucht' && s.loot.length && see(s.x, s.y, 80)) this.glow(s.x, s.y, 46 + Math.sin(T * 3 + i) * 7, '120,235,190', 0.5); });
 
-    this.buoyLights(S, dk, T); this.unloading(S, dt);
+    signalLights(this, see, T, dk); this.buoyLights(S, dk, T); this.unloading(S, dt);
     this.labels(dt);
     this.fog(dk, cx, cy, vw, vh);
     flat();
+    sunlight(this, sun, S.t / DAY);
     if (dk < 1) { // warmes Licht von links oben
       const q = g.createLinearGradient(0, 0, w * 0.8, h * 0.8); q.addColorStop(0, `rgba(214,200,140,${0.1 * (1 - dk)})`); q.addColorStop(1, 'rgba(214,200,140,0)');
       g.fillStyle = q; g.fillRect(0, 0, w, h);
     }
-    { // Tagsüber nieselt es, nachts regnet es
-      g.strokeStyle = `rgba(180,204,198,${dk > 0.4 ? 0.24 : 0.13})`; g.lineWidth = 1; g.beginPath();
-      for (let i = 0; i < (dk > 0.4 ? 62 : 26); i++) { const x = (i * 97.3 + T * 90) % (w + 40) - 20, y = (i * 61.7 + T * (640 + (i % 5) * 60)) % (h + 40) - 20; g.moveTo(x, y); g.lineTo(x + 2.5, y + 15); }
-      g.stroke();
-    }
-    if (dk > 0.6) { const f = (T + 9) % 31; if (f < 0.09 || (f > 0.17 && f < 0.3)) { g.fillStyle = 'rgba(176,204,214,.13)'; g.fillRect(0, 0, w, h); } } // Wetterleuchten
+    rain(this, wet, nk, T);
+    if (nk > 0.6 && wet > 0.5) { const f = (T + 9) % 31; if (f < 0.09 || (f > 0.17 && f < 0.3)) { g.fillStyle = 'rgba(176,204,214,.13)'; g.fillRect(0, 0, w, h); } } // Wetterleuchten
     g.fillStyle = this.vig; g.fillRect(0, 0, w, h);
     if (S.hit > 0) { S.hit = Math.max(0, S.hit - dt); g.fillStyle = `rgba(150,32,20,${S.hit * 0.75})`; g.fillRect(0, 0, w, h); }
     this.toScreen = (x, y) => [(x - cx) * z + w / 2, (y - cy) * z + h / 2];
+    if (S.mode === 'play') farSmoke(this, S, T);
   }
 
   water(S, T, cx, cy, vw, vh) {
@@ -522,8 +556,8 @@ export class Renderer {
   }
 
   // Grauer Schleier über allem: der Himmel ist immer bedeckt, Wolkenschatten ziehen durch
-  gloom(dk, cx, cy, vw, vh, T) {
-    if (dk > 0.95) return; const g = this.g, k = 1 - dk; g.fillStyle = `rgba(20,30,35,${0.24 * k})`; g.fillRect(cx - vw, cy - vh, vw * 2, vh * 2);
+  gloom(dk, cx, cy, vw, vh, T, sun = 0) {
+    if (dk > 0.95) return; const g = this.g, k = 1 - dk; g.fillStyle = `rgba(20,30,35,${0.24 * k * (1 - sun * 0.75)})`; g.fillRect(cx - vw, cy - vh, vw * 2, vh * 2);
     for (let i = 0; i < 3; i++) { const n = 1500, x = ((i * 1130 + T * 11 - cx) % (n * 2) + n * 2) % (n * 2) - n + cx - vw * 0.5, y = cy - 420 + i * 330; const q = g.createRadialGradient(x, y, 40, x, y, 430); q.addColorStop(0, `rgba(6,14,18,${0.3 * k})`); q.addColorStop(1, 'rgba(6,14,18,0)'); g.fillStyle = q; g.fillRect(x - 430, y - 430, 860, 860); }
   }
   post(q, cx, cy) { // Laterne oder Schild ragt aus dem Wasser
@@ -547,14 +581,17 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  bandit(q, T) {
+  bandit(q, T, sus = 0) {
     const g = this.g, sp = Math.hypot(q.vx, q.vy);
     if (Math.random() < sp / 260) this.burst(q.x - Math.cos(q.a) * 24, q.y - Math.sin(q.a) * 24, 1, ['#d5e2cf', '#8fb5a6'], 26, 4, 0.7);
     g.save(); g.translate(q.x, q.y); g.rotate(q.a);
     g.fillStyle = 'rgba(8,22,26,.4)'; poly(g, [[-22, -5], [24, 4], [8, 16], [-22, 15]]); g.fill();
-    g.drawImage(this.banditImg, -33, -25, 70, 50);
+    if (q.big) { g.scale(1.3, 1.3); g.fillStyle = '#3b4a51'; poly(g, [[-20, -13], [8, -13], [19, -6], [19, 6], [8, 13], [-20, 13]]); g.fill(); } g.drawImage(this.banditImg, -33, -25, 70, 50); if (q.big) for (const s of [-1, 1]) { g.fillStyle = '#7f8d93'; poly(g, [[-17, s * 8], [6, s * 8], [15, s * 3], [17, s * 5], [8, s * 12], [-17, s * 12]]); g.fill(); g.fillStyle = '#dfe6e6'; for (const x of [-13, -5, 3]) g.fillRect(x, s * 10 - 0.7, 1.4, 1.4); }
     q.loot.forEach((c, i) => { g.fillStyle = CARGO_COLORS[c][1]; g.fillRect(-18 + i * 5, 2, 4, 4); });
     g.restore();
+    if (q.mode === 'hunt' || q.mode === 'patrol' && sus > 0.08) { // Fragezeichen: sie werden aufmerksam, Ausrufezeichen: sie jagen dich
+      const hunt = q.mode === 'hunt', y = q.y - 38 - Math.sin(T * 6) * 2; g.font = '900 26px "Alegreya Sans", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(8,16,18,.85)'; g.strokeText(hunt ? '!' : '?', q.x, y); g.fillStyle = hunt ? '#ff6a4a' : '#ffd98c'; g.fillText(hunt ? '!' : '?', q.x, y);
+    }
     if (q.hp < 35 && Math.random() < 0.14) this.burst(q.x, q.y, 1, ['#2b3233'], 14, 7, 1.3);
   }
 
@@ -639,6 +676,10 @@ export class Renderer {
     if (cx < x) face([x, y], [x, y2], 'rgba(235,205,150,.06)'); else if (cx > x2) face([x2, y], [x2, y2], 'rgba(8,16,20,.2)');
     const drop = this.fall?.gone && buildings[this.fall.i] === b ? b.fade ?? 0 : 0; g.globalAlpha = 1 - drop;
     g.drawImage(sink > 0.45 ? (b.ruin ??= ruinArt(b)) : b.img, X(x) + b.w * drop * 0.06, Y(y) + b.h * drop * 0.06, b.w * k * (1 - drop * 0.12), b.h * k * (1 - drop * 0.12)); g.globalAlpha = 1;
+    if (b.wear && !sink) { // abgenutzt: jede Stufe mit mehr Rissen, Löchern und fehlenden Ecken
+      const at = n => (b.worn ??= [])[n] ??= wornArt(b, n), put = (n, a) => { g.globalAlpha = a; g.drawImage(at(n), X(x), Y(y), b.w * k, b.h * k); g.globalAlpha = 1; };
+      if (b.wearing < 1 && b.wear > 1) put(b.wear - 1, 1); put(b.wear, b.wearing);
+    }
     if (b.wild && !sink) { // überwuchert, frisch wächst es kreisförmig vom Einstieg her
       if (!b.moss) { b.moss = canvas(b.w + PAD * 2, b.h + PAD * 2); overgrowth(b.moss.getContext('2d'), b.w, b.h, b.seed); }
       g.save(); if (b.wild < 1) { g.beginPath(); g.arc(X(b.door.x), Y(b.door.y), b.wild * (Math.hypot(b.w, b.h) + PAD * 2) * k, 0, TAU); g.clip(); }
@@ -661,7 +702,7 @@ export class Renderer {
       g.fillStyle = '#e0b252'; poly(g, [[-24, -12], [20, -12], [-24, 6]]); g.fill();
       g.fillStyle = '#213339'; slab(g, -12, -10, 9, 20, r, 2); g.fill(); slab(g, 6, -10, 7, 20, r, 2); g.fill();
       g.fillStyle = 'rgba(52,92,92,.65)'; poly(g, [[-26, 2], [-8, 14], [-26, 14]]); g.fill();
-    } else if (s.type === 'container' || s.type === 'leucht' || s.type === 'beute') {
+    } else if (s.type === 'container' || s.type === 'leucht' || s.type === 'beute' || s.type === 'treibgut') {
       const [a, c, d] = s.type === 'leucht' ? ['#2f6b5c', '#8fe0bd', '#1d4a42'] : s.type === 'beute' ? ['#6e2419', '#c9603f', '#23282b'] : ['#7f5a34', '#b1824c', '#573c23'];
       for (const [x, y, q] of [[-20, -13, 21], [3, -10, 18], [-8, 5, 16]]) {
         g.fillStyle = a; slab(g, x, y, q, q * 0.9, r, 2); g.fill();
@@ -720,6 +761,7 @@ export class Renderer {
     const s = SHAPE[stage(S)].s * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
     drawBoat(g, S.up, { aim: (b.aim ?? b.a) - b.a, guns: S.guns, aims: S.guns.map((n, i) => S.gunAim[i] == null ? undefined : S.gunAim[i] - b.a), kicks: S.guns.map((n, i) => n ? (S.gunCool[i] - TURRETS[n].wait) * 6 + 1 : 0), time: T, cargo: S.cargo.map(c => CARGO_COLORS[c]) });
     g.restore();
+    (S.pals ?? []).forEach((k, n) => { const c = Math.cos(b.a), s = Math.sin(b.a), z = SHAPE[stage(S)].s, u = -14 * z, v = (n % 2 ? 4 : -4) * z; g.save(); g.translate(b.x + c * u - s * v, b.y + s * u + c * v); g.scale(0.38, 0.38); person(g, { x: 0, y: 0, k, a: b.a }, T); g.restore(); });
     if (S.aboard) { const c = Math.cos(b.a), n = Math.sin(b.a), z = SHAPE[stage(S)].s; for (let k = 0; k < Math.min(5, S.aboard); k++) { const u = (-3 - (k >> 1) * 7) * z, v = (k === 4 ? 0 : k % 2 ? 4.5 : -4.5) * z; g.save(); g.translate(b.x + c * u - n * v, b.y + n * u + c * v); g.scale(0.36, 0.36); person(g, { x: 0, y: 0, a: b.a + (k % 2 ? 0.5 : -0.5), n: k * 3 + 1 }, T); g.restore(); } }
     if (S.slime > 0) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = 5 + k * 2.6; g.globalAlpha = Math.min(0.85, S.slime); g.fillStyle = k % 2 ? '#8fa838' : '#b9d24a'; blob(g, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.8 + Math.sin(T * 5 + k), 7 - k * 0.5, 5.5 - k * 0.4, 9, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     if (b.hp < 45 && Math.random() < 0.12) this.burst(b.x, b.y, 1, ['#3a4242'], 14, 7, 1.4);
@@ -749,10 +791,15 @@ export class Renderer {
     g.fillStyle = '#141c1e'; g.fillRect(20, -11, 10, 22);
     g.fillStyle = '#6b4a2f'; g.fillRect(18, -14, 12, 3); g.fillRect(18, 11, 12, 3);
     if (ruin) { g.fillStyle = '#1f3c40'; poly(g, [[-15, 2], [0, -4], [8, 18], [-15, 18]]); g.fill(); g.fillStyle = '#6d6a5c'; const r = rng(b.seed + 3); for (let k = 0; k < 9; k++) { slab(g, 10 + r() * 18, -20 + r() * 34, 6 + r() * 7, 5 + r() * 6, r, 3); g.fill(); } g.restore(); return; }
+    if (dormant(S, i) && b.wear && !overgrown(S, i)) { boards(g); g.restore(); return; } // heute verschüttet, morgen wieder offen
     if (dormant(S, i)) { b.plug ??= (() => { const c = canvas(120, 120), q = c.getContext('2d'); q.scale(1.5, 1.5); q.translate(30, 40); plug(q, b.seed); return c; })(); const f = clamp((b.wild - 0.02) * 6, 0, 1) * (1 + Math.sin(T * 1.6 + x) * 0.03); g.scale(f, f); g.drawImage(b.plug, -30, -40, 80, 80); g.restore(); return; }
     fringe(g, rng(b.seed + 4), done); g.restore(); // Pilz rund um den Einstieg: hier haust noch etwas
     if (done) return;
     this.glow(x, y, 46 + Math.sin(T * 1.8 + x) * 5, '255,150,70', 0.42);
+    if (guestAt(S, i)) { // hier wartet jemand: Laken mit Kreuz am Steg und ein Blinklicht
+      const c = Math.cos(a), s = Math.sin(a), X = x - s * 27, Y = y + c * 27, on = T % 1.4 < 0.7; g.save(); g.translate(X, Y); g.rotate(a + Math.sin(T * 1.3) * 0.05); g.fillStyle = 'rgba(8,24,28,.45)'; g.fillRect(-8, -9, 24, 22); g.fillStyle = '#e9e2cc'; g.fillRect(-11, -12, 24, 22); g.fillStyle = '#c9402a'; g.fillRect(-1.5, -9, 5, 16); g.fillRect(-7, -3.5, 16, 5); g.restore();
+      this.glow(X, Y, on ? 74 : 40, '255,96,60', on ? 0.75 : 0.25); if (on) { g.fillStyle = '#ffd0b8'; g.beginPath(); g.arc(X, Y - 14, 3.4, 0, TAU); g.fill(); }
+    }
     for (let k = 0; k < 9; k++) { // Sporen wehen heraus
       const f = (T * 0.16 + k * 0.137 + b.seed % 7 * 0.1) % 1, w = a + Math.PI + Math.sin(k * 2.4) * 0.9, l = 8 + f * 46;
       g.globalAlpha = Math.sin(f * Math.PI) * 0.9; g.fillStyle = k % 3 ? '#ffd891' : '#d3e58a'; g.beginPath(); g.arc(x + Math.cos(w) * l, y + Math.sin(w) * l + Math.sin(T + k) * 3, 1.8, 0, TAU); g.fill();
@@ -824,7 +871,7 @@ export class Renderer {
     g.globalCompositeOperation = 'color'; g.fillStyle = `rgba(132,106,72,${k})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
   }
 
-  night(S, dk, L, cx, cy, view, vis) {
+  night(S, dk, L, cx, cy, view, vis, nk = dk) {
     const { dg, g, w, h, z } = this, b = S.boat, R = L.range, alive = S.mode !== 'dead';
     const near = solids.filter(q => q.x < b.x + R && q.x + q.w > b.x - R && q.y < b.y + R && q.y + q.h > b.y - R);
     const cone = [[b.x, b.y]];
@@ -852,7 +899,7 @@ export class Renderer {
     if (genOn(S)) hole(HARBOR.lampX, HARBOR.lampY, lightR(S) * 1.2, S.gen < 12 ? 0.75 + Math.random() * 0.25 : 1);
     else hole(HARBOR.lampX, HARBOR.lampY, 90, 0.45);
 
-    g.setTransform(this.d, 0, 0, this.d, 0, 0); g.drawImage(this.dark, 0, 0, w, h); this.sepia(dk * 0.1); view();
+    g.setTransform(this.d, 0, 0, this.d, 0, 0); g.drawImage(this.dark, 0, 0, w, h); this.sepia(nk * 0.1); view();
     if (alive) {
       const q = g.createRadialGradient(b.x, b.y, 4, b.x, b.y, R);
       q.addColorStop(0, `rgba(255,222,140,${0.34 * dk})`); q.addColorStop(1, 'rgba(255,200,110,0)');
