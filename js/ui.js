@@ -490,6 +490,7 @@ function next() {
   void box.offsetWidth; box.className = q.kind; box.hidden = false;
   busy = setTimeout(next, 5000);
 }
+for (const b of document.querySelectorAll('.wegx')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); next(); }); // X: diese Meldung weg, die nächste kommt
 export function quiet() { queue.length = 0; next(); } // neuer Spielstand: alte Meldungen weg
 
 // Optionen

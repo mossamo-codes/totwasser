@@ -120,7 +120,7 @@
   </div>
   <button id="cargo" data-do="bag"></button>
   <p id="hint" role="status"></p>
-  <div id="alarm" role="alert" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use id="alarmi" href="#i-pirat"/></svg><p><b id="alarmt"></b><span id="alarmp"></span></p></div>
+  <div id="alarm" role="alert" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use id="alarmi" href="#i-pirat"/></svg><p><b id="alarmt"></b><span id="alarmp"></span></p><button class="wegx" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="secured" role="status" hidden>
     <svg viewBox="0 0 200 150" aria-hidden="true">
       <g class="strahlen"><path d="M100 78 84-60h32zM100 78 190-30l24 22zM100 78-14-8l24-22zM100 78l150-8v26zM100 78-50 96V70z"/></g>
@@ -128,9 +128,9 @@
       <g class="licht" fill="#ffd98c"><path d="M55 76h22v18H55z"/><path d="M123 76h22v18h-22z"/><path d="M55 106h22v18H55z"/><path d="M123 106h22v18h-22z"/><path d="M90 58h20v20H90z"/></g>
       <g class="farbe" fill="none" stroke="#8fe0bd" stroke-linecap="round" stroke-linejoin="round"><path class="kreis" pathLength="100" stroke-width="8" d="M150 38C122 8 66 8 40 44s-14 88 40 96 98-34 88-76c-5-20-18-34-36-40"/><path class="haken" pathLength="100" stroke-width="14" d="M66 82l27 30 52-64"/></g>
     </svg>
-    <b>Haus gesichert</b><span id="securedp"></span>
+    <b>Haus gesichert</b><span id="securedp"></span><button class="wegx" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div id="floored" role="status" hidden><svg id="flooredi" viewBox="0 0 88 84" aria-hidden="true"></svg><p><b>Etage gesichert</b><span id="flooredp"></span></p></div>
+  <div id="floored" role="status" hidden><svg id="flooredi" viewBox="0 0 88 84" aria-hidden="true"></svg><p><b>Etage gesichert</b><span id="flooredp"></span></p><button class="wegx" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="fate" role="status" hidden><svg viewBox="0 0 200 150" aria-hidden="true">
       <g class="haus"><path fill="#0a1a1e" d="M41 138V66l63-42 62 42v72z"/><path fill="#59685f" d="M44 134V68l56-38v104z"/><path fill="#465550" d="M100 30l56 38v66h-56z"/><path fill="#a35236" d="M34 70l66-46v13L40 79z"/><path fill="#713322" d="M166 70l-66-46v13l60 42z"/><path fill="#5f3f26" d="M88 100h24v34H88z"/><path fill="#14272c" d="M55 76h22v18H55zM123 76h22v18h-22zM55 106h22v18H55zM123 106h22v18h-22zM90 58h20v20H90z"/>
         <g class="riss" fill="none" stroke="#0a1416" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M128 50l-9 17 8 10-12 16 5 14"/><path d="M58 62l9 18-7 12 10 15-6 27"/><path d="M150 96l-13 8 5 13-15 17"/></g>
@@ -139,7 +139,7 @@
       <g class="truemmer"><path fill="#59685f" d="M34 138l10-34 16-6 7 18 15-12 9 34z"/><path fill="#465550" d="M92 138l5-24 14 6 10-24 17 11 5 31z"/><path fill="#a35236" d="M56 118l38-22 7 9-40 23z"/><path fill="#713322" d="M108 128l44-14 3 11-44 13z"/><path fill="#8d8a78" d="M24 138l9-14 14 14zM140 138l8-19 22 19z"/></g>
       <g class="pilze"><path fill="#e0cfa4" d="M64 134v-22h9v22zM128 134v-28h10v28zM98 60V42h7v18z"/><path fill="#c96f2c" d="M48 114c0-14 9-20 20-20s21 6 21 20zM110 108c0-17 10-24 23-24s24 7 24 24zM87 44c0-10 6-15 14-15s15 5 15 15z"/><path fill="#f0c987" d="M56 108c1-6 4-9 9-10-2 4-3 7-3 11zM119 101c1-8 5-11 10-12-3 5-4 9-3 13zM92 40c1-4 3-6 6-7-1 3-2 5-1 8z"/></g>
       <g class="wasser"><path fill="#24545c" d="M0 118c14-7 22 5 36 0s22-6 36 0 22 5 36 0 22-6 36 0 22 5 36 0 14-3 20-1v33H0z"/><path fill="#3f7d80" d="M0 118c14-7 22 5 36 0s22-6 36 0 22 5 36 0 22-6 36 0 22 5 36 0 14-3 20-1v7c-6-2-10-3-20 1s-22 5-36 0-22-6-36 0-22 5-36 0-22-6-36 0-22 7-36 0z"/></g></svg>
-    <b id="fatet"></b><div id="zustand"></div><span id="fatep"></span></div>
+    <b id="fatet"></b><div id="zustand"></div><span id="fatep"></span><button class="wegx" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <i id="pad" aria-hidden="true"><svg viewBox="0 0 120 120"><path d="M60 14l11 13H49zM60 106l11-13H49zM14 60l13-11v22zM106 60L93 49v22z"/></svg></i>
   <canvas id="map" role="img" aria-label="Karte"></canvas>
   <button id="mapbtn" data-do="karte" aria-label="Karte öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-karte"/></svg></button>
@@ -299,7 +299,7 @@
     <dt>Karte</dt><dd>Tippe die Karte oben links an oder drück M, dann wird sie groß und das Spiel hält an. Du siehst nur, wo du schon warst, der Rest liegt im Nebel. Im Hardcore gibt es keine Karte.</dd>
     <dt>Bojen und Rauch</dt><dd>Der Pfeil auf jeder Signalboje zeigt zum Hafen. Gelb steht für den Osten der Stadt, Grün für den Süden, Rot für den Westen und Blau für den Norden. Weißer Rauch steigt am Hafen auf, oranger am Kaufhaus, roter bei Leuten, die Hilfe brauchen, schwarzer an einem Wrack.</dd>
     <dt>Wetter</dt><dd>Etwa alle sieben Tage zieht Nebel auf. Dann siehst du kaum etwas, und es ist auch am Tag gefährlich wie in der Nacht. Kommt er nachts, sind die Zombies noch etwas stärker.</dd>
-    <dt>Lager</dt><dd>Die Holzhütte fasst 50 Teile. Unter „Hafen“ baust du sie auf 100 und 150 Plätze aus. Passt nichts mehr hinein, bleibt der Rest auf dem Schiff.</dd>
+    <dt>Lager</dt><dd>Die Holzhütte fasst 75 Teile. Unter „Hafen“ baust du sie auf 150 und 300 Plätze aus. Passt nichts mehr hinein, bleibt der Rest auf dem Schiff.</dd>
     <dt>Handeln</dt><dd>Gelbe Taste oder Leertaste: bergen, kämpfen, reden, ausladen. Gedrückt halten schlägt und schießt weiter.</dd>
     <dt>Anlegen</dt><dd>Tippe in der Nähe eines Stegs auf „Anlegen“, dann fährt dein Boot von allein heran. Lenkst du, übernimmst du wieder selbst.</dd>
     <dt>Türen und Treppen</dt><dd>Vor einem Haus tippst du unten rechts auf „Beitreten“. Treppen und Ausgänge gehen von allein, wenn du darauf zuläufst.</dd>

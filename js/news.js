@@ -2,6 +2,10 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 12, name: 'Alpha 5.2', list: [
+    ['Mehr Platz im Lager', 'Die Hütte fasst jetzt 75 Teile, das Lagerhaus 150 und die Lagerhalle 300. Das gilt auch für dein laufendes Spiel.'],
+    ['Meldungen wegtippen', 'Große Meldungen haben oben rechts ein X. Damit machst du sie sofort zu.'],
+  ] },
   { n: 11, name: 'Alpha 5.1', list: [
     ['Automatisch anlegen', 'Tippe in der Nähe eines Stegs auf „Anlegen“. Dein Boot fährt von allein seitlich heran und macht fest, am Hafen und an jedem Haus.'],
   ] },
@@ -24,7 +28,7 @@ export const NEWS = [
     ['Fachleute', 'Ab Stufe 2 braucht jedes Gebäude jemanden, der sich auskennt. Rette sie aus den Häusern in der Stadt.'],
     ['Dein Boot', 'In der Werkstatt streichst du es in acht Farben.'],
     ['Häuser', 'Unten rechts tippst du auf „Beitreten“. Treppen und Ausgänge gehen von allein, wenn du darauf zuläufst.'],
-    ['Lager mit Grenzen', 'Du fängst mit einer Holzhütte für 50 Teile an. Als Lagerhaus fasst sie 100, als Lagerhalle 150.'],
+    ['Lager mit Grenzen', 'Du fängst mit einer Holzhütte für 75 Teile an. Als Lagerhaus fasst sie 150, als Lagerhalle 300.'],
     ['Karte im Nebel', 'Auf der Karte siehst du nur noch, wo du schon warst. Signalbojen und Rauch helfen dir, dich zurechtzufinden.'],
     ['Wetter', 'Sonne, Regen und alle paar Tage dichter Nebel. Dann ist es auch am Tag gefährlich wie in der Nacht.'],
     ['Häuser nutzen sich ab', 'Manche Häuser bröckeln in vier Stufen. Du kannst öfter hinein, findest aber jedes Mal weniger.'],

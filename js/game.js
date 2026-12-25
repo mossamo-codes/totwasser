@@ -158,7 +158,7 @@ export function migrate(S) {
   S.stats.sharks ??= 0; S.stats.deep ??= 0; if (!S.wide && reached(S, 'glocke')) { S.salv = null; grow(S); } // bis Alpha 4.0 endete die Karte am Stadtrand
   if (S.up.farbe && !S.lack) S.store.schrott += 8 * PAINT_COST.schrott; S.lack = 1; // in der ersten 5.0 kostete schon das Ansehen einer Farbe Schrott
   if (S.kraken && !S.kraken.hp) S.kraken = null;
-  if (S.hafen.lager === undefined) { const n = stored(S); S.hafen.lager = n > 100 ? 3 : n > 50 ? 2 : 1; } // früher war das Lager unbegrenzt
+  if (S.hafen.lager === undefined) { const n = stored(S); S.hafen.lager = n > HOLD[2] ? 3 : n > HOLD[1] ? 2 : 1; } // früher war das Lager unbegrenzt
   S.decay ??= {}; S.shut ??= {}; if (!S.sky) { S.fog = { day: Math.max(4, S.day + 1) }; newSky(S, DAY, NIGHT); }
   if (!S.known) { useMap(S); startMap(S); }
   delete S.raidAt; migrateArmor(S); if (!S.raid || S.patrol === undefined) { S.patrol = null; S.raid = newRaid(); S.bandits = []; S.balls = []; } // bis zur ersten 5.0 gab es schon in Kapitel 1 Überfälle

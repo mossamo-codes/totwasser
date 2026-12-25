@@ -24,7 +24,7 @@ export const BUILD = {
   palisade: { name: 'Palisade', stages: ['Holzpfähle', 'Stacheldraht', 'Stahlwand'], info: l => l ? tr('Hält Piraten noch länger auf und reißt ihre Boote auf') : tr('Bei Überfällen brauchen Piraten länger zum Plündern. Die kommen erst ab Kapitel 2'), cost: [c(10, 2), c(15, 5), c(20, 10, 2)] },
 };
 // Das Lager steht schon da und braucht keinen Bauplatz. Es ist zu Anfang nur eine Hütte. HOLD: so viele Teile passen je Stufe hinein
-export const HOLD = [50, 50, 100, 150];
+export const HOLD = [75, 75, 150, 300];
 export const HALL = { name: 'Lager', stages: ['Lagerhütte', 'Lagerhaus', 'Lagerhalle'], info: l => l < 3 ? tr`Platz für ${HOLD[l + 1]} Teile statt ${HOLD[l]}` : tr`Platz für ${HOLD[3]} Teile`, cost: [null, c(14, 10), c(22, 20, 4)] };
 export const stageName = (k, l) => tr((k === 'lager' ? HALL : BUILD[k])?.stages[l - 1] ?? ['Laterne', 'Doppellicht', 'Flutlicht'][l - 1] ?? '');
 export const RAFT = [c(8, 5), c(11, 8, 1), c(14, 11, 2), c(17, 14, 3)], STORY = [c(12, 10, 1), c(18, 16, 4)], CLEAR = c(4, 0, 0, 2);

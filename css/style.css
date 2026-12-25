@@ -308,3 +308,9 @@ body:has(#stick:not([hidden])) #pad,body:has(#ghost:not([hidden])) #pad,.berg #p
 @media(prefers-reduced-motion:reduce){#fate,#fate *,#fate::before{animation:none!important}#fate.meer .haus{transform:translateY(60px)}#fate.ruine .haus{display:none}}
 #fate:not([hidden])~#map,#fate:not([hidden])~#mapbtn,#secured:not([hidden])~#map{visibility:hidden}
 #legende .boje{background:linear-gradient(90deg,#e0694a 33%,#e3bd55 33% 66%,#8fc4e8 66%);transform:scale(.8)}#legende .nebel{background:#7f938e;border-radius:0}
+/* X an den großen Meldungen */
+.wegx{position:absolute;z-index:3;top:2px;right:6px;width:46px;height:46px;padding:12px;display:grid;place-items:center;background:none;border:0;clip-path:none;box-shadow:none;color:#fff6d8;pointer-events:auto;touch-action:none}
+.wegx::before,.wegx::after{content:none}#hud .wegx svg{width:22px;height:22px;overflow:visible;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round}.wegx:active{opacity:.6}
+#alarm p,#floored p{padding-right:34px}#secured .wegx,#fate .wegx{top:74px;right:calc(var(--r) + 8px)}
+.coached .wegx{visibility:hidden}
+@media(max-height:520px){#secured .wegx,#fate .wegx{top:6px}}
