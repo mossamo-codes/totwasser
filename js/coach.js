@@ -4,7 +4,7 @@ import * as W from './world.js';
 import { tr } from './lang.js';
 
 const $ = id => document.getElementById(id), TILE = 36;
-const step = S => S.story.step, sea = c => !c.screen && !c.S.in && !c.S.salv && !c.S.unl, calm = c => !c.screen && c.S.in && c.S.in.i !== G.MALL && !G.threat(c.S, 130);
+const step = S => S.story.step, sea = c => !c.screen && !c.S.in && !c.S.salv && !c.S.unl && !c.S.moor, calm = c => !c.screen && c.S.in && c.S.in.i !== G.MALL && !G.threat(c.S, 130);
 // Nächste ungeöffnete Kiste im Haus
 export function box(S) {
   const P = G.planOf(S), open = G.floorOf(S).open; let best = null, bd = 1e9;

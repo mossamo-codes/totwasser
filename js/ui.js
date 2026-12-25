@@ -53,7 +53,7 @@ export function hud(S) {
   let a = '';
   const who = S.in && !G.threat(S, 80) && G.near(S);
   const door = S.in ? -1 : G.entry(S);
-  if (who) a = who.k ? tr('Reden') : tr('Mitnehmen'); else if (S.in && G.safe(S)) a = ''; else if (S.in) a = G.equipped(S).gun ? S.in.load ? tr('Lädt …') : G.loaded(S) < Math.min(G.clipMax(S), Math.floor(S.ammo / G.uses(S.weapon))) && !G.threat(S, G.equipped(S).range) ? tr('Nachladen') : tr('Schießen') : tr('Zuschlagen'); else if (S.salv) a = { winde: tr('Ziehen'), haken: tr('Wechseln'), schloss: tr('Öffnen') }[S.salv.g] ?? tr('Jetzt!'); else if (door !== -1) a = tr('Beitreten'); else if (G.canSalvage(S)) a = tr('Bergen'); else if (G.atDock(S)) a = G.load(S) ? tr('Ausladen') : tr('Anlegen');
+  if (who) a = who.k ? tr('Reden') : tr('Mitnehmen'); else if (S.in && G.safe(S)) a = ''; else if (S.in) a = G.equipped(S).gun ? S.in.load ? tr('Lädt …') : G.loaded(S) < Math.min(G.clipMax(S), Math.floor(S.ammo / G.uses(S.weapon))) && !G.threat(S, G.equipped(S).range) ? tr('Nachladen') : tr('Schießen') : tr('Zuschlagen'); else if (S.salv) a = { winde: tr('Ziehen'), haken: tr('Wechseln'), schloss: tr('Öffnen') }[S.salv.g] ?? tr('Jetzt!'); else if (S.moor) a = S.moor.i === 'hafen' && !S.moor.go ? tr('Ausladen') : ''; else if (door !== -1) a = tr('Beitreten'); else if (G.canSalvage(S)) a = tr('Bergen'); else if (G.atDock(S) || G.landing(S) === 'hafen') a = G.load(S) ? tr('Ausladen') : tr('Anlegen'); else if (G.landing(S) !== null) a = tr('Anlegen');
   else if (!S.in && !S.salv && G.nearSpot(S) >= 0) a = tr('Voll');
   $('lass').hidden = S.salv?.g !== 'schloss'; $('act').hidden = !a; $('act').classList.toggle('hot', !!S.salv); set('actlabel', a);
   const hand = G.handGun(S), arm = $('arm');

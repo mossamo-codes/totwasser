@@ -2,6 +2,9 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 11, name: 'Alpha 5.1', list: [
+    ['Automatisch anlegen', 'Tippe in der Nähe eines Stegs auf „Anlegen“. Dein Boot fährt von allein seitlich heran und macht fest, am Hafen und an jedem Haus.'],
+  ] },
   { n: 10, name: 'Alpha 5.0', list: [
     ['Größere Stadt', 'Die Karte ist ein Viertel größer, mit rund 30 neuen Häusern. Um den Hafen ist jetzt freies Wasser. Dafür brauchst du ein neues Spiel.'],
     ['Riesige Häuser', 'Polizeistation, Krankenhaus und Schule sind große Dungeons mit Fallen, Panzertüren und eigenen Endgegnern.'],

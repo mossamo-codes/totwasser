@@ -20,6 +20,8 @@ import { ARMS, FISTS, MAX_ARMS, SHARP, TIERS, MAX_BAGS, carried, full, drop1, st
 import { SETS, SLOTS4, PARTS, MADE, isPart, keyOf, partTier, piece, partStats, stats, setLevel as fullSet, migrateArmor } from './armor.js';
 import { stepPirates, plunder, rest, raiding, raiders, hunted, pirates, chapter, newRaid } from './pirates.js';
 export { PROS, needsPro, guestAt, bearing, bearingTo, PAINTS, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, reloadGun };
+import { moor, stepMoor, landing, lying, tiedTo } from './moor.js';
+export { landing, lying, tied } from './moor.js';
 export { nearVault, isBoss, BUILD, HOLD, SAVE, MAG, MEN, CLIP, stageName, MALL, ISLE, haven, near, safe, residents, BOATS, SLOTS, TURRETS, PUNCH, SPARE, stage, slots, heard, parts, radioOn, NEED, STEPS, rafts, room, sites, siteOf, taken, RAFT, STORY, CLEAR, LEVELS, level, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, TIERS, tierOf, damage, infected, atExit, threat, maxLife, ARMS, FISTS, MAX_ARMS, carried, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped };
 
 export const DAY = 300, NIGHT = 165, CYCLE = DAY + NIGHT; // Sekunden
@@ -216,8 +218,10 @@ function next(S) {
   let at = 0; l.forEach((k, i) => { if (S.store[k] < S.store[l[at]]) at = i; }); return l.splice(at, 1)[0];
 }
 function unloading(S, inp, dt, ev) {
+  if (S.moor) { S.unl = null; return; }
   if (S.salv || !load(S) || !atDock(S) || Math.hypot(inp.x, inp.y) > 0.15) { S.unl = null; return; } // Wegfahren bricht ab
   if (!S.unl && (speedOf(S.boat) > 40 || !shelf(S))) return;
+  if (!S.unl && !canSalvage(S) && lying(S)?.i !== 'hafen') { moor(S, 'hafen', false); return; } // erst an den Steg, dann ausladen
   if (!S.unl) startUnload(S, false);
   const u = S.unl, per = clamp(2.4 / u.n, 0.1, 0.3); u.t += dt;
   while (u.t >= per && load(S) && shelf(S)) { u.t -= per; const k = next(S); S.store[k]++; u.got[k] = (u.got[k] || 0) + 1; ev.push({ k: 'stow', item: k, n: Object.values(u.got).reduce((a, b) => a + b, 0) }); }
@@ -348,7 +352,7 @@ export function sleep(S, ev) {
   return true;
 }
 function morning(S, ev) {
-  S.mode = 'dawn'; S.salv = null; S.unl = null;
+  S.mode = 'dawn'; S.salv = null; S.unl = null; S.moor = null;
   if (S.in) { leave(S, ev); useMap(S); } S.sea = []; S.globs = []; S.slime = 0; S.kraken = null; S.life = Math.min(maxLife(S), S.life + 40); S.gen = 0; rest(S);
   // Der Bergungstrupp bringt vor allem das, was im Lager am knappsten ist
   S.brought = {}; S.spilled = 0;
@@ -393,14 +397,24 @@ export function pass(S, inp, ev, dt = 1) {
 }
 // Tür, in die man gerade hineinkann. Treibt etwas noch näher, will man erst das
 export function entry(S) {
-  if (S.in || S.salv || S.unl || S.mode !== 'play') return -1;
-  const i = nearDoor(S); if (i === -1) return -1;
+  if (S.in || S.salv || S.unl || S.moor || S.mode !== 'play') return -1;
+  const i = tiedTo(S) ?? nearDoor(S); if (i === -1) return -1;
   const k = canSalvage(S) ? nearSpot(S) : -1, d = q => Math.hypot(q.x - S.boat.x, q.y - S.boat.y);
   return k < 0 || d(S.spots[k]) > d(buildings[i].door) ? i : -1;
 }
+// Anlegen: von allein an den Steg. Steht man schon vor der Tür, geht es danach gleich hinein, aus der Ferne legt man erst nur an
+export function dockAt(S) {
+  if (S.unl) { S.unl.menu = true; return true; } // der Hafen öffnet sich, wenn alles an Land ist
+  const door = entry(S), i = door !== -1 ? door : canSalvage(S) ? null : landing(S); if (i === null) return false;
+  moor(S, i, door !== -1 || i === 'hafen'); return true;
+}
+function landed(S, ev) {
+  const { i, go } = S.moor; S.moor = null; ev.push({ k: 'moored', i, go });
+  if (i === 'hafen') { S.life = maxLife(S); if (load(S)) startUnload(S, go); } else if (go) enter(S, i, ev);
+}
 // Tasten
 export function action(S, ev) {
-  if (S.mode !== 'play' || S.look) return;
+  if (S.mode !== 'play' || S.look || S.moor) return;
   if (S.in) { if (!threat(S, 80) && meet(S, ev)) return; if (!safe(S)) attack(S, eerie(S), ev); return; }
   if (S.salv) {
     tap(S, ev, isNight(S)); if (S.salv?.p >= 1 && S.salv.g === 'schloss') salvage(S, { x: 0, y: 0 }, 0, ev);
@@ -492,10 +506,10 @@ export function step(S, inp, dt, ev) {
     harm: (n, why) => harm(S, ev, n * (isNight(S) && foggy(S) ? 1.2 : 1), why), beam: (x, y) => inBeam(S, x, y), burn: lamp(S).burn, zone: zoneR(S),
     safe: (x, y) => inZone(S, x, y) || calmAt(x, y), night: eerie(S), left: (isNight(S) || !foggy(S) ? CYCLE : S.fog.at + S.fog.len) - S.t, ram: S.up.ramme ? RAM[S.up.ramme] : 0, size: boatSize(S) }) : 1;
   if (S.slime > 0) S.slime = Math.max(0, S.slime - dt);
-  sail(S, inp, dt, ev, grip);
+  if (S.moor) { if (stepMoor(S, inp, dt, ev)) landed(S, ev); if (S.in) return; } else sail(S, inp, dt, ev, grip);
   if (S.salv) salvage(S, inp, dt, ev);
   unloading(S, inp, dt, ev);
-  if (b.hp <= 0) { b.hp = 0; S.mode = 'dead'; S.salv = null; fall(S); ev.push({ k: 'dead', x: b.x, y: b.y }); }
+  if (b.hp <= 0) { b.hp = 0; S.mode = 'dead'; S.salv = null; S.moor = null; fall(S); ev.push({ k: 'dead', x: b.x, y: b.y }); }
   pass(S, inp, ev, dt);
 }
 
@@ -513,7 +527,7 @@ export function fall(S) {
 }
 export const softDeath = S => !!(S.fell || level(S).bag);
 export function wakeUp(S) {
-  fall(S); Object.assign(S, { mode: 'play', in: null, salv: null, unl: null, look: null, sea: [], globs: [], balls: [], slime: 0, kraken: null, seaT: 8, krakenT: 20, breath: BREATH, hit: 0, fell: null, why: undefined });
+  fall(S); Object.assign(S, { mode: 'play', in: null, salv: null, moor: null, unl: null, look: null, sea: [], globs: [], balls: [], slime: 0, kraken: null, seaT: 8, krakenT: 20, breath: BREATH, hit: 0, fell: null, why: undefined });
   S.bandits = []; if (S.patrol?.on) S.patrol = { next: S.day + 2 }; // die Patrouille hält dich für tot
   useMap(S); Object.assign(S.boat, { x: HARBOR.x, y: HARBOR.y - 30, a: -Math.PI / 2, vx: 0, vy: 0, hurt: 0, hp: Math.max(S.boat.hp, maxHull(S) * 0.6), fuel: Math.max(40, S.boat.fuel) }); S.life = maxLife(S) * 0.6;
 }

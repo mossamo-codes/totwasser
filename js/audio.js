@@ -132,6 +132,7 @@ const SOUND = {
   salve: () => { hiss(0.16, 0.5, 900); tone(150, 48, 0.17, 0.3, 'square'); },
   bolt: () => { tone(620, 210, 0.13, 0.13, 'sawtooth'); hiss(0.08, 0.2, 2600); }, steal: () => tone(260, 170, 0.22, 0.18, 'square'),
   sunk: () => { hiss(0.9, 0.7, 500); tone(140, 35, 0.8, 0.4, 'sawtooth'); }, raidend: () => [330, 440, 554].forEach((f, i) => tone(f, f, 0.4, 0.14, 'triangle', i * 0.12)),
+  ahoi: () => { tone(150, 120, 0.22, 0.12, 'triangle'); hiss(0.3, 0.12, 500); }, leine: () => { tone(120, 62, 0.22, 0.4); hiss(0.3, 0.28, 700); tone(210, 260, 0.3, 0.06, 'sawtooth', 0.12); tone(330, 90, 0.07, 0.22, 'triangle', 0.24); tone(300, 85, 0.07, 0.2, 'triangle', 0.36); },
   door: () => { hiss(0.25, 0.4, 420); tone(95, 60, 0.3, 0.25); }, swing: () => hiss(0.13, 0.3, 1900),
   whack: () => { hiss(0.12, 0.6, 700); tone(150, 55, 0.14, 0.4); gurgle(2, 0.12, 300); },
   bite: () => { hiss(0.2, 0.6, 500); tone(210, 70, 0.25, 0.3, 'sawtooth'); },

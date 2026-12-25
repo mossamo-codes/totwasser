@@ -217,10 +217,8 @@ document.addEventListener('click', e => {
 function act() {
   if (screen || S.mode !== 'play') return; if (S.salv?.g === 'winde') { A.start(); return; } // hier zählt das Halten
   A.start();
-  if (!S.in && !S.salv && G.entry(S) === -1 && !G.canSalvage(S) && G.atDock(S)) {
-    if (G.load(S)) { G.startUnload(S, true); return; } // der Hafen öffnet sich, wenn alles an Land ist
-    S.life = G.maxLife(S); S.boat.vx = S.boat.vy = 0; go('dock'); mute_(400); save();
-  } else G.action(S, ev);
+  if (S.moor) { if (S.moor.i === 'hafen') S.moor.go = true; return; }
+  if (!S.in && !S.salv && !(S.unl && G.canSalvage(S)) && G.dockAt(S)) { stopStick(); if (S.moor) A.play('ahoi'); } else G.action(S, ev);
 }
 // Zweite Waffentaste: im Haus wechseln, auf dem Boot die Harpune
 function arm() { if (screen || S.mode !== 'play') return; A.start(); if (S.in) { G.nextWeapon(S); A.play('tap'); } else G.harpoon(S, ev); }
@@ -318,6 +316,8 @@ function effects() {
     if (e.k === 'town' && e.step === 'jacke' && S.in) U.alarm(tr('Milas Jacke!'), tr('In der Tasche steckt ein Zettel: „Für Yusuf“. Bring ihn ins Kaufhaus.'), 'jacke', 'day');
     if (e.k === 'grow') { G.grow(S); setTimeout(() => U.alarm(tr('Die Karte ist größer geworden'), tr('Hinter der Stadt liegt jetzt offenes Meer. Dort jagt etwas anderes als Schlangen.'), 'karte', 'day'), 900); }
     if (e.k === 'town' && NEWS_OF[e.step]) U.alarm(...NEWS_OF[e.step](), 'day');
+    if (e.k === 'leine') { R.ring(e.x, e.y, 34, '#d5e2cf', 0.7); R.burst(e.x, e.y, 7, ['#d5e2cf', '#a57e53'], 46, 3, 0.45); R.shake = Math.max(R.shake, 0.12); }
+    if (e.k === 'moored' && e.i === 'hafen' && e.go && !S.unl && !screen) { go('dock'); mute_(400); save(); }
     if (e.k === 'door') held.act = false; // sonst schlägt man drinnen gleich los
     if (e.k === 'door' || e.k === 'stairs') { R.sure = null; R.scene(); R.inCam = null; }
     if (e.k === 'whack') { R.burst(e.x, e.y, 9, ['#7a2a22', '#a9b886', '#5c7154'], 110, 4, 0.5); R.shake = 0.35; }
@@ -479,7 +479,7 @@ function tick(dt) {
     if (dt) { G.step(S, i, dt, ev); cries(dt); }
     if (S.look && S.mode === 'play') look(); else if (G.called(S)) radio();
     if ((saveT += dt) > 4) { saveT = 0; save(); }
-    A.engine(S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, wet(), mood());
+    A.engine(S.moor ? S.moor.k ? 0.15 : 0.5 : S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, wet(), mood());
   } else A.engine(0, wet(), mood());
   effects();
   R.draw(S, dt);

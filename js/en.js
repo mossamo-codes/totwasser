@@ -673,7 +673,7 @@ export const EN = {
   'Die Zombie-Haie sind etwas leichter.': 'The zombie sharks are a little easier.',
   'Neue Waffen': 'New weapons',
   'Haie': 'Sharks',
-  'Alpha 5.0': 'Alpha 5.0',
+  'Alpha 5.0': 'Alpha 5.0', 'Alpha 5.1': 'Alpha 5.1',
   "Es wird dunkel": "Darkness falls",
   "Der Pilz in ihnen erwacht. Sie verwandeln sich!": "The fungus inside them is waking. They are changing!",
   "Es wird still": "It goes quiet",
@@ -996,4 +996,7 @@ export const EN = {
   "Im Keller schwimmt noch etwas hinter dem Glas. Und ein paar Tiere sind ausgebrochen.": "Something still swims behind the glass in the cellar. And a few animals have broken out.",
   "Etage {0}/{1}": "Floor {0}/{1}",
   "Umstellen geht nur mit einem neuen Spiel.": "You can only switch with a new game.",
+  "Automatisch anlegen": "Automatic docking",
+  "Tippe in der Nähe eines Stegs auf „Anlegen“. Dein Boot fährt von allein seitlich heran und macht fest, am Hafen und an jedem Haus.": "Tap “Dock” near a jetty. Your boat pulls up alongside and ties up by itself, at the harbour and at every house.",
+  "Tippe in der Nähe eines Stegs auf „Anlegen“, dann fährt dein Boot von allein heran. Lenkst du, übernimmst du wieder selbst.": "Tap “Dock” near a jetty and your boat pulls in by itself. Steer, and you take over again.",
 };

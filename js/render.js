@@ -19,6 +19,7 @@ import { guestAt } from './crew.js';
 import { mallRoof } from './mall-render.js';
 import { person } from './figures.js';
 import { SHAPE, TURRETS, stage } from './ship.js';
+import { lying, tied } from './moor.js';
 import { wreck, wreckLight, special, sack, sackLight } from './berg-render.js';
 import { drawSerpent, serpentGlow, globs } from './sea-render.js';
 
@@ -426,7 +427,7 @@ export class Renderer {
     if (S.kraken) { if (S.kraken.kind) drawRotten(this, S.kraken, T); else this.kraken(S.kraken, T); }
     for (const q of S.sea) drawSerpent(this, q, T);
     for (const q of S.bandits) if (see(q.x, q.y, 50)) this.bandit(q, T, S.patrol?.sus);
-    if (S.mode !== 'dead') this.boat(S, T);
+    if (S.mode !== 'dead') { this.boat(S, T); this.ropes(S, T); }
 
     const far = q => Math.hypot(q.x + q.w / 2 - cx, q.y + q.h / 2 - cy);
     for (const q of props.posts) if (see(q.x, q.y, 60)) this.post(q, cx, cy);
@@ -765,6 +766,19 @@ export class Renderer {
     if (S.aboard) { const c = Math.cos(b.a), n = Math.sin(b.a), z = SHAPE[stage(S)].s; for (let k = 0; k < Math.min(5, S.aboard); k++) { const u = (-3 - (k >> 1) * 7) * z, v = (k === 4 ? 0 : k % 2 ? 4.5 : -4.5) * z; g.save(); g.translate(b.x + c * u - n * v, b.y + n * u + c * v); g.scale(0.36, 0.36); person(g, { x: 0, y: 0, a: b.a + (k % 2 ? 0.5 : -0.5), n: k * 3 + 1 }, T); g.restore(); } }
     if (S.slime > 0) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = 5 + k * 2.6; g.globalAlpha = Math.min(0.85, S.slime); g.fillStyle = k % 2 ? '#8fa838' : '#b9d24a'; blob(g, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * 0.8 + Math.sin(T * 5 + k), 7 - k * 0.5, 5.5 - k * 0.4, 9, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     if (b.hp < 45 && Math.random() < 0.12) this.burst(b.x, b.y, 1, ['#3a4242'], 14, 7, 1.4);
+  }
+
+  // Leinen: beim Anlegen fliegen sie zu den Pollern, danach halten sie das Boot
+  ropes(S, T) {
+    const q = lying(S); if (!q) return; const g = this.g, b = S.boat, z = SHAPE[stage(S)], f = tied(S), c = Math.cos(b.a), s = Math.sin(b.a), w = (z.w - 3) * z.s * Math.sign(q.nx * -s + q.ny * c), at = u => [b.x + c * u * z.s - s * w, b.y + s * u * z.s + c * w], d = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
+    let ends = [at(z.n * 0.55), at(z.e * 0.7)]; if (d(ends[0], q.posts[0]) + d(ends[1], q.posts[1]) > d(ends[0], q.posts[1]) + d(ends[1], q.posts[0])) ends.reverse();
+    g.lineCap = 'round';
+    q.posts.forEach(([x, y], k) => {
+      g.fillStyle = 'rgba(8,24,28,.45)'; g.beginPath(); g.arc(x + 1.5, y + 2, 4.4, 0, TAU); g.fill(); g.fillStyle = '#2f3a3c'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill(); g.fillStyle = '#5d6b6a'; g.beginPath(); g.arc(x - 0.8, y - 1, 2.2, 0, TAU); g.fill();
+      const [u, v] = ends[k], X = u + (x - u) * f, Y = v + (y - v) * f - Math.sin(f * Math.PI) * 14, mx = (u + X) / 2, my = (v + Y) / 2 + 3 + Math.sin(T * 1.9 + k) * 1.2;
+      for (const [col, l, o] of [['rgba(8,20,24,.5)', 2.6, 2], ['#d9c391', 1.8, 0]]) { g.strokeStyle = col; g.lineWidth = l; g.beginPath(); g.moveTo(u, v + o); g.quadraticCurveTo(mx, my + o, X, Y + o); g.stroke(); }
+      g.strokeStyle = '#d9c391'; g.lineWidth = 1.8; g.beginPath(); g.arc(X, Y, f < 1 ? 5.5 - f : 4.6, 0, TAU); g.stroke();
+    });
   }
 
   // Anleger am Kaufhaus: breiter Steg, Laternen und Leute, die warten
