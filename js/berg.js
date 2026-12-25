@@ -1,6 +1,6 @@
 // Bergen: vier kleine Spiele und die besonderen Wracks. Regeln ohne Anzeige, gezeichnet wird in berg-render.js
 import { W, H, HARBOR, buildings, inSolid, calmAt, flow, reaches, BIG, HUGE } from './world.js';
-import { treasure, lucky, isGear, gearFind } from './arms.js';
+import { treasure, lucky, legend, isGear, gearFind } from './arms.js';
 import { coins } from './quests.js';
 const rnd = Math.random, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 
@@ -91,8 +91,8 @@ export function stepSalvage(S, inp, dt, ev, night) {
 // Was im Wrack liegt, entscheidet sich beim ersten Öffnen: So passt die Waffe zu dem, was man schon hat
 export function open(S, s) {
   const f = findOf(s); if (!f.big || s.opened) return; s.opened = 1; s.lost = S.day; if (f.big > 1) S.heli = S.day + REST; const L = (k, n) => Array(n).fill(k);
-  if (f.big > 1) { const [arm, ...rest] = treasure(S, true); s.loot = [arm, ...rest.filter(q => (['munition', 'verband'].includes(q.k) || isGear(q.k))), { k: 'muenzen', n: coins(true, true) + 10 }, ...L('technik', 4), ...L('schrott', 2)]; return; }
-  const arm = rnd() < 0.35 ? lucky(S) : null, base = s.type === 'rettung' ? [{ k: 'verband', n: 2 }, ...L('technik', 2), 'kanister'] : s.type === 'streife' ? [{ k: 'munition', n: int(12, 20) }, ...L('technik', 2), ...L('kanister', 2)] : [{ k: 'muenzen', n: int(8, 14) }, { k: 'munition', n: int(6, 10) }, ...L('technik', 3), 'schrott'];
+  if (f.big > 1) { const [arm, ...rest] = treasure(S, true), rare = legend(S, 0.05); s.loot = [...(rare ? [rare] : []), arm, ...rest.filter(q => (['munition', 'verband'].includes(q.k) || isGear(q.k))), { k: 'muenzen', n: coins(true, true) + 10 }, ...L('technik', 4), ...L('schrott', 2)]; return; }
+  const arm = rnd() < 0.35 ? lucky(S) : null, base = s.type === 'rettung' ? [{ k: 'verband', n: 2 }, ...L('technik', 2), 'kanister'] : s.type === 'streife' ? [{ k: 'munition', n: int(8, 14) }, ...L('technik', 2), ...L('kanister', 2)] : [{ k: 'muenzen', n: int(8, 14) }, { k: 'munition', n: int(4, 7) }, ...L('technik', 3), 'schrott'];
   const part = gearFind(S, 'truhe', 0.35); s.loot = [...(arm ? [arm] : []), ...(part ? [part] : []), ...base];
 }
 

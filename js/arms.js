@@ -14,6 +14,10 @@ export const ARMS = {
   gewehr: { name: 'Sturmgewehr', gun: true, range: 280, wait: 0.12, dmg: 18, with: 24, clip: 24, load: 2.6 },
   flinte: { name: 'Schrotflinte', gun: true, range: 135, cone: 0.6, wait: 0.9, dmg: 60, with: 12, clip: 4, load: 2.6, use: 2, kick: 330 }, // trifft alle im Kegel
   handharpune: { name: 'Handharpune', gun: true, range: 260, wait: 0.4, dmg: 90, with: 8, clip: 1, load: 2.2, quiet: 1, pin: 1.5 }, // leise, nagelt fest, der Bolzen lässt sich aufheben
+  // Die drei legendären: nur Orange oder Platin, nur aus den großen Truhen
+  magnum: { name: 'Magnum', gun: true, legend: 1, range: 300, wait: 0.75, dmg: 74, wake: 430, kick: 420, with: 12, clip: 6, load: 2.4, use: 2, pierce: 1 }, // der Schuss geht durch alle, die hintereinanderstehen
+  minigun: { name: 'Minigun', gun: true, legend: 1, range: 280, wait: 0.09, dmg: 15, wake: 480, kick: 60, with: 60, clip: 90, load: 4.4, spin: 0.45, heavy: 0.55 }, // läuft an, frisst Munition und bremst beim Schießen
+  flammen: { name: 'Flammenwerfer', gun: true, legend: 1, range: 130, cone: 0.42, wait: 0.12, dmg: 8, wake: 230, with: 50, clip: 60, load: 3.4, fire: 3 }, // setzt alle im Kegel in Brand
   signal: { name: 'Signalpistole', gun: true, range: 260, wait: 0.5, dmg: 12, with: 9, clip: 1, load: 2.5, use: 3, blind: 3 }, // blendet alle in Sicht, lockt aber neue an
 };
 export const FISTS = { name: 'Fäuste', reach: 42, arc: 0.9, wait: 0.42, dmg: 11, tire: 5 }; // wenn sonst nichts geht
@@ -64,7 +68,7 @@ export function drawSpare(S, i) {
 export function putAway(S, k) { if (!S.arms[k]) return false; const q = drop1(S, k); S.spare.push({ k, tier: q.tier }); return true; }
 export function rackSpares(S) { const n = S.spare.length; S.rack.push(...S.spare.splice(0)); return n; } // am Hafen kommen sie in den Schrank
 // Zerlegen: Grundteile je Waffe, jede Farbstufe bringt einen Schrott mehr, jede zweite dazu ein Stück Technik. Die Teile gehen direkt ins Lager
-const SCRAP = { brechstange: { schrott: 1 }, messer: { schrott: 1 }, schlaeger: { holz: 2 }, katana: { schrott: 2 }, axt: { holz: 1, schrott: 1 }, doppelaxt: { holz: 1, schrott: 2 }, hammer: { holz: 1, schrott: 2 }, haken: { holz: 1, schrott: 1 }, handharpune: { holz: 1, schrott: 2 }, signal: { schrott: 1, technik: 1 }, flinte: { holz: 1, schrott: 2 }, pistole: { schrott: 1, technik: 1 }, gewehr: { schrott: 2, technik: 1 } };
+const SCRAP = { brechstange: { schrott: 1 }, messer: { schrott: 1 }, schlaeger: { holz: 2 }, katana: { schrott: 2 }, axt: { holz: 1, schrott: 1 }, doppelaxt: { holz: 1, schrott: 2 }, hammer: { holz: 1, schrott: 2 }, haken: { holz: 1, schrott: 1 }, handharpune: { holz: 1, schrott: 2 }, signal: { schrott: 1, technik: 1 }, flinte: { holz: 1, schrott: 2 }, pistole: { schrott: 1, technik: 1 }, gewehr: { schrott: 2, technik: 1 }, magnum: { schrott: 4, technik: 4 }, minigun: { schrott: 8, technik: 6 }, flammen: { schrott: 6, technik: 5 } };
 export const scrapOf = q => { const c = SCRAP[q.k], t = q.tier | 0, tech = (c.technik | 0) + Math.floor(t / 2); return { ...c, ...(c.schrott || t ? { schrott: (c.schrott | 0) + t } : {}), ...(tech ? { technik: tech } : {}) }; };
 export function scrapArm(S, i) { const q = S.rack[i]; if (!q) return null; const got = scrapOf(q); S.rack.splice(i, 1); for (const k in got) S.store[k] += got[k]; return got; }
 const weigh = (list, r = rnd() * list.reduce((n, c) => n + c[1], 0)) => { for (const [k, w] of list) if ((r -= w) < 0) return k; return list.at(-1)[0]; };
@@ -81,7 +85,9 @@ export function nextWeapon(S) {
 export function bestMelee(S) { return ['katana', 'axt', 'doppelaxt', 'hammer', 'messer', 'schlaeger', 'haken', 'brechstange'].filter(k => S.arms[k]).sort((a, b) => tierOf(S, b) - tierOf(S, a))[0] ?? 'faust'; }
 // Aufwerten in der Rüstkammer: eine Farbe besser, höchstens bis zur Stufe des Gebäudes
 const BETTER = [{ schrott: 10, technik: 2 }, { schrott: 18, technik: 7 }, { schrott: 27, technik: 15 }];
-export function betterOffer(S, k) { const t = tierOf(S, k); return { cost: BETTER[t] ?? null, why: !BETTER[t] ? '' : S.hafen.ruest > t ? '' : t }; }
+const PLATIN = { schrott: 85, technik: 55 }; // legendäre Waffen lassen sich genau einmal aufwerten, von Orange auf Platin
+// why: leer oder die Stufe der Rüstkammer, die noch fehlt
+export function betterOffer(S, k) { const t = tierOf(S, k), gold = ARMS[k]?.legend, cost = (gold ? t === 4 && PLATIN : BETTER[t]) || null, need = gold ? 3 : t + 1; return { cost, why: !cost || S.hafen.ruest >= need ? '' : need }; }
 
 // Jeder Zombie lässt etwas fallen. Waffen und Taschen gibt es vor allem in den Endräumen.
 export function drop(S) {
@@ -93,21 +99,26 @@ export function drop(S) {
   }
   const part = gearFind(S, 'zombie', 0.01); if (part) return part;
   const r = rnd();
-  if (r < 0.36) return { k: 'munition', n: 5 + Math.floor(rnd() * 6) };
-  if (r < 0.5) return { k: 'verband', n: 1 };
-  if (r < 0.62) return { k: 'muenzen', n: 1 + Math.floor(rnd() * 4) };
-  return { k: pick(['holz', 'holz', 'schrott', 'schrott', 'schrott', 'technik', 'kanister']), n: 1 };
+  if (r < 0.28) return { k: 'munition', n: 4 + Math.floor(rnd() * 5) };
+  if (r < 0.4) return { k: 'verband', n: 1 };
+  if (r < 0.52) return { k: 'muenzen', n: 1 + Math.floor(rnd() * 4) };
+  return { k: pick(['holz', 'holz', 'holz', 'holz', 'schrott', 'schrott', 'schrott', 'technik', 'kanister']), n: 1 };
 }
 // Rüstungsteile liegen zusätzlich dabei, sie verdrängen keine Waffe
 export const gearFind = (S, from, chance) => rnd() < chance ? findPart(S, ODDS[from], weigh) : null;
+// Eine legendäre Waffe, die man noch nicht hat. Ausgeschaltet: Magnum, Minigun und Flammenwerfer waren zu stark und kommen überarbeitet in Alpha 6
+const LEGENDS = false;
+export function legend(S, chance) {
+  if (!LEGENDS || rnd() >= chance) return null; const l = Object.keys(ARMS).filter(k => ARMS[k].legend && owned(S, k) < 0); return l.length ? { k: pick(l), n: 1, tier: 4 } : null;
+}
 export function lucky(S) { return find(S, 'truhe', [['axt', 2], ['katana', 2], ['doppelaxt', 2], ['hammer', 2], ['gewehr', 2.5], ['pistole', 3], ['handharpune', 2.5], ['signal', 1.5], ['flinte', 2]], 12); }
 // Truhe im Endraum: immer Munition und Material, oft eine Waffe, ab und zu eine Tasche.
 // Die erste Truhe hat sicher etwas davon, danach spätestens jede zweite. Beim Knäuel ist es immer eine Waffe ab Blau.
 export function treasure(S, big, night) { // nachts liegt öfter etwas Gutes in der Truhe
   const list = [['axt', 2], ['katana', 2.5], ['doppelaxt', 2], ['hammer', 2], ['gewehr', big || S.day > 1 ? 3 : 1], ['pistole', 3], ['messer', 1], ['schlaeger', 1], ['haken', 1.5], ['handharpune', 2.5], ['signal', S.day > 1 ? 1.5 : 0.5], ['flinte', big || S.day > 1 ? 2.5 : 0.5]];
   const part = gearFind(S, big ? 'boss' : night ? 'nacht' : 'truhe', big ? 0.7 : night ? 0.45 : 0.32), extra = part ? [part] : [];
-  if (big) return [find(S, 'boss', list, 40) ?? { k: 'technik', n: 4 }, ...extra, { k: 'munition', n: 18 + Math.floor(rnd() * 10) }, { k: 'verband', n: 1 }, { k: 'technik', n: 2 }, { k: 'schrott', n: 1 }, { k: 'holz', n: 1 }];
-  const out = [...extra, { k: 'munition', n: 8 + Math.floor(rnd() * 7) }, { k: 'technik', n: 1 }, { k: pick(['holz', 'schrott', 'kanister']), n: 1 }];
+  if (big) return [find(S, 'boss', list, 40) ?? { k: 'technik', n: 4 }, ...extra, { k: 'munition', n: 12 + Math.floor(rnd() * 7) }, { k: 'verband', n: 1 }, { k: 'technik', n: 2 }, { k: 'schrott', n: 1 }, { k: 'holz', n: 3 }];
+  const out = [...extra, { k: 'munition', n: 5 + Math.floor(rnd() * 5) }, { k: 'technik', n: 1 }, rnd() < 0.55 ? { k: 'holz', n: 2 } : { k: pick(['schrott', 'kanister']), n: 1 }];
   if (++S.luck >= 2 || rnd() < (night ? 0.8 : 0.45)) {
     const own = list.filter(([k]) => owned(S, k) < 0), got = S.bags < MAX_BAGS && rnd() < 0.28 ? { k: 'tasche', n: 1 } : find(S, night ? 'nacht' : 'truhe', own.length && rnd() < 0.6 ? own : list, 12);
     if (got) { S.luck = 0; return [got, ...out]; }

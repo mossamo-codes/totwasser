@@ -317,3 +317,9 @@ body:has(#stick:not([hidden])) #pad,body:has(#ghost:not([hidden])) #pad,.berg #p
 #alarm p,#floored p{padding-right:40px}#secured .wegx,#fate .wegx{top:72px;right:calc(var(--r) + 8px)}
 .coached .wegx{visibility:hidden}
 @media(max-height:520px){#secured .wegx,#fate .wegx{top:6px;right:calc(var(--r) + 104px)}}
+
+/* Alpha 5.5: Munition herstellen, kurz erklärt, Spielzeit */
+.patrone{display:flex;align-items:center;gap:12px;width:100%;margin-top:7px;padding:10px 14px;text-align:left}.patrone>.ic{width:32px;height:32px;flex:none}.patrone span{flex:1}.patrone b{display:block;font-size:18px}.patrone small{margin:0;font-size:15px}.patrone em{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-weight:800;font-size:18px}.patrone em .ic{width:22px;height:22px}
+#tipp{text-align:center}#tippi{width:64px;height:64px;margin:0 auto 6px;display:block}#tipp small{color:var(--gold);font-weight:800;font-size:17px;margin:0}#tipp h2{margin:2px 0 14px}#tippp{margin:0 auto 20px!important;font-size:19px;line-height:1.35}
+#zeitp{color:var(--dim);font-size:17px;font-variant-numeric:tabular-nums;margin-bottom:14px!important}
+@media(max-height:520px) and (min-width:600px){#tipp{max-width:560px}#tippi{width:44px;height:44px}#tippp{font-size:17px;margin:0 auto 12px!important}}

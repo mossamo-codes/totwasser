@@ -4,7 +4,8 @@ import { PUNCH } from './ship.js';
 import { level, age } from './level.js';
 import { gift } from './story.js';
 import { stats, isPart, PARTS, partTier } from './armor.js';
-import { KITS, ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier, tire, refill, BREATH, PAUSE, clipMax, loaded, uses, isGear, loadTime } from './arms.js';
+import { ghost, reveal, spell, cast, chase, SLOW } from './geister.js';
+import { legend, KITS, ARMS, SHARP, equipped, bestMelee, drop, treasure, itemTier, tire, refill, BREATH, PAUSE, clipMax, loaded, uses, isGear, loadTime } from './arms.js';
 import { guestAt, guestsOn, freed } from './crew.js';
 import { special, dungeonPlan } from './dungeon.js';
 import { buildings, rng, MALL, ISLE, haven } from './world.js';
@@ -18,6 +19,7 @@ export const TILE = 36;
    Läufer kommt direkt, Spucker hält Abstand, Brocken ist langsam und zäh, das Knäuel bewacht die Truhe im großen Haus.
    In den besonderen Häusern gibt es eigene Endgegner (boss) und im Aquarium mutierte Tiere (beast): Die Krabbe läuft seitwärts, die Qualle
    gibt einen Stromschlag, der die Ausdauer kostet (zap), der Molch springt. shield: von vorn prallt fast alles ab, solange er nicht ausholt.
+   Banshee und Irrlicht wechseln sich mit dem Knäuel ab, siehe geister.js.
    Werte als [Tag, Nacht]. kick: wie weit ein Treffer ihn schiebt, firm: lässt sich beim Ausholen nicht stören */
 export const KINDS = {
   laeufer: { hp: 64, v: [68, 96], dmg: [9, 15], wind: [0.4, 0.28], cool: [1.05, 0.7], reach: 42, near: 32, r: 11, kick: 1 },
@@ -28,6 +30,8 @@ export const KINDS = {
   waechter: { hp: 460, v: [52, 66], dmg: [18, 24], wind: [0.6, 0.5], cool: [1.4, 1.1], reach: 62, near: 46, r: 15, kick: 0.05, firm: 1, boss: 1, shield: 1 },
   rektor: { hp: 430, v: [60, 76], dmg: [16, 22], wind: [0.55, 0.45], cool: [1.2, 1], reach: 60, near: 44, r: 14, kick: 0.08, firm: 1, boss: 1 },
   panzer: { hp: 490, v: [50, 62], dmg: [19, 25], wind: [0.65, 0.5], cool: [1.3, 1], reach: 72, near: 54, r: 17, kick: 0.04, firm: 1, boss: 1, beast: 1 },
+  banshee: { hp: 450, v: [58, 72], dmg: [19, 25], wind: [0.6, 0.5], cool: [1.4, 1.1], reach: 58, near: 44, r: 13, kick: 0.05, firm: 1, boss: 1, ghost: 1 },
+  irrlicht: { hp: 500, v: [56, 70], dmg: [19, 25], wind: [0.65, 0.5], cool: [1.4, 1.1], reach: 62, near: 46, r: 14, kick: 0.05, firm: 1, boss: 1, ghost: 1 },
   krabbe: { hp: 105, v: [74, 92], dmg: [11, 16], wind: [0.45, 0.35], cool: [1.1, 0.8], reach: 46, near: 34, r: 13, kick: 0.5, beast: 1 },
   qualle: { hp: 60, v: [40, 54], dmg: [9, 13], wind: [0.75, 0.6], cool: [2, 1.6], reach: 66, near: 52, r: 12, kick: 1.2, beast: 1, zap: 1 },
   molch: { hp: 72, v: [92, 116], dmg: [10, 15], wind: [0.38, 0.3], cool: [1, 0.75], reach: 42, near: 32, r: 12, kick: 0.9, beast: 1, leap: 1 },
@@ -125,12 +129,13 @@ export function plan(i, day, f = 0, n = 0) { // n: weiterer Versuch, wenn der Ra
   let boss = null;
   if (large && end) { // steht auf dem freien Feld, das der Truhe am nächsten ist
     const q = items.at(-1); let best = 1e9;
-    for (let y = end.y; y < end.y + end.h; y++) for (let x = end.x; x < end.x + end.w; x++) { const d = Math.abs(Math.hypot(x - q.x, y - q.y) - 1.5); if (at(x, y) === 0 && d < best) { best = d; boss = { x, y }; } }
+    for (let y = end.y; y < end.y + end.h; y++) for (let x = end.x; x < end.x + end.w; x++) { const d = Math.abs(Math.hypot(x - q.x, y - q.y) - 1.5); if (at(x, y) === 0 && d < best) { best = d; boss = { x, y, kind: ROSTER[(bigs().indexOf(b) >> 1) % 3] }; } }
   }
   cacheKey = key;
   return (cache = { C, R, g, rooms, items, zombies, want, exit: middle(exits), inward: INWARD[s], seed, f, up, boss, size: b.size, kind: b.kind, far, end });
 }
 // Zustand einer Etage. Das Erdgeschoss ist der Eintrag des Hauses selbst, darüberliegende stehen in up
+const bigs = () => buildings.filter(q => q.size === 'gross' && !special(q)), ROSTER = ['banshee', 'irrlicht', 'knaeuel']; // wer in welchem großen Haus wartet, reihum. Das Knäuel kommt zuletzt, denn es haust immer auch im Krankenhaus
 export const floorOf = (S, i = S.in.i, f = S.in.f | 0) => f ? S.houses[i].up?.[f] : S.houses[i];
 // Eine gesäuberte Etage behält ihren Grundriss, auch wenn Tage vergehen
 export const planOf = (S, i = S.in.i, f = S.in?.f | 0) => plan(i, floorOf(S, i, f)?.day ?? S.day, f);
@@ -164,11 +169,11 @@ function trap(S, P, dt, ev) {
   m.z.push(spawn(S, Math.max(99, ...m.z.map(z => z.id)) + 1, kind, x, y, 0, { awake: 1, cool: 0.5, stun: 0.3 })); ev.push({ k: 'groan', kind, x, y });
 }
 function roll(kind, r) {
-  const q = r(), out = []; // gewichtet nach dem, was die Ausbauten kosten: viel Schrott und Holz, wenig Technik
+  const q = r(), out = []; // gewichtet nach dem, was die Ausbauten kosten: am meisten Holz, dann Schrott, wenig Technik
   if (kind === 'polizei') out.push(q < 0.3 ? 'technik' : q < 0.75 ? 'schrott' : 'verband'); else if (kind === 'aquarium') out.push(q < 0.35 ? 'technik' : q < 0.7 ? 'schrott' : 'kanister');
   else if (kind === 'hospital') out.push(q < 0.45 ? 'verband' : 'technik'); else if (kind === 'church') out.push(q < 0.5 ? 'holz' : q < 0.75 ? 'kanister' : 'verband');
-  else out.push(q < 0.13 ? 'technik' : q < 0.5 ? 'schrott' : q < 0.8 ? 'holz' : q < 0.9 ? 'kanister' : 'verband');
-  if (r() < 0.55) out.push(['technik', 'schrott', 'holz', 'schrott', 'holz'][Math.floor(r() * 5)]);
+  else out.push(q < 0.12 ? 'technik' : q < 0.44 ? 'schrott' : q < 0.82 ? 'holz' : q < 0.91 ? 'kanister' : 'verband');
+  if (r() < 0.55) out.push(['technik', 'schrott', 'holz', 'schrott', 'holz', 'holz'][Math.floor(r() * 6)]);
   return out;
 }
 
@@ -203,7 +208,7 @@ export function enter(S, i, ev) {
 }
 // Wo ein Endgegner wartet: in den besonderen Häusern und in jedem zweiten großen Haus, und nur beim ersten Mal. Steht ein Haus
 // wieder offen, weil es mürbe oder zugewachsen war, bleibt der Endraum ohne ihn. done.none: Hier war keiner
-const lair = (S, i) => { const b = buildings[i]; return !worn(S, i) && S.over?.[i] === undefined && (special(b) || buildings.filter(q => q.size === 'gross' && !special(q)).indexOf(b) % 2 === 0); };
+const lair = (S, i) => { const b = buildings[i]; return !worn(S, i) && S.over?.[i] === undefined && (special(b) || bigs().indexOf(b) % 2 === 0); };
 export const bossOn = (S, i = S.in.i, f = S.in.f | 0) => !!planOf(S, i, f).boss && !floorOf(S, i, f)?.none;
 // Eine Etage betreten, von unten her am Eingang, von oben her an der Treppe
 function arrive(S, i, f, down, ev) {
@@ -311,9 +316,13 @@ export function leave(S, ev) {
 /* ---------- Kampf ---------- */
 const wake = (m, r) => { for (const z of m.z) if (!z.awake && Math.hypot(z.x - m.x, z.y - m.y) < r) { z.awake = 1; z.stun = 0.5; } }; // Lärm weckt
 const body = z => kindOf(z).r - 11; // dicke Gegner trifft man schon von weiter weg
+// Alles, worauf man zielen kann. Verschwundene nicht, dafür auch die falschen Lichter
+const foes = m => m.z.flatMap(z => z.fade > 0 ? [] : z.hidden && z.fake ? [z, ...z.fake.map(o => ({ x: o.x, y: o.y, fake: o, of: z }))] : [z]);
 function hurt(z, a, dmg, kick, ev) {
+  if (z.fake && z.of) { z.of.fake = z.of.fake.filter(o => o !== z.fake); ev.push({ k: 'pop', x: z.x, y: z.y, cold: 1 }); return; } // ein falsches Licht zerplatzt
   const K = kindOf(z); if (z.kind === 'jaeger') dmg = z.stun > 0 ? dmg * 1.4 : dmg > 60 ? 60 + (dmg - 60) * 0.5 : dmg; // Pilzplatten fangen schwere Treffer ab, außer er taumelt
   if (K.shield && !(z.stun > 0) && !(z.wind > 0) && Math.abs(wrap(a + Math.PI - z.a)) < 1.05) { dmg *= 0.3; ev.push({ k: 'block', x: z.x + Math.cos(z.a) * 20, y: z.y + Math.sin(z.a) * 20 }); }
+  if (z.hidden) { dmg *= 0.6; reveal(z, ev, 0); } // im Dunkeln getroffen: er zeigt sich
   z.hp -= dmg; z.awake = 1; if (!K.firm) { z.stun = Math.max(z.stun, 0.2); if (z.wind > 0.14) z.wind = 0; }
   z.kx = Math.cos(a) * kick * K.kick; z.ky = Math.sin(a) * kick * K.kick; z.flash = 0.12;
   ev.push({ k: 'whack', x: z.x, y: z.y, kind: z.kind });
@@ -335,16 +344,17 @@ function loading(S, dt, ev) {
 }
 const straight = (P, m, a, range) => { let r = 20; while (r < range && !cell(P, m.x + Math.cos(a) * (r + 6), m.y + Math.sin(a) * (r + 6))) r += 6; return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r }; };
 // Ist jemand in Schussweite? Ohne Ziel feuert die gedrückte Taste nicht von allein weiter, jeder Schuss braucht einen eigenen Tipp
-export const aimed = S => { const m = S.in, P = planOf(S), r = equipped(S).range; return m.z.some(z => Math.hypot(z.x - m.x, z.y - m.y) < r && sees(P, m, z)); };
+export const aimed = S => { const m = S.in, P = planOf(S), r = equipped(S).range; return foes(m).some(z => Math.hypot(z.x - m.x, z.y - m.y) < r && sees(P, m, z)); };
 function shoot(S, w, night, ev) {
-  const m = S.in; let near = null, nd = w.range;
-  for (const z of m.z) { const d = Math.hypot(z.x - m.x, z.y - m.y); if (d < nd && sees(planOf(S), m, z)) { nd = d; near = z; } }
+  const m = S.in, all = foes(m); let near = null, nd = w.range;
+  if (w.spin) { const cold = !(m.spin > 0); m.spin = w.spin + 0.3; if (cold) { m.cool = w.spin; ev.push({ k: 'spin', x: m.x, y: m.y }); return; } } // die Läufe müssen erst anlaufen
+  for (const z of all) { const d = Math.hypot(z.x - m.x, z.y - m.y); if (d < nd && sees(planOf(S), m, z)) { nd = d; near = z; } }
   const left = loaded(S), cost = uses(S.weapon); if (!w.quiet) noise(m);
   m.cool = w.wait; m.swing = 0; m.recoil = 0.09; m.search = null; S.ammo -= cost; S.clip[S.weapon] = left - 1;
   const a = near ? m.a = Math.atan2(near.y - m.y, near.x - m.x) : m.a, to = near ?? straight(planOf(S), m, a, w.range); // ohne Ziel geht der Schuss geradeaus, bis etwas im Weg ist
-  ev.push({ k: w.blind ? 'flare' : w.quiet ? 'bolt' : w.cone ? 'blast' : 'gun', x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: to.x, y2: to.y });
-  const force = w.dmg * PUNCH[S.hafen.presse], hit = w.cone ? m.z.filter(z => { const b = Math.atan2(z.y - m.y, z.x - m.x); return Math.hypot(z.x - m.x, z.y - m.y) - body(z) < w.range && Math.abs(wrap(b - a)) < w.cone && sees(planOf(S), m, z); }) : near ? [near] : [];
-  for (const z of hit) hurt(z, w.cone ? Math.atan2(z.y - m.y, z.x - m.x) : a, force, w.kick ?? 80, ev); wake(m, w.wake ?? (w.quiet ? 60 : w.blind ? 700 : 330));
+  ev.push({ k: w.blind ? 'flare' : w.fire ? 'flame' : w.quiet ? 'bolt' : w.cone ? 'blast' : w.pierce ? 'magnum' : 'gun', a, r: w.range, x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: to.x, y2: to.y });
+  const force = w.dmg * PUNCH[S.hafen.presse], line = w.pierce && straight(planOf(S), m, a, w.range), hit = w.cone ? all.filter(z => { const b = Math.atan2(z.y - m.y, z.x - m.x); return Math.hypot(z.x - m.x, z.y - m.y) - body(z) < w.range && Math.abs(wrap(b - a)) < w.cone && sees(planOf(S), m, z); }) : line ? all.filter(z => { const x = z.x - m.x, y = z.y - m.y, l = x * Math.cos(a) + y * Math.sin(a); return z === near || l > 0 && l < Math.hypot(line.x - m.x, line.y - m.y) + 20 && Math.abs(y * Math.cos(a) - x * Math.sin(a)) < 9 + kindOf(z).r; }) : near ? [near] : []; // der Magnum-Schuss geht durch alle, die hintereinanderstehen
+  if (w.fire) for (const z of hit) scorch(z, force, w.fire, ev); else for (const z of hit) hurt(z, w.cone ? Math.atan2(z.y - m.y, z.x - m.x) : a, force, w.kick ?? 80, ev); wake(m, w.wake ?? (w.quiet ? 60 : w.blind ? 700 : 330));
   if (w.pin) { if (near && !kindOf(near).firm) { near.stun = w.pin; near.pin = w.pin; near.kx = 0; near.wind = 0; } floorDrop(S, { k: 'munition', n: 1, x: to.x, y: to.y }); }
   if (w.blind) { // alle in Sicht taumeln, aber das Licht lockt neue an
     for (const z of m.z) if (Math.hypot(z.x - m.x, z.y - m.y) < 330 && sees(planOf(S), m, z)) { z.stun = Math.max(z.stun, isBoss(z.kind) ? 1.2 : w.blind); z.wind = 0; z.dash = 0; z.blind = z.stun; }
@@ -352,18 +362,24 @@ function shoot(S, w, night, ev) {
   }
   if (S.ammo < cost) { S.weapon = bestMelee(S); ev.push({ k: 'empty', x: m.x, y: m.y }); } else if (left < 2) reload(S, ev);
 }
+// Feuer hält niemanden auf, aber wer brennt, verliert weiter Leben. Auch ein Schild hilft dagegen nicht
+function scorch(z, dmg, t, ev) {
+  if (z.of) { hurt(z, 0, 0, 0, ev); return; } if (z.hidden) reveal(z, ev, 0);
+  z.hp -= dmg; z.awake = 1; z.flash = 0.06; z.burn = t; z.heat = dmg * 1.3;
+}
 function swing(S, w, night, ev) {
   const m = S.in, cost = tire(S, w); if (S.breath < cost) { m.cool = 0.12; if (!(m.puff > 0)) { m.puff = 0.9; ev.push({ k: 'puff', x: m.x, y: m.y }); } return; } // außer Atem
   S.breath -= cost; m.rest = PAUSE; m.cool = w.wait; m.swing = 0.24; m.search = null;
-  let near = null, nd = Math.max(84, w.reach + 6); noise(m);
-  for (const z of m.z) { const d = Math.hypot(z.x - m.x, z.y - m.y) - body(z) * 2; if (d < nd) { nd = d; near = z; } }
+  let near = null, nd = Math.max(84, w.reach + 6); noise(m); const all = foes(m);
+  for (const z of all) { const d = Math.hypot(z.x - m.x, z.y - m.y) - body(z) * 2; if (d < nd) { nd = d; near = z; } }
   if (near) m.a = Math.atan2(near.y - m.y, near.x - m.x);
   ev.push({ k: 'swing' }); wake(m, 130);
-  for (const z of m.z) {
+  m.spit = (m.spit ?? []).filter(q => { if (!q.ghost || Math.hypot(q.x - m.x, q.y - m.y) > w.reach + 14) return true; ev.push({ k: 'pop', x: q.x, y: q.y }); return false; }); // Irrwische kann man wegschlagen
+  for (const z of all) {
     const d = Math.hypot(z.x - m.x, z.y - m.y) - body(z) * 2, a = Math.atan2(z.y - m.y, z.x - m.x);
     if (d > w.reach || Math.abs(wrap(a - m.a)) > w.arc) continue;
     hurt(z, a, w.dmg * SHARP[S.gear.axt], w.pull ? (kindOf(z).firm ? 0 : -Math.min(w.pull, Math.max(0, d - 30) * 9)) : w.kick ?? 150, ev);
-    if (w.stun && !isBoss(z.kind) && z.kind !== 'jaeger' && !(w.pull && kindOf(z).firm)) { z.stun = Math.max(z.stun, w.stun); z.wind = 0; } // der Hammer wirft auch einen Brocken aus dem Tritt
+    if (w.stun && !z.of && !isBoss(z.kind) && z.kind !== 'jaeger' && !(w.pull && kindOf(z).firm)) { z.stun = Math.max(z.stun, w.stun); z.wind = 0; } // der Hammer wirft auch einen Brocken aus dem Tritt
   }
 }
 // Beute liegt nie in einem Möbel oder einer Wand, auch wenn ein Zombie beim Zurückstoßen dort hineingeraten ist
@@ -477,11 +493,12 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
   const m = S.in, P = planOf(S), done = floorOf(S);
   m.cool = Math.max(0, m.cool - dt); m.swing = Math.max(0, m.swing - dt); m.recoil = Math.max(0, (m.recoil ?? 0) - dt); m.puff = Math.max(0, (m.puff ?? 0) - dt); m.rest = Math.max(0, (m.rest ?? 0) - dt);
   if (!m.rest) S.breath = Math.min(BREATH, S.breath + refill(S) * dt); loading(S, dt, ev);
-  const mag = Math.min(1, Math.hypot(inp.x, inp.y));
+  m.spin = Math.max(0, (m.spin ?? 0) - dt); m.slow = Math.max(0, (m.slow ?? 0) - dt);
+  const mag = Math.min(1, Math.hypot(inp.x, inp.y)), drag = (m.slow ? SLOW : 1) * (m.spin ? equipped(S).heavy ?? 1 : 1);
   if (mag > 0.15) {
     const a = Math.atan2(inp.y, inp.x);
     if (!m.swing) m.a = wrap(m.a + clamp(wrap(a - m.a), -11 * dt, 11 * dt));
-    const v = 112 * stats(S).speed * mag * dt; noise(m); m.x += Math.cos(a) * v; m.y += Math.sin(a) * v; m.walk += mag * dt * 9; m.search = null;
+    const v = 112 * stats(S).speed * mag * drag * dt; noise(m); m.x += Math.cos(a) * v; m.y += Math.sin(a) * v; m.walk += mag * dt * 9; m.search = null;
   }
   m.hush = (m.hush ?? 9) + dt; gate(S, P, ev); push(P, m, 11);
 
@@ -502,6 +519,7 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
       const rest = done.rest?.[box.id], x = (box.x + 0.5) * TILE, y = (box.y + 0.5) * TILE; m.search = null;
       S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : gift(S, box.big ? treasure(S, bossOn(S), night || !!P.boss) : box.rich ? (S.luck = 9, treasure(S, false, true)) : group(box.loot)) };
       if (!rest) { const n = coins(box.big || box.rich, bossOn(S) && !box.rich); if (n) S.look.items.push({ k: 'muenzen', n }); }
+      if (!rest && (box.big || box.rich)) { const q = legend(S, bossOn(S) || box.rich ? P.special ? 0.08 : 0.05 : 0.012); if (q) S.look.items.unshift(q); } // die drei legendären Waffen gibt es nur in diesen Truhen
       { const k = keepsake(S, m.i, box, P, done.open); if (k) S.look.items.unshift({ k, n: 1 }); }
       if (box.big || box.rich) { (done.rest ??= {})[box.id] = S.look.items; ev.push({ k: 'treasure', x, y }); }
     }
@@ -531,15 +549,17 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
     z.flash = Math.max(0, (z.flash ?? 0) - dt);
     if ((z.say = (z.say ?? 2) - dt) <= 0) { z.say = (z.awake ? 2.2 : 5) + rnd() * 5; if (d < 420) ev.push({ k: 'moan', kind: z.kind, awake: z.awake, x: z.x, y: z.y }); }
     if (z.pin > 0) z.pin -= dt; if (z.blind > 0) z.blind -= dt;
+    if (z.burn > 0) { z.burn -= dt; z.hp -= z.heat * dt; }
     if (z.kind === 'jaeger') { hunt(S, P, z, dt, bite, ev); continue; }
     if (K.boss && !done.gate) { z.awake = 0; continue; } // man hört es schon durch die Wand, aber es kann nicht heraus
-    if (!z.awake) { if (clear && (d < (night ? 175 : 125) || (view && d < 200))) { z.awake = 1; z.stun = 0.35; ev.push({ k: 'groan', kind: z.kind, x: z.x, y: z.y }); } else { z.a += Math.sin(S.t * 0.7 + z.ph) * 0.4 * dt; continue; } }
+    if (!z.awake) { if (clear && (d < (night ? 175 : 125) || (view && d < 200))) { z.awake = 1; z.stun = 0.35; ev.push({ k: 'groan', kind: z.kind, first: K.boss, x: z.x, y: z.y }); } else { z.a += Math.sin(S.t * 0.7 + z.ph) * 0.4 * dt; continue; } }
     if (z.kx) { z.x += z.kx * dt; z.y += z.ky * dt; z.kx *= Math.exp(-9 * dt); z.ky *= Math.exp(-9 * dt); if (Math.hypot(z.kx, z.ky) < 6) z.kx = 0; }
     z.cool = Math.max(0, z.cool - dt);
     if (K.boss && z.torn < 2 && z.hp < z.max * (z.torn ? 0.33 : 0.66)) { // einer reißt sich los, oder der Endgegner ruft jemanden herbei
       const a = Math.atan2(-dy, -dx) + 1.6; z.torn++; m.z.push(spawn(S, 98 - z.torn, K.beast ? 'krabbe' : 'laeufer', z.x + Math.cos(a) * 14, z.y + Math.sin(a) * 14, z.a, { awake: 1, stun: 0.7 }));
       ev.push({ k: z.kind === 'rektor' ? 'bell' : 'tear', x: z.x, y: z.y, kind: z.kind });
     }
+    if (K.ghost && ghost(S, P, z, dt, { ev, d, seen: view && clear, push, sees, TILE })) continue;
     if (z.stun > 0) { z.stun -= dt; push(P, z, K.r); continue; }
     if (z.dash > 0) { // das Knäuel wälzt sich geradeaus, bis eine Wand oder du es aufhält
       z.dash -= dt; const x = z.x, y = z.y; { const v = z.kind === 'laeufer' || K.leap ? 330 : 290; z.x += Math.cos(z.a) * v * dt; z.y += Math.sin(z.a) * v * dt; } push(P, z, K.r);
@@ -551,7 +571,8 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
       if (z.move === 'spit' || z.move === 'fan') z.a = aim;
       if (z.wind > 0) continue;
       z.cool = K.cool[N] * ruhe;
-      if (z.move === 'dash') z.dash = z.kind === 'laeufer' || K.leap ? 0.5 : 0.75;
+      if (z.move === 'scream' || z.move === 'hex') cast(S, z, { ev, d, bite, dmg: K.dmg[N], free: sees(P, z, m, true) });
+      else if (z.move === 'dash') z.dash = z.kind === 'laeufer' || K.leap ? 0.5 : 0.75;
       else if (z.move === 'spit' || z.move === 'fan') {
         for (const o of z.move !== 'fan' ? [0] : z.mut ? [-0.24, 0, 0.24] : [-0.5, -0.25, 0, 0.25, 0.5]) m.spit.push({ x: z.x + Math.cos(aim) * 14, y: z.y + Math.sin(aim) * 14, vx: Math.cos(aim + o) * 185, vy: Math.sin(aim + o) * 185, t: 1.7, dmg: z.move === 'fan' ? K.dmg[N] * 0.5 : K.dmg[N] });
         ev.push({ k: 'spit', x: z.x, y: z.y, kind: z.kind });
@@ -559,7 +580,8 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
       continue;
     }
     if (d < K.near && clear && z.cool <= 0) { z.move = z.kind === 'spucker' ? z.mut ? 'fan' : 'spit' : ''; z.wind = K.wind[N] * ruhe; ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
-    if (K.boss && clear && d > 85 && (z.trick = (z.trick ?? 2) - dt) <= 0) { z.trick = 3.5 + rnd() * 2; z.move = rnd() < 0.55 ? 'dash' : 'fan'; z.wind = (z.move === 'dash' ? 0.85 : 0.7) * ruhe; z.a = Math.atan2(dy, dx); ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
+    if (z.kind === 'banshee' && clear && (z.trick = (z.trick ?? 1.5) - dt) <= 0) { z.trick = 2.6 + rnd() * 1.6; const [move, t] = spell(z, d); z.move = move; z.wind = t * ruhe; ev.push({ k: 'windup', kind: z.kind, move, x: z.x, y: z.y }); continue; }
+    if (K.boss && z.kind !== 'banshee' && clear && d > 85 && (z.trick = (z.trick ?? 2) - dt) <= 0) { z.trick = 3.5 + rnd() * 2; z.move = rnd() < 0.55 || K.ghost ? 'dash' : 'fan'; z.wind = (z.move === 'dash' ? 0.85 : 0.7) * ruhe; z.a = Math.atan2(dy, dx); ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
     if ((z.mut || K.leap) && z.kind !== 'spucker' && clear && d > 80 && d < 230 && sees(P, z, m, true) && (z.trick = (z.trick ?? 1.2 + (z.id % 4) * 0.5) - dt) <= 0 && !m.leap) { m.leap = 1.1; // springt oder stürmt los
       z.trick = 3 + rnd() * 2.5; z.move = 'dash'; z.wind = (z.kind === 'brocken' ? 0.85 : 0.6) * ruhe; z.a = Math.atan2(dy, dx); ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); continue; }
     let ux = dx / d, uy = dy / d, still = false;
@@ -578,18 +600,19 @@ export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage
     z.x += ux * v * dt; z.y += uy * v * dt; push(P, z, K.r);
   }
   m.spit = (m.spit ?? []).filter(q => {
+    if (q.ghost) chase(q, m, dt);
     q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt;
-    if (Math.hypot(q.x - m.x, q.y - m.y) < 14) { bite(q.dmg); ev.push({ k: 'splat', x: q.x, y: q.y }); return false; }
+    if (Math.hypot(q.x - m.x, q.y - m.y) < 14) { bite(q.dmg); ev.push({ k: q.ghost ? 'pop' : 'splat', x: q.x, y: q.y }); return false; }
     if (q.t > 0 && cell(P, q.x, q.y) !== 1) return true;
-    ev.push({ k: 'splat', x: q.x, y: q.y }); return false;
+    ev.push({ k: q.ghost ? 'pop' : 'splat', x: q.x, y: q.y }); return false;
   });
   m.z = m.z.filter(z => {
     if (z.hp > 0) return true;
     done.dead.push(z.id); S.stats.kills++; ev.push({ k: 'slain', x: z.x, y: z.y, kind: z.kind }); done.drops ??= [];
     if (z.key && !S.houses[m.i].key) { S.houses[m.i].key = 1; ev.push({ k: 'key', x: z.x, y: z.y }); }
-    if (z.kind === 'jaeger') { S.hunted = S.day; S.hunterHp = 0; ev.push({ k: 'hunterdead', x: z.x, y: z.y }); const w = treasure(S, true)[0]; Object.assign(z, openSpot(P, z.x, z.y)); done.drops.push({ ...w, x: z.x, y: z.y }, { k: 'munition', n: 14, ...openSpot(P, z.x + 14, z.y) }, { k: 'muenzen', n: 20, ...openSpot(P, z.x - 14, z.y) }); return false; }
+    if (z.kind === 'jaeger') { S.hunted = S.day; S.hunterHp = 0; ev.push({ k: 'hunterdead', x: z.x, y: z.y }); const w = treasure(S, true)[0]; Object.assign(z, openSpot(P, z.x, z.y)); done.drops.push({ ...w, x: z.x, y: z.y }, { k: 'munition', n: 9, ...openSpot(P, z.x + 14, z.y) }, { k: 'muenzen', n: 20, ...openSpot(P, z.x - 14, z.y) }); return false; }
     const give = (q, k = 0) => { const p = { x: z.x + (k ? (rnd() - 0.5) * 30 : 0), y: z.y + (k ? (rnd() - 0.5) * 30 : 0) }; done.drops.push({ ...(cell(P, p.x, p.y) ? openSpot(P, z.x, z.y) : p), ...q }); };
-    if (isBoss(z.kind)) { done.boss = 1; ev.push({ k: 'bossdead', x: z.x, y: z.y, kind: z.kind }); give({ k: 'verband', n: 1 }); give({ k: 'munition', n: 12 }, 1); } else { give(drop(S)); if (z.kind === 'brocken') give({ k: 'munition', n: 6 }, 1); }
+    if (isBoss(z.kind)) { done.boss = 1; if (z.kind === 'irrlicht') m.black = 0; m.spit = m.spit.filter(q => !q.ghost); ev.push({ k: 'bossdead', x: z.x, y: z.y, kind: z.kind }); give({ k: 'verband', n: 1 }); give({ k: 'munition', n: 8 }, 1); } else { give(drop(S)); if (z.kind === 'brocken') give({ k: 'munition', n: 4 }, 1); }
     return false;
   });
 }

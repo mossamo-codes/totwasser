@@ -105,10 +105,10 @@ export function clock(S) {
 }
 
 function loot(type) {
-  if (type === 'auto') return ['schrott', 'schrott', ...(rnd() < 0.45 ? ['kanister'] : [])];
-  if (type === 'container') return ['holz', 'holz', ...(rnd() < 0.5 ? ['holz'] : [])];
-  if (type === 'tonne') return ['kanister', ...(rnd() < 0.5 ? ['kanister'] : [])];
-  return ['technik', 'technik', pick(['kanister', 'schrott', 'holz'])]; // Leuchtkiste
+  if (type === 'auto') return ['schrott', ...(rnd() < 0.75 ? ['schrott'] : []), ...(rnd() < 0.3 ? ['holz'] : []), ...(rnd() < 0.4 ? ['kanister'] : [])];
+  if (type === 'container') return ['holz', 'holz', 'holz', ...(rnd() < 0.6 ? ['holz'] : [])];
+  if (type === 'tonne') return ['kanister', ...(rnd() < 0.45 ? ['kanister'] : []), ...(rnd() < 0.35 ? ['holz'] : [])];
+  return ['technik', 'technik', pick(['kanister', 'schrott', 'holz', 'holz'])]; // Leuchtkiste
 }
 
 // Die Karte ist Teil des Spielstands: vor dem Spielen muss sie aufgebaut sein
@@ -122,7 +122,7 @@ export function grow(S) {
 export function newGame(lv = 'mittel', map = HUGE + 1 + Math.floor(rnd() * 1e6)) {
   useMap({ map });
   const S = {
-    v: 1, map, level: lv, day: 1, t: 0, mode: 'play', up: { laderaum: 0, motor: 0, rumpf: 0, licht: 0, harpune: 0, tank: 0, ramme: 0 }, decay: {}, shut: {}, hafen: { lager: 1, licht: 0, turm: 0, trupp: 0, kran: 0, werkstatt: 0 }, decks: [], gone: {}, place: {}, extra: 0, globs: [], slime: 0,
+    v: 1, time: 0, map, level: lv, day: 1, t: 0, mode: 'play', up: { laderaum: 0, motor: 0, rumpf: 0, licht: 0, harpune: 0, tank: 0, ramme: 0 }, decay: {}, shut: {}, hafen: { lager: 1, licht: 0, turm: 0, trupp: 0, kran: 0, werkstatt: 0 }, decks: [], gone: {}, place: {}, extra: 0, globs: [], slime: 0,
     store: { holz: 0, schrott: 0, technik: 0, kanister: 1 }, gen: 0,
     boat: { x: HARBOR.x, y: HARBOR.y - 30, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, fuel: 100, hurt: 0 },
     cargo: [], pack: [], salv: null, spots: [], hit: 0,
@@ -159,6 +159,7 @@ export function migrate(S) {
   S.spare ??= []; S.keep ??= 0; S.up.tank ??= 0; S.up.ramme ??= 0; S.globs ??= []; S.slime ??= 0; upgradeOld(S);
   S.story ??= oldStory(); S.tut ??= { off: 1 }; S.stats.houses ??= 0; S.before.houses ??= S.stats.houses;
   S.money ??= 0; S.aboard ??= 0; if (!S.town) { S.town = newTown(); const at = S.spots; useMap(S); S.spots = at.filter(s => !inSolid(s.x, s.y, 14)); if (inSolid(S.boat.x, S.boat.y)) Object.assign(S.boat, { x: HARBOR.x, y: HARBOR.y - 30, vx: 0, vy: 0 }); S.salv = null; } // bis Alpha 3 stand dort noch kein Kaufhaus
+  S.time ??= (S.day - 1) * CYCLE + S.t; // vor Alpha 5.5 lief keine Uhr mit, deshalb geschätzt aus den gespielten Tagen
   S.stats.sharks ??= 0; S.stats.deep ??= 0; if (!S.wide && reached(S, 'glocke')) { S.salv = null; grow(S); } // bis Alpha 4.0 endete die Karte am Stadtrand
   if (S.up.farbe && !S.lack) S.store.schrott += 8 * PAINT_COST.schrott; S.lack = 1; // in der ersten 5.0 kostete schon das Ansehen einer Farbe Schrott
   if (S.kraken && !S.kraken.hp) S.kraken = null;
@@ -358,6 +359,14 @@ export function manTower(S) {
 export function feedGen(S) {
   if (S.store.kanister < 1 || S.gen >= NIGHT) return false;
   S.store.kanister--; S.gen = Math.min(NIGHT, S.gen + genSec(S)); return true;
+}
+// Munition selbst herstellen: geht überall, aus einem Schrott wird mit einer besseren Munitionsfabrik mehr. land: aus dem Lager am Hafen
+export const SHOTS = [5, 7, 9, 12], AMMO_COST = 2;
+export const shotsPer = S => SHOTS[S.hafen.presse | 0];
+export const scrapFor = (S, land) => land ? S.store.schrott : [...(S.in ? [] : S.cargo), ...S.pack].filter(k => k === 'schrott').length;
+export function makeAmmo(S, land) {
+  if (scrapFor(S, land) < AMMO_COST) return 0; if (land) S.store.schrott -= AMMO_COST; else for (let i = 0; i < AMMO_COST; i++) { const l = !S.in && S.cargo.includes('schrott') ? S.cargo : S.pack; l.splice(l.lastIndexOf('schrott'), 1); }
+  S.ammo += shotsPer(S); return shotsPer(S);
 }
 // In der Schutzzone am Hafen bis zum Morgen warten
 export function sleep(S, ev) {

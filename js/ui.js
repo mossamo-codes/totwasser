@@ -88,7 +88,7 @@ function hint(S) {
     if (S.life < 35) return tr('Du bist schwer verletzt. Raus hier!');
     if (S.in.black > 0 && S.in.black > 37) return tr('Der Strom ist weg! Gleich springt das Notlicht wieder an. Bleib in Bewegung.');
     if (G.nearVault(S)) return tr('Eine Panzertür. Einer der Dicken auf dieser Etage trägt den Schlüssel.');
-    if (q.gate && P.boss && !q.boss) return S.in.z.some(z => G.isBoss(z.kind) && z.awake) ? ({ waechter: tr('Der Einsatzleiter! Sein Schild hält alles ab. Triff ihn von hinten oder wenn er rot aufleuchtet.'), rektor: tr('Der Rektor! Mit seiner Glocke ruft er Tote herbei. Weich aus, wenn er rot aufleuchtet.'), panzer: tr('Die Riesenkrabbe! Leuchtet sie rot auf, lauf zur Seite. Sie stürmt nur geradeaus.') }[P.boss.kind] ?? tr('Das Knäuel! Leuchtet es rot auf, lauf zur Seite. Es wälzt sich nur geradeaus.')) : tr('Hinter dem Durchgang bewacht etwas Großes die blaue Beute.');
+    if (q.gate && P.boss && !q.boss) return S.in.z.some(z => G.isBoss(z.kind) && z.awake) ? ({ banshee: tr('Die Banshee! Wächst der rote Ring, lauf hinaus oder hinter ein Möbel. Nach dem Schrei ist sie erschöpft: Schlag zu.'), irrlicht: tr('Das Irrlicht! Drei Lichter, nur eins brennt ruhig und warm. Halte deine Lampe darauf, dann zeigt er sich.'), waechter: tr('Der Einsatzleiter! Sein Schild hält alles ab. Triff ihn von hinten oder wenn er rot aufleuchtet.'), rektor: tr('Der Rektor! Mit seiner Glocke ruft er Tote herbei. Weich aus, wenn er rot aufleuchtet.'), panzer: tr('Die Riesenkrabbe! Leuchtet sie rot auf, lauf zur Seite. Sie stürmt nur geradeaus.') }[S.in.z.find(z => G.isBoss(z.kind) && z.awake).kind] ?? tr('Das Knäuel! Leuchtet es rot auf, lauf zur Seite. Es wälzt sich nur geradeaus.')) : tr('Hinter dem Durchgang bewacht etwas Großes die blaue Beute.');
     if (q.fin && P.up) return P.kind === 'aquarium' ? tr('Etage geschafft. Die Treppe führt nach unten.') : tr('Etage geschafft. Die Treppe führt nach oben.');
     const [gx, gy] = P.end?.gate[0] ?? [-9, -9];
     if (!q.gate && !G.threat(S, 130) && Math.hypot(gx * 36 + 18 - S.in.x, gy * 36 + 18 - S.in.y) < 85) return tr`Zugewachsen. Dahinter liegt der Endraum. Der Pilz stirbt, wenn hier alles gesäubert ist: noch ${n - G.bossOn(S) === 1 ? tr('ein Zombie') : n - G.bossOn(S) + tr(' Zombies')}.`;
@@ -223,7 +223,7 @@ export function show(name) {
 }
 
 const hits = (S, k, t) => Math.round(G.ARMS[k].dmg * G.TIERS[t].dmg * (G.ARMS[k]?.gun ? G.PUNCH[S.hafen.presse] : 1));
-const KNACK = { hammer: () => tr(', betäubt'), doppelaxt: () => tr(', trifft mehrere'), schlaeger: () => tr(', stößt zurück'), haken: () => tr(', zieht heran'), gewehr: () => tr(', Dauerfeuer'), flinte: () => tr(', trifft alle vor dir'), handharpune: () => tr(', leise, nagelt fest'), signal: () => tr(', blendet alle') };
+const KNACK = { hammer: () => tr(', betäubt'), doppelaxt: () => tr(', trifft mehrere'), schlaeger: () => tr(', stößt zurück'), haken: () => tr(', zieht heran'), gewehr: () => tr(', Dauerfeuer'), flinte: () => tr(', trifft alle vor dir'), handharpune: () => tr(', leise, nagelt fest'), signal: () => tr(', blendet alle'), magnum: () => tr(', durchschlägt alle'), minigun: () => tr(', Dauerfeuer, bremst dich'), flammen: () => tr(', setzt in Brand') };
 const harm = (S, k, t) => { const w = G.ARMS[k]; return tr`Schaden ${hits(S, k, t)}` + (w.gun ? tr`, Magazin ${G.clipMax(S, k)}` + (G.uses(k) > 1 ? tr`, ${G.uses(k)} Munition je Schuss` : '') : tr`, Ausdauer ${Math.round(G.tire(S, w))}`) + (KNACK[k]?.() ?? ''); };
 // Waffen am Mann, vier Plätze. do: was die Taste daneben macht, leer heißt keine Taste
 function armory(S, act, text, forge) {
@@ -234,7 +234,7 @@ function armory(S, act, text, forge) {
 // Aufwerten: eine Farbe besser, das macht die Rüstkammer
 function polish(S, k) {
   const { cost, why } = G.betterOffer(S, k), t = G.tierOf(S, k); if (!cost) return '';
-  return `<button class="zerlegen" data-do="better" data-k="${k}" ${why !== '' || !G.canPay(S, cost) ? 'disabled' : ''}>${tr('Aufwerten auf')} <em class="t${t + 1}">${tr(G.TIERS[t + 1].name)}</em>${why !== '' ? `<small>${S.hafen.ruest ? tr('Braucht Rüstkammer Stufe ') + (t + 1) : tr('Braucht eine Rüstkammer')}</small>` : costHtml(S, cost)}</button>`;
+  return `<button class="zerlegen" data-do="better" data-k="${k}" ${why !== '' || !G.canPay(S, cost) ? 'disabled' : ''}>${tr('Aufwerten auf')} <em class="t${t + 1}">${tr(G.TIERS[t + 1].name)}</em>${why !== '' ? `<small>${S.hafen.ruest ? tr('Braucht Rüstkammer Stufe ') + why : tr('Braucht eine Rüstkammer')}</small>` : costHtml(S, cost)}</button>`;
 }
 // Deine Figur mit allem, was sie trägt. Links und rechts die Plätze, bei der Rüstung öffnet ein Tipp die Auswahl
 const WEAR = { helm: 'Kopf', weste: 'Körper', handschuhe: 'Hände', schuhe: 'Füße' }, BAGS = ['Beutel', 'Rucksack', 'Tourenrucksack', 'Lastenrucksack'];
@@ -300,6 +300,12 @@ function paints(S) {
     ? `<p aria-live="polite">${tr`Vorschau: ${tr(G.PAINTS[on].name)}`}${pay ? '' : `<small>${tr('Dafür fehlt dir Schrott.')}</small>`}</p><footer><button class="main" data-do="paint" data-k="${on}" ${pay ? '' : 'disabled'}>${tr('Übernehmen')} ${costHtml(S, G.PAINT_COST)}</button><button data-do="tint" data-k="">${tr('Verwerfen')}</button></footer>`
     : `<p>${tr('Tippe auf eine Farbe, dann siehst du sie oben am Boot. Bezahlt wird erst, wenn du sie übernimmst.')}</p>`);
 }
+// Munition selbst herstellen, am Hafen aus dem Lager, unterwegs aus Rucksack und Schiff
+function bullets(S, land) {
+  const n = G.scrapFor(S, land); return `<button class="patrone" data-do="patrone" ${land ? 'data-land="1"' : ''} ${n >= G.AMMO_COST ? '' : 'disabled'}>${icon('munition')}<span><b>${tr('Munition herstellen')}</b><small>${tr`${G.shotsPer(S)} Schuss aus ${G.AMMO_COST} Schrott, du hast ${n}`}${S.hafen.presse < 3 ? '. ' + tr('Eine bessere Munitionsfabrik macht mehr daraus') : ''}</small></span><em>${icon('schrott')}−${G.AMMO_COST}</em></button>`;
+}
+// Spielzeit in Tagen, Stunden und Minuten
+export function played(S) { const m = Math.floor((S.time || 0) / 60), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24; return (d === 1 ? tr('1 Tag') : tr`${d} Tage`) + `, ${h} ${tr('Std.')}, ${m % 60} ${tr('Min.')}`; }
 const extras = S => '<div class="kit">' + [['munition', S.ammo + tr(' Schuss')], ['verband', tr`${S.kits} von ${G.KITS} Erste-Hilfe-Pakete`], ['tasche', S.bags ? tr`${S.bags} von 3, +${S.bags * 2} Plätze im Rucksack` : tr('keine Tasche')], ['muenzen', tr`${S.money} Münzen`]].map(([k, t]) => `<span>${icon(k)}${t}</span>`).join('') + '</div>';
 export const gain = c => Object.entries(c).map(([k, n]) => `<span class="cost">+${n}${icon(k)}<span class="sr"> ${tr(G.ITEMS[k])}</span></span>`).join('');
 function locker(S) {
@@ -377,7 +383,7 @@ export function dock(S, msg = '', added = null) {
   }).join('').replace('</button>', '</button>' + (tab === 'boot' ? mounts(S) : '')) + (tab === 'hafen' ? platform(S) + crew(S) : '');
   if (tab === 'hafen') { $('ups').innerHTML = gunTower(S) + $('ups').innerHTML; for (const cv of $('ups').querySelectorAll('canvas.haus')) shotOf(cv, cv.dataset.b, +cv.dataset.l); }
   $('kit').hidden = tab !== 'mann';
-  $('kit').innerHTML = tab === 'mann' ? master(S) + wear(S) + suits(S) + armory(S, 'stash', tr('Ablegen'), true) + locker(S) + extras(S) : ''; dress($('kit'), S);
+  $('kit').innerHTML = tab === 'mann' ? master(S) + wear(S) + suits(S) + armory(S, 'stash', tr('Ablegen'), true) + locker(S) + bullets(S, true) + extras(S) : ''; dress($('kit'), S);
   const row = (act, title, val, cost, ok) => `<button class="mini" data-do="${act}" ${ok ? '' : 'disabled'}><b>${title}</b><small>${val}</small><span>${costHtml(S, cost)}</span></button>`;
   $('care').innerHTML =
     row('repair', tr('Reparieren'), S.hafen.kran ? tr`Rumpf ${Math.ceil(S.boat.hp)}/${G.maxHull(S)}` : tr`Rumpf ${Math.ceil(S.boat.hp)}/${G.maxHull(S)}. Braucht einen Kran`, { holz: 1 }, S.hafen.kran && S.store.holz && S.boat.hp < G.maxHull(S)) +
@@ -447,7 +453,7 @@ export function bag(S, fresh, msg = '') {
       `<div>${icon(k)}<span>${tr(G.ITEMS[k])}</span><b>${n}</b>${locked ? '' : `<button ${n ? '' : 'disabled'} data-do="toss" data-from="${from}" data-k="${k}" aria-label="${tr`Ein Teil ${tr(G.ITEMS[k])} wegwerfen`}">${tr('Wegwerfen')}</button>`}</div>`).join('') || `<p>${tr('Leer')}</p>`) + '</div>';
   };
   $('bagwear').innerHTML = wear(S); dress($('bagwear'), S);
-  $('bags').innerHTML = (msg ? `<p class="why" role="status">${msg}</p>` : '') + spares(S) + `<small>${tr`Bis zu ${G.STACK} gleiche Teile teilen sich einen Platz.`}</small>` + part('pack', tr('Rucksack'), S.pack, G.packUsed(S), G.maxPack(S), S.in ? '' : tr('Wandert von allein aufs Schiff, sobald dort Platz ist.')) + part('cargo', tr('Schiff'), S.cargo, G.cargoUsed(S), G.maxCargo(S), S.in ? tr('Liegt draußen vor der Tür.') : '');
+  $('bags').innerHTML = (msg ? `<p class="why" role="status">${msg}</p>` : '') + bullets(S, false) + spares(S) + `<small>${tr`Bis zu ${G.STACK} gleiche Teile teilen sich einen Platz.`}</small>` + part('pack', tr('Rucksack'), S.pack, G.packUsed(S), G.maxPack(S), S.in ? '' : tr('Wandert von allein aufs Schiff, sobald dort Platz ist.')) + part('cargo', tr('Schiff'), S.cargo, G.cargoUsed(S), G.maxCargo(S), S.in ? tr('Liegt draußen vor der Tür.') : '');
   $('bagkit').innerHTML = armory(S, 'laydown', tr('Ablegen')) + `<small>${G.carry(S) ? tr('Abgelegte Waffen kommen in den Rucksack.') : tr('Der Rucksack ist voll. Was du jetzt ablegst, wird rausgeworfen.')}</small>` + extras(S);
 }
 
@@ -470,7 +476,7 @@ export function slots(list, saving, S) {
   $('slotlist').replaceChildren(...list.map((q, i) => {
     const b = document.createElement('button'), t = document.createElement('b'), d = document.createElement('small');
     b.dataset.do = saving ? 'saveto' : 'loadfrom'; b.dataset.k = i + 1; b.disabled = !saving && !q; b.className = 'slot';
-    t.textContent = q ? brief(q.S) : tr('Leerer Platz'); d.textContent = q ? tr('Gespeichert am ') + when(q.at) : tr`Platz ${i + 1}`;
+    t.textContent = q ? brief(q.S) : tr('Leerer Platz'); d.textContent = q ? tr('Gespeichert am ') + when(q.at) + ' · ' + played(q.S.time === undefined ? G.migrate(q.S) : q.S) : tr`Platz ${i + 1}`;
     b.append(t, d); return b;
   }));
 }
@@ -513,7 +519,8 @@ export function muted(m) {
   const b = document.querySelector('[data-do=mute]');
   b.setAttribute('aria-pressed', m); b.textContent = m ? tr('Ton einschalten') : tr('Ton ausschalten'); $('options').classList.toggle('muted', m);
 }
-export function options(opt, S, wait = false) {
+export function options(opt, S, wait = false, again = false) {
+  $('tippsan').textContent = again ? tr('Erklärungen kommen wieder') : tr('Erklärungen noch einmal zeigen'); $('tippsan').disabled = again;
   const lv = G.mapless(S) || G.LEVELS[opt.level].over ? opt.level : S.level; $('kartean').disabled = G.mapless(S);
   $('kartean').setAttribute('aria-pressed', !!opt.karte); $('kartean').textContent = G.mapless(S) ? tr('Keine Karte im Hardcore') : opt.karte ? tr('Kleine Karte: an') : tr('Kleine Karte: aus');
   $('flott').setAttribute('aria-pressed', !!opt.flott); $('flott').textContent = opt.flott ? tr('Bild: flüssig') : tr('Bild: sparsam'); $('flottinfo').textContent = opt.flott ? tr('60 Bilder je Sekunde, braucht mehr Akku.') : tr('30 Bilder je Sekunde, das Handy bleibt kühler.');

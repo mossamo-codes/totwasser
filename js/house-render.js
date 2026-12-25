@@ -8,6 +8,7 @@ import { fitting, decor, lights, gate } from './mall-render.js';
 import { isleFitting, village, cliff } from './isle-render.js';
 import { locked } from './quests.js';
 import { dungeonFitting, tanks, tankLight, vaultDoor, signs } from './dungeon-render.js';
+import { screamRing, ghostLight } from './geister-bild.js';
 import { person, man, zombie, eyes, corpse, glob } from './figures.js';
 const TINT = ['255,200,90', '110,215,90', '80,165,255', '185,110,255', '255,150,50', '170,240,255']; // Schein der Farbstufen
 import { growth, wallGrowth, curtain, spores } from './fungus.js';
@@ -182,15 +183,18 @@ export function drawHouse(R, S, dt) {
   } g.globalAlpha = 1;
   for (const q of m.z) {
     const boss = isBoss(q.kind), size = boss ? 50 : q.kind === 'jaeger' ? 40 : (q.kind === 'brocken' ? 34 : 23) * (q.mut ? 1.2 : 1);
-    if (q.wind > 0 && q.move === 'dash') { // Bahn, auf der sich das Knäuel gleich wälzt
+    if (q.wind > 0 && q.move === 'scream') screamRing(g, P, q, time);
+    else if (q.wind > 0 && q.move === 'dash') { // Bahn, auf der sich das Knäuel gleich wälzt
       const v = boss ? 1 : q.kind === 'brocken' ? 0.72 : 0.5, L = q.kind === 'laeufer' ? 165 : 220, l = Math.min(L, sight(P, q.x, q.y, q.a, L)); g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.globalAlpha = 0.28 + Math.sin(time * 22) * 0.12; g.fillStyle = '#e0452c'; g.fillRect(0, -34 * v, l, 68 * v); for (let k = 30; k < l; k += 34 * v) poly(g, [[k, -26 * v], [k + 22 * v, 0], [k, 26 * v], [k + 8 * v, 0]]), g.fill(); g.restore(); g.globalAlpha = 1;
-    } else if (q.wind > 0 && q.move !== 'spit') { g.globalAlpha = 0.5; g.fillStyle = q.move === 'fan' ? '#9db83a' : '#c9402a'; blob(g, q.x, q.y, size, size, 14, () => 0, 0); g.fill(); g.globalAlpha = 1; }
+    } else if (q.wind > 0 && q.move === 'hex') { g.globalAlpha = 0.5; g.fillStyle = '#6fd0d8'; blob(g, q.x, q.y, 46, 46, 14, () => 0, 0); g.fill(); g.globalAlpha = 1; }
+    else if (q.wind > 0 && q.move !== 'spit') { g.globalAlpha = 0.5; g.fillStyle = q.move === 'fan' ? '#9db83a' : '#c9402a'; blob(g, q.x, q.y, size, size, 14, () => 0, 0); g.fill(); g.globalAlpha = 1; }
     zombie(g, q, q.awake ? time * (q.stun > 0 ? 0.2 : 1.1) : time * 0.3);
     if (q.flash > 0) R.glow(q.x, q.y, size * 1.3, '255,190,150', q.flash * 4);
+    if (q.burn > 0) { R.glow(q.x, q.y, size * 1.7, '255,140,50', 0.45 + Math.sin(time * 19 + q.x) * 0.12); if (Math.random() < 0.6) R.burst(q.x + (Math.random() - 0.5) * size, q.y + (Math.random() - 0.5) * size, 1, ['#ffb347', '#ff6a2a', '#ffe9a8'], 34, 5, 0.6); }
     if (q.pin > 0) { g.save(); g.translate(q.x, q.y); g.rotate(q.a + 2.6); g.lineCap = 'round'; for (const [c, l] of [['#15191b', 4], ['#d5ddd2', 2]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(-4, 0); g.lineTo(24, 0); g.stroke(); } g.restore(); }
     if (q.turning > 0) { R.glow(q.x, q.y, 40 + (1.3 - q.turning) * 50, '255,130,50', 0.35 + Math.sin(time * 30) * 0.15); if (Math.random() < 0.5) R.burst(q.x, q.y, 1, ['#ff9440', '#7a2a22', '#e2b172'], 90, 4, 0.6); }
     if (q.key) { const y = q.y - size - 20 + Math.sin(time * 3) * 2; R.glow(q.x, y, 30, '255,214,110', 0.7); g.save(); g.translate(q.x, y); g.rotate(-0.6); g.strokeStyle = '#3a2a0c'; g.lineWidth = 5.4; for (const l of [5.4, 2.8]) { g.lineWidth = l; g.strokeStyle = l > 4 ? '#3a2a0c' : '#ffd25e'; g.beginPath(); g.arc(-6, 0, 4, 0, TAU); g.moveTo(-2, 0); g.lineTo(10, 0); g.lineTo(10, 4); g.moveTo(6, 0); g.lineTo(6, 3.4); g.stroke(); } g.restore(); }
-    if (q.hp < (q.max ?? 60)) { const w = boss ? 62 : 28, y = q.y - size - 8; g.fillStyle = 'rgba(8,14,16,.9)'; g.fillRect(q.x - w / 2 - 1, y - 1, w + 2, boss ? 8 : 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - w / 2, y, w * Math.max(0, q.hp) / (q.max ?? 60), boss ? 6 : 4); }
+    if (q.hp < (q.max ?? 60) && !q.hidden && !(q.fade > 0)) { const w = boss ? 62 : 28, y = q.y - size - 8; g.fillStyle = 'rgba(8,14,16,.9)'; g.fillRect(q.x - w / 2 - 1, y - 1, w + 2, boss ? 8 : 6); g.fillStyle = '#c95a3c'; g.fillRect(q.x - w / 2, y, w * Math.max(0, q.hp) / (q.max ?? 60), boss ? 6 : 4); }
   }
   const talk = P.safe || m.folk?.length ? near(S) : null;
   for (const q of [...(P.safe ? residents(S, P) : []), ...(m.folk ?? [])]) { const d = Math.hypot(m.x - q.x, m.y - q.y); person(g, q === talk ? { ...q, a: Math.atan2(m.y - q.y, m.x - q.x), k: q.k ?? q.pro } : q.pro ? { ...q, k: q.pro } : q, time); if (!P.safe && !q.with && d > 60) R.glow(q.x, q.y, 60, '160,235,200', 0.3 + Math.sin(time * 3) * 0.1); }
@@ -231,9 +235,10 @@ export function drawHouse(R, S, dt) {
   const q = g.createRadialGradient(m.x, m.y, 4, m.x, m.y, range); q.addColorStop(0, 'rgba(255,232,170,.26)'); q.addColorStop(1, 'rgba(255,220,150,0)');
   g.globalCompositeOperation = 'lighter'; g.fillStyle = q; poly(g, cone); g.fill(); g.globalCompositeOperation = 'source-over';
   R.glow(P.exit[0], P.exit[1], 80, dn < 0.5 ? '190,220,190' : '110,150,170', 0.35);
-  for (const e of m.z) { const c = isNight(S) ? '255,120,70' : '205,228,100'; for (const [x, y, q] of eyes(e, time * (e.awake ? 1.1 : 0.3))) { g.globalAlpha = e.awake ? 0.95 : 0.35; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); if (e.awake) R.glow(x, y, q * 4, c, isBoss(e.kind) ? 0.2 : 0.35); } g.globalAlpha = 1; }
+  for (const e of m.z) { const c = e.kind === 'banshee' ? '190,255,255' : isNight(S) ? '255,120,70' : '205,228,100'; for (const [x, y, q] of eyes(e, time * (e.awake ? 1.1 : 0.3))) { g.globalAlpha = e.awake ? 0.95 : 0.35; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); if (e.awake) R.glow(x, y, q * 4, c, isBoss(e.kind) ? 0.2 : 0.35); } g.globalAlpha = 1; }
   for (const q of m.z) if (q.mut) R.glow(q.x, q.y, 46, q.kind === 'spucker' ? '190,220,80' : '255,130,60', 0.2 + Math.sin(time * 4 + q.x) * 0.06); if (hunter) R.glow(hunter.x, hunter.y, 80, hunter.hears ? '255,120,70' : '220,190,140', hunter.hears ? 0.5 : 0.28);
-  for (const q of m.spit ?? []) R.glow(q.x, q.y, 34, '190,220,80', 0.5);
+  for (const q of m.spit ?? []) R.glow(q.x, q.y, q.ghost ? 46 : 34, q.ghost ? '130,225,235' : '190,220,80', 0.55); for (const q of m.z) if (q.kind === 'banshee' || q.kind === 'irrlicht' && q.awake) ghostLight(R, q, time);
+  if (m.slow > 0) R.glow(m.x, m.y, 44, '140,215,225', 0.22 + Math.sin(time * 8) * 0.08);
   if (P.up) { const pulse = 0.4 + Math.sin(time * 3) * 0.12; R.glow(P.up.at[0], P.up.at[1], done.gate ? 105 : 70, done.gate ? '255,214,130' : '150,190,190', done.gate ? pulse + 0.15 : pulse); }
 
   if (!P.safe) spores(g, P, m, time, done.gate, lerp(0.75, 1, dn));

@@ -12,6 +12,7 @@ import * as Coach from './coach.js';
 import { talk, reply, wanted } from './talk.js';
 import { tr, lang, setLang, guess, missing } from './lang.js';
 import { NEWS, VERSION } from './news.js';
+import * as Tipps from './tipps.js';
 
 const { HARBOR } = W;
 const $ = id => document.getElementById(id), KEY = 'nachtflut-1';
@@ -38,7 +39,7 @@ function go(name) {
   if (name === 'dead') U.dead(S);
   if (name === 'title') U.title(S, saved, opt.level);
   if (name === 'pause') document.querySelector('#pause [data-do=slotsave]').hidden = secret(); // ein Leben, also keine Kopien davon
-  if (name === 'pause') $('questp').textContent = U.nextGoal(S);
+  if (name === 'pause') { $('questp').textContent = U.nextGoal(S); $('zeitp').textContent = tr`Gespielt: ${U.played(S)}`; }
 }
 const resume = () => go(S.mode === 'play' ? '' : S.mode);
 // Menüs merken sich, woher man kam
@@ -102,7 +103,7 @@ function speak() { setLang(opt.lang ?? guess()); U.muted(!!store.get('-stumm'));
 function begin(data) {
   Object.assign(opt, store.get('-optionen')); speak(); for (const k of ['musik', 'klang']) A.volume(k, opt[k]);
   setMute(!!store.get('-stumm'));
-  $('alpha').textContent = VERSION.name; const seen = store.get('-version'), known = ['', '-optionen', '-intro', '-platz1', '-platz2', '-platz3'].some(k => store.get(k));
+  Object.assign(Tipps.seen, store.get('-tipps')); $('alpha').textContent = VERSION.name; const seen = store.get('-version'), known = ['', '-optionen', '-intro', '-platz1', '-platz2', '-platz3'].some(k => store.get(k));
   since = seen ?? (known ? 2 : VERSION.n); if (!known) store.set('-version', VERSION.n); // bis Alpha 2 wurde das noch nicht gemerkt
   const old = data?.S || store.get(''); check = data?.check || store.get('-morgen');
   saved = valid(old);
@@ -117,6 +118,9 @@ function begin(data) {
 /* ---------- Tasten im Menü ---------- */
 const clothes = () => screen === 'dock' ? U.dock(S) : U.bag(S);
 const DO = {
+  tippok: () => { go(''); mute_(200); if (S.salv) S.salv.wait = 0.7; A.play('tap'); },
+  tippsan: () => { Tipps.forget(); store.set('-tipps', {}); A.play('good'); U.options(opt, S, false, true); },
+  patrone: b => { const land = !!b.dataset.land, n = G.makeAmmo(S, land); if (!n) return; A.play('loaded'); if (land) U.dock(S); else U.bag(S); save(); },
   cont: () => { trail.length = 0; resume(); },
   resume: back, back, pause,
   help: () => open('help'),
@@ -131,7 +135,7 @@ const DO = {
   updatenow: b => { b.disabled = true; b.textContent = tr('Lädt …'); reload(); },
   flott: () => { opt.flott = opt.flott ? 0 : 1; keep(); A.play('tap'); U.options(opt, S); },
   new: () => { const fresh = () => { const n = G.newGame(opt.level, window.dev?.map); if (window.dev?.plain) n.tut.off = 1; const go_ = () => start(n, copy(n)); if (watched) { watched = false; go_(); } else film(() => { watched = false; go_(); }); }; if (saved) confirm_(tr('Dein laufendes Spiel wird ersetzt. Gespeicherte Spielstände bleiben erhalten.'), tr('Neues Spiel'), fresh); else fresh(); },
-  retry: () => { const tut = S.tut, robbed = S.robbed; S = copy(check); S.tut = tut; if (robbed) { G.plunder(S); S.robbed = null; check = copy(S); } /* auch wer am Morgen neu anfängt, hat den Überfall verloren */ G.useMap(S); R.scene(); R.fall = null; go(''); save(); U.quiet(); hello(); },
+  retry: () => { const tut = S.tut, robbed = S.robbed, time = S.time; S = copy(check); S.tut = tut; S.time = time; if (robbed) { G.plunder(S); S.robbed = null; check = copy(S); } /* auch wer am Morgen neu anfängt, hat den Überfall verloren */ G.useMap(S); R.scene(); R.fall = null; go(''); save(); U.quiet(); hello(); },
   wake: () => { trail.length = 0; G.wakeUp(S); R.scene(); R.fall = null; R.inCam = null; R.cam.x = S.boat.x; R.cam.y = S.boat.y; go(''); save(); U.quiet(); U.alarm(tr('Du wachst am Hafen auf'), G.bags(S).length ? tr('Du bist noch schwach. Hol dir deinen Beutel zurück, der türkise Pfeil zeigt hin.') : tr('Du bist noch schwach, und dein Boot ist angeschlagen.'), 'beutel', 'day'); },
   next: () => { G.nextDay(S); go(''); checkpoint(); hello(); called_(); },
   tab: b => { U.setTab(b.dataset.k); U.dock(S); A.play('tap'); },
@@ -192,6 +196,11 @@ const DO = {
 function look() { go('loot'); mute_(350); U.loot(S); const t = Math.max(-1, ...S.look.items.filter(q => G.isGear(q.k)).map(q => q.tier | 0)); A.play(t > 1 ? 'blue' : t >= 0 ? 'build' : 'good'); }
 function looted() { save(); if (S.look.items.length) U.loot(S); else shut(); }
 function shut() { G.closeLook(S, ev); go(''); mute_(200); save(); }
+// Kommt etwas zum ersten Mal vor, hält das Spiel kurz an und erklärt es. Gemerkt wird das für das Gerät
+function hintAt() {
+  const q = !window.dev?.plain && Tipps.due(S, !$('alarm').hidden); if (!q) return;
+  store.set('-tipps', Tipps.seen); if (q.now) U.quiet(); go('tipp'); mute_(450); A.play('loot'); $('tippi').innerHTML = `<use href="#i-${q.icon}"/>`; $('tippt').textContent = tr(q.title); $('tippp').textContent = tr(q.text);
+}
 // Gespräch im Kaufhaus: hält das Spiel an
 let with_ = null;
 function chat(who, n) { with_ = { who, n }; go('reden'); U.talk(talk(S, who, n)); mute_(350); A.play('tap'); }
@@ -303,7 +312,7 @@ addEventListener('keydown', e => {
   if (Coach.active()) { if (!e.repeat && ['Enter', 'Space', 'KeyE', 'Escape'].includes(e.code)) { e.preventDefault(); learned(Coach.done(S)); } else if (e.code === 'Tab') e.preventDefault(); return; }
   if (CODES[e.code]) { keys[CODES[e.code]] = 1; if (!screen) e.preventDefault(); }
   if (screen === 'intro') { if (!e.repeat && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); A.start(); if (e.code === 'Escape') Film.stop(); else Film.next(); } return; }
-  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (screen === 'loot') shut(); else if (screen === 'reden') DO.back0(); else if (screen === 'laden') DO.ladenzu(); else if (screen === 'umfrage') DO.umfragezu(); else if (['pause', 'ziele', 'update', 'help', 'options', 'bag', 'karte', 'slots', 'confirm'].includes(screen)) back(); return; }
+  if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (screen === '' || screen === 'dock') pause(); else if (screen === 'loot') shut(); else if (screen === 'tipp') DO.tippok(); else if (screen === 'reden') DO.back0(); else if (screen === 'laden') DO.ladenzu(); else if (screen === 'umfrage') DO.umfragezu(); else if (['pause', 'ziele', 'update', 'help', 'options', 'bag', 'karte', 'slots', 'confirm'].includes(screen)) back(); return; }
   if (!e.repeat && (e.code === 'KeyI' || e.code === 'Tab') && (screen === '' || screen === 'bag')) { e.preventDefault(); if (screen) back(); else DO.bag(); return; }
   if (!e.repeat && e.code === 'KeyM' && (screen === '' || screen === 'karte')) { e.preventDefault(); if (screen) back(); else DO.karte(); return; }
   if (e.repeat || screen) return;
@@ -354,6 +363,13 @@ function effects() {
     if (e.k === 'door' || e.k === 'stairs') { R.sure = null; R.scene(); R.inCam = null; }
     if (e.k === 'whack') { R.burst(e.x, e.y, 9, ['#7a2a22', '#a9b886', '#5c7154'], 110, 4, 0.5); R.shake = 0.35; }
     if (e.k === 'gun') { R.shake = 0.3; R.bolts.push({ ...e, t: 0, c: '#ffe9a8' }); R.burst(e.x, e.y, 4, ['#ffd58a', '#fff3cf'], 90, 3, 0.18); }
+    if (e.k === 'magnum') { R.shake = 0.8; R.bolts.push({ ...e, x2: e.x + Math.cos(e.a) * e.r, y2: e.y + Math.sin(e.a) * e.r, t: 0, c: '#ffcf8a', w: 7 }); R.burst(e.x, e.y, 14, ['#ffd58a', '#fff3cf', '#ff9440'], 150, 5, 0.3); }
+    if (e.k === 'flame') for (let q = 0; q < 9 && R.parts.length < 250; q++) { const a = e.a + (Math.random() - 0.5) * 0.7, v = 190 + Math.random() * 190; R.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6 + Math.random() * 8, a, t: 0, l: 0.35 + Math.random() * 0.25, c: ['#ffe9a8', '#ffb347', '#ff6a2a', '#c93a1a'][q % 4] }); }
+    if (e.k === 'shriek') { R.shake = 1; for (const q of [80, 130, 185]) R.ring(e.x, e.y, q, '#c9f4f4', 0.7); }
+    if (e.k === 'hex') R.burst(e.x, e.y, 16, ['#a5ecec', '#f4ffff', '#5fb0ba'], 110, 4, 0.7);
+    if (e.k === 'vanish' || e.k === 'appear') { R.burst(e.x, e.y, 20, e.kind === 'banshee' ? ['#c9e4e0', '#8fb5b5', '#f4ffff'] : ['#ffe9a8', '#5a6a58', '#2c4438'], 80, 6, 0.8); R.ring(e.x, e.y, 60, e.kind === 'banshee' ? '#c9f4f4' : '#ffe0a0', 0.6); }
+    if (e.k === 'pop') { R.burst(e.x, e.y, 12, ['#c4ecff', '#f4ffff', '#6fb0d0'], 100, 3, 0.4); if (e.cold) R.say(e.x, e.y - 20, tr('Falsches Licht!'), '#c4ecff'); }
+    if (e.k === 'found') { R.ring(e.x, e.y, 70, '#ffe0a0', 0.6); R.say(e.x, e.y - 46, tr('Da ist er!'), '#ffe9a8'); }
     if (e.k === 'blast') { R.shake = 0.7; for (let q = -3; q < 4; q++) { const a = Math.atan2(e.y2 - e.y, e.x2 - e.x) + q * 0.17, l = 90 + Math.random() * 45; R.bolts.push({ x: e.x, y: e.y, x2: e.x + Math.cos(a) * l, y2: e.y + Math.sin(a) * l, t: 0, c: '#ffe0a0', w: 3 }); } R.burst(e.x, e.y, 14, ['#ffd58a', '#fff3cf', '#8d8a78'], 150, 5, 0.35); }
     if (e.k === 'flare') { R.shake = 0.3; R.flare = { x: e.x2, y: e.y2, t: 0 }; R.bolts.push({ ...e, t: 0, c: '#ff6a4a', w: 6 }); R.burst(e.x2, e.y2, 30, ['#ff6a4a', '#ffd58a', '#fff3cf'], 170, 5, 1.2); }
     if (e.k === 'mutate') { R.shake = Math.max(R.shake, 0.25); R.burst(e.x, e.y, 10, ['#ff9440', '#7a2a22', '#e2b172'], 90, 4, 0.7); if (!S.seen?.mut) { (S.seen ??= {}).mut = 1; U.alarm(tr('Es wird dunkel'), tr('Der Pilz in ihnen erwacht. Sie verwandeln sich!'), 'mond', 'nox'); } }
@@ -390,9 +406,10 @@ function effects() {
     if (e.k === 'trap') { A.play(e.kind); R.shake = e.kind === 'glas' ? 1.3 : 0.7; if (e.kind === 'glas') { R.burst(e.x, e.y, 90, ['#bfeaf0', '#7fc9d8', '#e9fbff', '#3f8a9a'], 220, 6, 1.2); R.ring(e.x, e.y, 150, '#9fe8ff'); }
       U.alarm(...{ sirene: [tr('Alarm!'), tr('Die Sirene heult durchs ganze Haus. Sie kommen!')], glocke: [tr('Die Schulglocke läutet!'), tr('Jetzt kommen sie aus allen Türen.')], strom: [tr('Stromausfall!'), tr('Im Dunkeln bewegt sich etwas. Halte dich an deine Lampe.')], glas: [tr('Das Glas bricht!'), tr('Ein Becken ist geplatzt. Was darin lebte, ist jetzt hier draußen.')] }[e.kind], 'ohr', 'nox'); }
     if (e.k === 'bell') { R.shake = 0.5; R.ring(e.x, e.y, 120, '#ffe9a8'); R.say(e.x, e.y - 40, tr('Er läutet die Glocke!'), '#ffb489'); }
-    if (e.k === 'tear' && e.kind && e.kind !== 'knaeuel') { R.shake = 0.6; R.say(e.x, e.y - 40, tr('Verstärkung!'), '#ffb489'); }
+    if (e.k === 'tear' && ['banshee', 'irrlicht'].includes(e.kind)) { R.shake = 0.6; R.say(e.x, e.y - 40, e.kind === 'banshee' ? tr('Sie ruft einen Toten!') : tr('Die Lichter mischen sich!'), '#ffb489'); }
+    else if (e.k === 'tear' && e.kind && e.kind !== 'knaeuel') { R.shake = 0.6; R.say(e.x, e.y - 40, tr('Verstärkung!'), '#ffb489'); }
     else if (e.k === 'tear') { R.shake = 0.8; R.burst(e.x, e.y, 34, ['#7a2a22', '#a8432c', '#8b9c70'], 170, 6, 0.9); R.say(e.x, e.y - 24, tr('Einer reißt sich los!'), '#ffb489'); }
-    if (e.k === 'bossdead') { R.shake = 1.3; R.burst(e.x, e.y, 70, ['#7a2a22', '#a8432c', '#8b9c70', '#3f4a45', '#8fd0ff'], 200, 8, 1.4); R.ring(e.x, e.y, 130, '#8fd0ff'); U.alarm({ waechter: tr('Einsatzleiter besiegt!'), rektor: tr('Rektor besiegt!'), panzer: tr('Riesenkrabbe besiegt!') }[e.kind] ?? tr('Knäuel besiegt!'), tr('Die Truhe mit der seltenen Beute ist frei.'), 'truhe', 'blue'); }
+    if (e.k === 'bossdead') { R.shake = 1.3; R.burst(e.x, e.y, 70, ['#7a2a22', '#a8432c', '#8b9c70', '#3f4a45', '#8fd0ff'], 200, 8, 1.4); R.ring(e.x, e.y, 130, '#8fd0ff'); U.alarm({ waechter: tr('Einsatzleiter besiegt!'), rektor: tr('Rektor besiegt!'), panzer: tr('Riesenkrabbe besiegt!'), banshee: tr('Banshee besiegt!'), irrlicht: tr('Irrlicht besiegt!') }[e.kind] ?? tr('Knäuel besiegt!'), tr('Die Truhe mit der seltenen Beute ist frei.'), 'truhe', 'blue'); }
     if (e.k === 'slain' && !G.isBoss(e.kind) && e.kind !== undefined) R.mark({ x: e.x, y: e.y, kind: e.kind, v: Math.floor(Math.random() * 6), a: Math.random() * 6.3 });
     if (e.k === 'slain') R.burst(e.x, e.y, 20, ['#7a2a22', '#8b9c70', '#3f4a45'], 120, 6, 0.8);
     if (e.k === 'bite') { R.shake = 0.8; R.burst(e.x, e.y, 10, ['#c9402a', '#7a2a22'], 100, 4, 0.5); }
@@ -496,11 +513,13 @@ function cries(dt) {
 }
 const mood = () => S.in && !G.safe(S) && screen !== 'title' ? G.eerie(S) ? 'hausnacht' : 'haus' : G.eerie(S) ? 'nacht' : 'tag', wet = () => G.rainAt(S, G.dark(S.t)) * (S.in ? 0.55 : 1);
 // Handys sollen kühl bleiben: 30 Bilder je Sekunde, auf Wunsch 60, hinter offenen Fenstern noch weniger
+const IDLE = ['title', 'intro', 'pause', 'options', 'help', 'ziele', 'slots', 'news', 'update', 'confirm', 'umfrage'];
 let lastT = 0, mapT = 1;
 const pace = () => screen && !['intro', 'title'].includes(screen) && !Coach.active() ? 66 : R.fine || screen === 'intro' ? 16.6 : 33.3;
 function frame(now) {
   requestAnimationFrame(frame);
   if (now - lastT < pace() - 4) return;
+  if (S && !IDLE.includes(screen)) S.time += Math.min(1, (now - lastT) / 1000 || 0); // Spielzeit läuft in echter Zeit
   tick(Math.min(0.05, (now - lastT) / 1000 || 0)); lastT = now;
 }
 function tick(dt) {
@@ -515,7 +534,7 @@ function tick(dt) {
     if (S.salv) { const lock = S.salv.g === 'schloss'; if (lock && kx && !ky) { turn += kx * dt * 1.3; i = { x: 0, y: 0 }; } i = { x: i.x, y: i.y, hold: held.act || !!stick && !stick.live && stick.game === 'winde', turn: lock ? turn : 0, wait: !$('alarm').hidden }; } turn = 0;
     repeat();
     if (dt) { G.step(S, i, dt, ev); cries(dt); }
-    if (S.look && S.mode === 'play') look(); else if (G.called(S)) radio();
+    if (S.look && S.mode === 'play') look(); else if (G.called(S)) radio(); else if (S.mode === 'play') hintAt();
     if ((saveT += dt) > 4) { saveT = 0; save(); }
     A.engine(S.moor ? S.moor.k ? 0.15 : 0.5 : S.boat.fuel > 0 && !S.in ? Math.hypot(i.x, i.y) : 0, wet(), mood());
   } else A.engine(0, wet(), mood());
@@ -529,4 +548,4 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S, check, live: screen !== 'title' }));
 const boot = d => { begin(d && valid(d.S) ? d : null); requestAnimationFrame(frame); };
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (location.hostname === 'localhost') window.dev = { talk, chat, missing, setLang, H, W, get S() { return S; }, set S(v) { S = v; }, G, R, U, go, tick, ev };
+if (location.hostname === 'localhost' || window.probe) window.dev = { talk, chat, missing, setLang, H, W, get S() { return S; }, set S(v) { S = v; }, G, R, U, go, tick, ev };

@@ -4,6 +4,7 @@ import { TAU, lerp, canvas, blob, poly } from './paint.js';
 import { rng } from './world.js';
 import { piece } from './armor.js';
 import { BEASTS, beastEyes, beastCorpse } from './beasts.js';
+import { banshee, lurker, wisp } from './geister-bild.js';
 
 const Q = 5; // Bildpunkte je Einheit
 const cache = {};
@@ -78,10 +79,13 @@ export const weaponArt = (k, sharp, tier) => part(['w', k, sharp, tier | 0].join
   else if (k === 'signal') { form(wood, [[0, -2.2], [5, -2.2], [5, 2.4], [0, 2.8]]); form('#c9502f', [[4, -3.2], [18, -3.2], [18, 3.2], [4, 3.2]]); line(g, hue?.[0] ?? '#ffb27c', 1.3, [[5, -1.9], [17, -1.9]]); form(dark, [[16, -3.8], [18.6, -3.8], [18.6, 3.8], [16, 3.8]]); g.fillStyle = '#0c1012'; g.fillRect(18, -1.8, 1.4, 3.6); g.fillStyle = '#ffeeb0'; g.fillRect(9, 0.6, 3, 1.4); }
   else if (k === 'flinte') { form(wood, [[-10, -2.6], [1, -2.2], [1, 2.2], [-10, 3]]); form('#23292b', [[0, -2.8], [10, -2.8], [10, 2.8], [0, 2.8]]); for (const s of [-1.3, 1.3]) { form('#39433f', [[9, s - 1.3], [32, s - 1.2], [32, s + 1.2], [9, s + 1.3]]); line(g, hue?.[0] ?? '#9aa69e', 0.8, [[10, s - 0.5], [31, s - 0.5]]); g.fillStyle = '#0c1012'; g.fillRect(31, s - 0.7, 1.4, 1.4); } form(wood, [[13, -3.2], [22, -3], [22, 3], [13, 3.2]]); if (hue) line(g, hue[0], 1.6, [[10.4, -2.8], [10.4, 2.8]]); }
   else if (k === 'pistole') { form('#23292b', [[1, -2.3], [16, -2.3], [16, 1.9], [1, 1.9]]); line(g, hue?.[0] ?? '#7b8886', 1.1, [[2, -1.3], [15.4, -1.3]]); for (const x of [2.6, 3.8, 5]) line(g, '#0c1012', 0.5, [[x, -2], [x, 1.6]]); g.fillStyle = '#0c1012'; g.fillRect(15.2, -1, 1.6, 1.6); }
+  else if (k === 'magnum') { form(wood, [[-3, -2.4], [4, -2.6], [4, 2.8], [-3, 3.4]]); form(steel, [[3, -3.1], [25, -2.3], [25, 1.9], [3, 2.7]]); form(dark, [[5, -4.3], [12.5, -4.3], [12.5, 4.1], [5, 4.1]]); for (const y of [-2.4, 0, 2.4]) line(g, edge, 0.8, [[5.6, y], [12, y]]); line(g, edge, 1, [[13, -1.7], [24.4, -1.5]]); g.fillStyle = '#0c1012'; g.fillRect(24, -1.2, 1.8, 2.2); form(edge, [[22, -3.2], [24, -3.2], [24, -2.2], [22, -2.2]], { grain: 2 }); } // langer Lauf, dicke Trommel
+  else if (k === 'minigun') { form(dark, [[-10, -5], [6, -5.6], [6, 5.6], [-10, 5]]); form(steel, [[-6, -3.4], [4, -3.8], [4, 3.8], [-6, 3.4]]); for (const y of [-4, -2, 0, 2, 4]) { line(g, '#15191b', 2.2, [[6, y], [33, y * 0.9]]); line(g, y % 4 ? '#9aa69e' : steel, 1, [[6, y - 0.4], [33, y * 0.9 - 0.4]]); } for (const x of [13, 24, 31]) form(steel, [[x, -5.4], [x + 2.4, -5.4], [x + 2.4, 5.4], [x, 5.4]], { grain: 4 }); line(g, '#c9a24a', 3, [[-3, 5], [-1, 10], [-8, 12]]); line(g, edge, 0.8, [[-5, -2.6], [3.4, -2.9]]); } // fünf Läufe und ein Patronengurt
+  else if (k === 'flammen') { form('#7a2f22', [[-11, 2.4], [6, 2.4], [6, 8], [-11, 8]]); line(g, '#e0a080', 0.9, [[-9.6, 3.8], [5, 3.8]]); form(dark, [[-8, -2.4], [12, -2.4], [12, 2.4], [-8, 2.4]]); form(steel, [[10, -1.8], [27, -1.5], [27, 1.5], [10, 1.8]]); line(g, edge, 0.8, [[11, -0.8], [26, -0.6]]); form('#23292b', [[26, -3], [32, -3.8], [32, 3.8], [26, 3]]); line(g, '#15191b', 1.6, [[3, 5], [12, 6], [18, 1.6]]); g.fillStyle = '#ffcf6a'; g.beginPath(); g.ellipse(33.4, 0, 2.2, 1.4, 0, 0, TAU); g.fill(); } // Tank, Rohr und Zündflamme
   else { form(wood, [[-9, -2.4], [1, -2], [1, 2], [-9, 2.8]]); form('#23292b', [[0, -2.6], [17, -2.6], [17, 2.4], [0, 2.4]]); form('#39433f', [[17, -1.9], [25, -1.7], [25, 1.7], [17, 1.9]]); line(g, '#15191b', 1.8, [[25, 0], [32, 0]]); line(g, hue?.[0] ?? '#7b8886', 1, [[1, -1.7], [24, -1.3]]); form('#15191b', [[8, 2], [12, 2], [13.4, 8], [9.6, 8.4]]); form('#15191b', [[5, -4.6], [12, -4.6], [12, -2.4], [5, -2.4]]); g.fillStyle = '#8fe0bd'; g.fillRect(11.4, -4.2, 0.9, 1.4); }
 });
 const SCALE = 1.24;
-export const HOLD = { pistole: 1, signal: 1, gewehr: 2, flinte: 2, handharpune: 2 }; // Schusswaffen, einhändig oder beidhändig
+export const HOLD = { pistole: 1, signal: 1, magnum: 1, minigun: 2, flammen: 2, gewehr: 2, flinte: 2, handharpune: 2 }; // Schusswaffen, einhändig oder beidhändig
 // Die Rüstungsteile von oben gesehen. Bei den Platten ist die zweite Farbe die Farbe des Teils, und die Fugen leuchten
 const SLEEVES = { leicht: ['#4d5639', '#8b8d63'], schwer: ['#39434a', '#8a989e'] };
 const tint = hue => hue?.[0] ?? '#77858b', beam = hue => hue?.[0] ?? '#ffd58a';
@@ -241,7 +245,7 @@ const sac = () => part('kehlsack', 40, 40, (g, r) => { // praller, durchscheinen
 });
 
 export function zombie(g, q, T, night) {
-  if (BEASTS[q.kind]) return BEASTS[q.kind](g, q, T); if (q.kind === 'knaeuel') return knot(g, q, T); if (q.kind === 'jaeger') return listener(g, q, T);
+  if (BEASTS[q.kind]) return BEASTS[q.kind](g, q, T); if (q.kind === 'knaeuel') return knot(g, q, T); if (q.kind === 'banshee') return banshee(g, q, T); if (q.kind === 'irrlicht') return lurker(g, q, T); if (q.kind === 'jaeger') return listener(g, q, T);
   const mut = q.mut ? 1 : 0, turn = q.turning > 0 ? 1 - q.turning / 1.3 : 0, L = look(q); if (mut) L.skin = DARK[q.kind ?? 'laeufer'];
   const kind = q.kind ?? 'laeufer', big = kind === 'brocken', spit = kind === 'spucker', w = big ? 1.55 : 1, f = q.awake ? (big ? 4.2 : 6.5) : 1.2, s = Math.sin(T * f + q.ph), c = Math.cos(T * f + q.ph), wind = q.wind > 0 ? 1 : 0, up = q.awake ? 1 : 0.35;
   const big_ = 1 + (mut ? 0.2 : turn * 0.2), jerk = turn ? Math.sin(T * 60) * 1.8 : 0; g.save(); g.translate(q.x + jerk, q.y); g.rotate(q.a + s * 0.07 + jerk * 0.09); g.scale(SCALE * w * big_, SCALE * w * big_); shadow(g, 14, 13);
@@ -286,7 +290,8 @@ function knot(g, q, T) {
 // Wo die Augen im Dunkeln glimmen
 export function eyes(q, T) {
   const at = (x, y, a, f, s, r) => [-1, 1].map(e => [x + Math.cos(a) * f - Math.sin(a) * s * e, y + Math.sin(a) * f + Math.cos(a) * s * e, r]);
-  if (q.kind === 'jaeger') return []; // er hat keine
+  if (q.kind === 'jaeger' || q.kind === 'irrlicht') return []; // blind, oder nur an der Leuchtangel zu erkennen
+  if (q.kind === 'banshee') return q.fade > 0 ? [] : at(q.x, q.y, q.a, 18.5, 4.4, 2);
   if (BEASTS[q.kind]) return beastEyes(q, T);
   if (q.kind !== 'knaeuel') { const w = (q.kind === 'brocken' ? 1.55 : 1) * (q.mut ? 1.2 : 1); return at(q.x, q.y, q.a, (q.kind === 'spucker' ? 14 : 11) * SCALE * w, 2.7 * SCALE * w, 1.25 * w); }
   const roll = q.a + (q.dash > 0 ? T * 9 : Math.sin(T * 1.1) * 0.22), s = 1.34;
@@ -301,6 +306,7 @@ const corpseArt = (kind, v) => part(['leiche', kind, v].join(), 80, 80, (g, r) =
 });
 export const corpse = (g, o) => { if (beastCorpse(g, o)) return; g.globalAlpha = Math.min(1, o.t * 5); put(g, corpseArt(o.kind ?? 'laeufer', o.v), o.x, o.y, o.a, SCALE); g.globalAlpha = 1; };
 export function glob(g, q, T) { // fliegender Schleim
+  if (q.ghost) return wisp(g, q, T);
   const a = Math.atan2(q.vy, q.vx); g.save(); g.translate(q.x, q.y); g.rotate(a);
   g.fillStyle = 'rgba(4,9,11,.35)'; g.beginPath(); g.ellipse(-2, 8, 8, 4, 0, 0, TAU); g.fill();
   for (const [c, k] of [['#4c6418', 1], ['#a9c43e', 0.8], ['#eef7a0', 0.34]]) { g.fillStyle = c; g.beginPath(); g.moveTo(-15 * k, Math.sin(T * 30) * 2); g.quadraticCurveTo(0, -8 * k, 6 * k, -3 * k); g.quadraticCurveTo(9 * k, 0, 6 * k, 3 * k); g.quadraticCurveTo(0, 8 * k, -15 * k, Math.sin(T * 30) * 2); g.fill(); }

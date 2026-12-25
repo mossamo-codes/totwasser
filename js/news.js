@@ -2,6 +2,13 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 16, name: 'Alpha 5.5', list: [
+    ['Zwei neue Endgegner', 'In den großen Häusern wartet jetzt nicht mehr nur das Knäuel. Die Banshee schreit und schickt Irrwische, das Irrlicht versteckt sich im Dunkeln zwischen falschen Lichtern.'],
+    ['Munition', 'Unterwegs liegt weniger davon. Dafür stellst du sie im Inventar und am Hafen aus Schrott selbst her.'],
+    ['Mehr Holz', 'Holz findest du jetzt deutlich öfter, alles andere ein kleines bisschen seltener.'],
+    ['Kurz erklärt', 'Kommt ein Minispiel, ein Ereignis oder ein neuer Gegner zum ersten Mal vor, hält das Spiel an und erklärt es.'],
+    ['Spielzeit', 'In der Pause steht, wie lange du diesen Spielstand schon spielst. Bei älteren Spielständen ist die Zeit bis heute geschätzt.'],
+  ] },
   { n: 15, name: 'Alpha 5.41', list: [
     ['Tasten', 'Alle Tasten im Spiel reagieren beim ersten Tipp. Pause, Inventar und Karte gehen jetzt auch, während dein Daumen steuert.'],
     ['Funkspruch am Morgen', 'Sitzt jemand fest, sagt dir der Funkspruch wieder, in welchem Haus.'],
