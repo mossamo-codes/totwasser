@@ -116,7 +116,7 @@ export function wares(S) {
   t[at] = { day: S.day, list }; return list;
 }
 // Warum man etwas gerade nicht kaufen kann, leer heißt: geht
-export const shopBlock = (S, q, room) => !q.n ? 'aus' : S.money < q.price ? 'geld' : q.k in PRICE && room < 1 ? 'voll' : '';
+export const shopBlock = (S, q, room) => !q.n ? 'aus' : S.money < q.price ? 'geld' : q.k in PRICE && room(q.k) < 1 ? 'voll' : '';
 export function buyWare(S, i, room) {
   const q = wares(S)[i]; if (!q || shopBlock(S, q, room)) return '';
   S.money -= q.price; q.n--;

@@ -1,5 +1,6 @@
 // Zeichnet die Welt auf ein Canvas. Stil: kantige, matte Farbflächen wie mit dem Spachtel gemalt.
 import { tr } from './lang.js';
+import { piles } from './stack.js';
 import { MALL, ISLE, world, W, H, HARBOR, buildings, parks, pier, solids, ray, rng } from './world.js';
 import { KRAKEN, krakenOf } from './sea.js';
 import { drawRotten } from './deep-render.js';
@@ -352,7 +353,7 @@ function banditArt() {
 export class Renderer {
   constructor(cv) {
     this.cv = cv; this.g = cv.getContext('2d', { alpha: false });
-    this.dark = canvas(1, 1); this.dg = this.dark.getContext('2d');
+    this.sea = canvas(1, 1); this.sg = this.sea.getContext('2d', { alpha: false }); this.dark = canvas(1, 1); this.dg = this.dark.getContext('2d');
     this.w1 = waves(1, '#8fb5a6'); this.w2 = waves(2, '#122d33'); this.trees = treeArt(); this.deep = depth(); this.mist = mistArt(); this.banditImg = banditArt(); this.bolts = [];
     this.gulls = [0, 1, 2, 3].map(i => ({ o: i * 1.7, r: 130 + i * 60, s: 0.16 + i * 0.03 }));
     this.parts = []; this.texts = []; this.rings = []; this.wake = []; this.wakeT = 0;
@@ -361,10 +362,11 @@ export class Renderer {
     this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.fine ? 2 : 1.6); // sparsam: ein Drittel weniger Bildpunkte
     this.w = w; this.h = h; this.d = d;
     this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d);
     this.z = clamp(Math.sqrt(w * h) / 590, 0.72, 2.2);
+    this.sea.width = Math.ceil(w); this.sea.height = Math.ceil(h);
     this.dark.width = Math.ceil(w / 2); this.dark.height = Math.ceil(h / 2);
     this.vig = this.g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.hypot(w, h) * 0.55);
     this.vig.addColorStop(0, 'rgba(8,16,20,0)'); this.vig.addColorStop(1, 'rgba(5,10,13,.74)');
@@ -405,8 +407,7 @@ export class Renderer {
     const flat = () => g.setTransform(this.d, 0, 0, this.d, 0, 0);
     const view = () => g.setTransform(this.d * z, 0, 0, this.d * z, this.d * (w / 2 - cx * z), this.d * (h / 2 - cy * z));
 
-    flat(); g.fillStyle = mix([62 + 14 * sun, 88 + 14 * sun, 86 + 6 * sun], [14, 32, 40], dk); g.fillRect(0, 0, w, h);
-    view(); this.water(S, T, cx, cy, vw, vh);
+    flat(); this.water(S, T, cx, cy, vw, vh, mix([62 + 14 * sun, 88 + 14 * sun, 86 + 6 * sun], [14, 32, 40], dk)); view();
     glitter(this, sun, T, cx, cy, vw, vh); drops(this, wet, T, cx, cy, vw, vh);
     this.ready(cx, cy);
     const vis = buildings.filter((q, i) => (!q.gone || this.fall?.i === i) && see(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h)));
@@ -477,8 +478,10 @@ export class Renderer {
     if (S.mode === 'play') farSmoke(this, S, T);
   }
 
-  water(S, T, cx, cy, vw, vh) {
-    const g = this.g;
+  // Das Wasser ist weich gemalt: Seine vier Schichten entstehen in einfacher Auflösung und kommen als ein Bild auf den Schirm
+  water(S, T, cx, cy, vw, vh, back) {
+    const g = this.sg, { w, h, z } = this;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = back; g.fillRect(0, 0, w, h); g.setTransform(z, 0, 0, z, w / 2 - cx * z, h / 2 - cy * z);
     g.globalAlpha = 0.5 + dark(S.t) * 0.12; g.drawImage(this.bed, 0, 0, W, H);
     const tile = (img, ox, oy, a) => {
       const n = img.width; g.globalAlpha = a;
@@ -492,6 +495,7 @@ export class Renderer {
     // Abend- und Morgenrot
     const dusk = clamp(1 - Math.abs(S.t - (DAY - 18)) / 50, 0, 1) + clamp(1 - S.t / 45, 0, 1) * 0.6;
     if (dusk > 0) { g.fillStyle = `rgba(214,120,58,${0.16 * dusk})`; g.fillRect(cx - vw, cy - vh, vw * 2, vh * 2); }
+    this.g.drawImage(this.sea, 0, 0, this.sea.width, this.sea.height);
   }
 
   // Schatten wandern mit der Sonne, dazu Schaum an den Hauswänden
@@ -760,7 +764,7 @@ export class Renderer {
   boat(S, T) {
     const g = this.g, b = S.boat; g.save(); g.translate(b.x, b.y); g.rotate(b.a);
     const s = SHAPE[stage(S)].s * (1 + Math.sin(T * 1.9) * 0.012); g.scale(s, s);
-    drawBoat(g, S.up, { aim: (b.aim ?? b.a) - b.a, guns: S.guns, aims: S.guns.map((n, i) => S.gunAim[i] == null ? undefined : S.gunAim[i] - b.a), kicks: S.guns.map((n, i) => n ? (S.gunCool[i] - TURRETS[n].wait) * 6 + 1 : 0), time: T, cargo: S.cargo.map(c => CARGO_COLORS[c]) });
+    drawBoat(g, S.up, { aim: (b.aim ?? b.a) - b.a, guns: S.guns, aims: S.guns.map((n, i) => S.gunAim[i] == null ? undefined : S.gunAim[i] - b.a), kicks: S.guns.map((n, i) => n ? (S.gunCool[i] - TURRETS[n].wait) * 6 + 1 : 0), time: T, cargo: piles(S.cargo).map(c => CARGO_COLORS[c]) });
     g.restore();
     (S.pals ?? []).forEach((k, n) => { const c = Math.cos(b.a), s = Math.sin(b.a), z = SHAPE[stage(S)].s, u = -14 * z, v = (n % 2 ? 4 : -4) * z; g.save(); g.translate(b.x + c * u - s * v, b.y + s * u + c * v); g.scale(0.38, 0.38); person(g, { x: 0, y: 0, k, a: b.a }, T); g.restore(); });
     if (S.aboard) { const c = Math.cos(b.a), n = Math.sin(b.a), z = SHAPE[stage(S)].s; for (let k = 0; k < Math.min(5, S.aboard); k++) { const u = (-3 - (k >> 1) * 7) * z, v = (k === 4 ? 0 : k % 2 ? 4.5 : -4.5) * z; g.save(); g.translate(b.x + c * u - n * v, b.y + n * u + c * v); g.scale(0.36, 0.36); person(g, { x: 0, y: 0, a: b.a + (k % 2 ? 0.5 : -0.5), n: k * 3 + 1 }, T); g.restore(); } }

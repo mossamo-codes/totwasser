@@ -145,6 +145,7 @@
   <button id="mapbtn" data-do="karte" aria-label="Karte öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-karte"/></svg></button>
   <button id="arm" hidden><i id="load"></i><svg viewBox="0 0 24 24" aria-hidden="true"><use id="armpic" href="#i-harpune"/></svg><b id="ammo"></b></button>
   <button id="lass" class="mini" data-do="lass" hidden>Lassen</button>
+  <button id="lade" class="mini" hidden>Nachladen</button>
   <button id="act" hidden><span id="actlabel"></span></button>
   <i id="actghost" aria-hidden="true"><svg viewBox="0 0 104 104"><path d="M29 2l48 0 26 26 1 47-28 28H28L1 76 0 29z"/><circle cx="52" cy="52" r="15"/></svg></i>
 </div>
@@ -183,6 +184,7 @@
   <p id="dockmsg"></p>
   <div id="quest" hidden></div>
   <div id="lager"></div>
+  <div id="depot" class="depot"></div>
   <div id="store"></div>
   <div id="nightbox"><p id="nightinfo"></p><div id="nightacts" class="row two"></div></div>
   <div id="care" class="row two"></div>
@@ -201,7 +203,7 @@
   <div id="bagkit"></div>
 </section>
 <section class="sheet card small mid" id="swap" hidden>
-  <h2>Womit tauschen?</h2><p>Mehr als 3 Waffen kannst du nicht tragen. Welche muss dafür weg?</p>
+  <h2>Womit tauschen?</h2><p>Deine 4 Waffenplätze und der Rucksack sind voll. Welche muss dafür weg?</p>
   <div id="swaplist"></div>
   <div class="btns"><button data-do="swapno">Zurück</button></div>
 </section>
@@ -281,6 +283,7 @@
   <h3 id="lvl">Schwierigkeit</h3>
   <div id="levels" role="group" aria-labelledby="lvl"></div>
   <p id="levelinfo" role="status"></p>
+  <div class="btns"><button id="flott" data-do="flott" aria-describedby="flottinfo"></button></div><p id="flottinfo" role="status"></p>
   <div class="btns"><button id="kartean" data-do="kartean"></button><button data-do="mute" aria-pressed="false">Ton ausschalten</button><button class="main" data-do="back">Zurück</button></div>
 </section>
 <section class="sheet card small mid" id="slots" hidden>
@@ -299,7 +302,8 @@
     <dt>Karte</dt><dd>Tippe die Karte oben links an oder drück M, dann wird sie groß und das Spiel hält an. Du siehst nur, wo du schon warst, der Rest liegt im Nebel. Im Hardcore gibt es keine Karte.</dd>
     <dt>Bojen und Rauch</dt><dd>Der Pfeil auf jeder Signalboje zeigt zum Hafen. Gelb steht für den Osten der Stadt, Grün für den Süden, Rot für den Westen und Blau für den Norden. Weißer Rauch steigt am Hafen auf, oranger am Kaufhaus, roter bei Leuten, die Hilfe brauchen, schwarzer an einem Wrack.</dd>
     <dt>Wetter</dt><dd>Etwa alle sieben Tage zieht Nebel auf. Dann siehst du kaum etwas, und es ist auch am Tag gefährlich wie in der Nacht. Kommt er nachts, sind die Zombies noch etwas stärker.</dd>
-    <dt>Lager</dt><dd>Die Holzhütte fasst 75 Teile. Unter „Hafen“ baust du sie auf 150 und 300 Plätze aus. Passt nichts mehr hinein, bleibt der Rest auf dem Schiff.</dd>
+    <dt>Lager</dt><dd>Die Holzhütte fasst 75 Teile. Unter „Hafen“ baust du sie auf 150 und 300 Plätze aus. Passt nichts mehr hinein, bleibt der Rest auf dem Schiff. Mit dem Schalter im Hafen lädst du Teile ins Boot oder zurück ins Lager.</dd>
+    <dt>Stapeln</dt><dd>Bis zu 5 gleiche Teile teilen sich einen Platz, im Rucksack und auf dem Schiff.</dd>
     <dt>Handeln</dt><dd>Gelbe Taste oder Leertaste: bergen, kämpfen, reden, ausladen. Gedrückt halten schlägt und schießt weiter.</dd>
     <dt>Anlegen</dt><dd>Tippe in der Nähe eines Stegs auf „Anlegen“, dann fährt dein Boot von allein heran. Lenkst du, übernimmst du wieder selbst.</dd>
     <dt>Türen und Treppen</dt><dd>Vor einem Haus tippst du unten rechts auf „Beitreten“. Treppen und Ausgänge gehen von allein, wenn du darauf zuläufst.</dd>
@@ -310,7 +314,8 @@
     <dt>Nachladen</dt><dd>Schusswaffen haben ein Magazin. Ist es leer, lädst du von allein nach. Ist kein Zombie in der Nähe, lädt die gelbe Taste nach, am Rechner auch R.</dd>
     <dt>Häuser</dt><dd>Wehen Sporen aus der Tür, hausen dort noch Zombies. Besiegst du alle, ist das Haus gesäubert und der Endraum mit der großen Truhe geht auf. Hast du alles geholt, versinkt das Haus im Meer, wird von Pilzen überwuchert oder nutzt sich ab. Abgenutzte Häuser haben noch 75, 50 oder 25 % ihres Zustands und jedes Mal weniger Beute. Bei 0 % liegen sie in Trümmern. Was glitzert, kannst du durchsuchen: einfach davor stehen bleiben. Zombies lassen Waffen, Munition und Material fallen. Bleib nachts nicht in Häusern.</dd>
     <dt>Beute</dt><dd>Öffnest du eine Kiste oder findest du eine Waffe, hält das Spiel an. Tippe an, was du mitnehmen willst.</dd>
-    <dt>Drei Waffen</dt><dd>Mehr trägst du nie. Eine vierte gibt es nur im Tausch. Am Hafen unter „Ausrüstung“ legst du Waffen in den Schrank, nimmst sie wieder mit oder zerlegst sie in Teile.</dd>
+    <dt>Vier Waffen</dt><dd>So viele hast du griffbereit. Weitere kommen in den Rucksack und brauchen dort je einen Platz. Im Inventar nimmst du sie in die Hand oder zerlegst sie gleich. Am Hafen wandern sie in den Waffenschrank unter „Ausrüstung“.</dd>
+    <dt>Magazin</dt><dd>An der Waffe oben rechts steht groß, wie viel Schuss im Magazin sind, und darunter, wie viele du noch hast. Mit „Nachladen“ oder R füllst du es, wann du willst. Schießen geht auch ohne Ziel, aber der Lärm weckt alles in der Nähe.</dd>
     <dt>Waffenfarben</dt><dd>Von schwach bis stark: Weiß, Grün, Blau, Lila, Orange und Platin. Die besten bewachen die Knäuel in den großen Häusern.</dd>
     <dt>Kaufhaus</dt><dd>Im alten Kaufhaus wohnen Überlebende. Dort gibt es Aufträge, und Bosse verkauft Teile, Munition und ab und zu eine Waffe. Nebenaufträge kommen alle drei Tage wieder.</dd>
     <dt>Münzen</dt><dd>Liegen in Kisten und Truhen, auch Zombies lassen sie fallen. Für Aufträge bekommst du am meisten.</dd>

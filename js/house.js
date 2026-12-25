@@ -23,18 +23,18 @@ export const KINDS = {
   laeufer: { hp: 64, v: [68, 96], dmg: [9, 15], wind: [0.4, 0.28], cool: [1.05, 0.7], reach: 42, near: 32, r: 11, kick: 1 },
   spucker: { hp: 52, v: [58, 78], dmg: [8, 12], wind: [0.6, 0.45], cool: [2.6, 2], reach: 0, near: 235, r: 11, kick: 1.1 },
   brocken: { hp: 170, v: [44, 60], dmg: [18, 26], wind: [0.7, 0.55], cool: [1.4, 1.1], reach: 54, near: 40, r: 14, kick: 0.25, firm: 1 },
-  jaeger: { hp: 600, v: [100, 100], dmg: [30, 30], wind: [0.6, 0.6], cool: [1.1, 1.1], reach: 66, near: 48, r: 15, kick: 0.04, firm: 1 }, // der Horcher, siehe nightfall()
-  knaeuel: { hp: 500, v: [46, 60], dmg: [17, 23], wind: [0.65, 0.5], cool: [1.3, 1], reach: 68, near: 50, r: 16, kick: 0.05, firm: 1, boss: 1 },
-  waechter: { hp: 520, v: [52, 66], dmg: [18, 24], wind: [0.6, 0.5], cool: [1.4, 1.1], reach: 62, near: 46, r: 15, kick: 0.05, firm: 1, boss: 1, shield: 1 },
-  rektor: { hp: 480, v: [60, 76], dmg: [16, 22], wind: [0.55, 0.45], cool: [1.2, 1], reach: 60, near: 44, r: 14, kick: 0.08, firm: 1, boss: 1 },
-  panzer: { hp: 560, v: [50, 62], dmg: [19, 25], wind: [0.65, 0.5], cool: [1.3, 1], reach: 72, near: 54, r: 17, kick: 0.04, firm: 1, boss: 1, beast: 1 },
+  jaeger: { hp: 850, v: [98, 98], dmg: [28, 28], wind: [0.65, 0.65], cool: [1.1, 1.1], reach: 66, near: 48, r: 15, kick: 0.04, firm: 1 }, // der Horcher, siehe nightfall()
+  knaeuel: { hp: 440, v: [46, 60], dmg: [17, 23], wind: [0.65, 0.5], cool: [1.3, 1], reach: 68, near: 50, r: 16, kick: 0.05, firm: 1, boss: 1 },
+  waechter: { hp: 460, v: [52, 66], dmg: [18, 24], wind: [0.6, 0.5], cool: [1.4, 1.1], reach: 62, near: 46, r: 15, kick: 0.05, firm: 1, boss: 1, shield: 1 },
+  rektor: { hp: 430, v: [60, 76], dmg: [16, 22], wind: [0.55, 0.45], cool: [1.2, 1], reach: 60, near: 44, r: 14, kick: 0.08, firm: 1, boss: 1 },
+  panzer: { hp: 490, v: [50, 62], dmg: [19, 25], wind: [0.65, 0.5], cool: [1.3, 1], reach: 72, near: 54, r: 17, kick: 0.04, firm: 1, boss: 1, beast: 1 },
   krabbe: { hp: 105, v: [74, 92], dmg: [11, 16], wind: [0.45, 0.35], cool: [1.1, 0.8], reach: 46, near: 34, r: 13, kick: 0.5, beast: 1 },
   qualle: { hp: 60, v: [40, 54], dmg: [9, 13], wind: [0.75, 0.6], cool: [2, 1.6], reach: 66, near: 52, r: 12, kick: 1.2, beast: 1, zap: 1 },
   molch: { hp: 72, v: [92, 116], dmg: [10, 15], wind: [0.38, 0.3], cool: [1, 0.75], reach: 42, near: 32, r: 12, kick: 0.9, beast: 1, leap: 1 },
 };
 export const isBoss = kind => !!KINDS[kind]?.boss, bossy = b => b.size === 'gross' || b.size === 'koloss';
 export const kindOf = z => KINDS[z.kind] ?? KINDS.laeufer;
-const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life * (isBoss(kind) ? Math.min(1.5, 0.5 + S.day * 0.08) : kind === 'jaeger' ? 0.8 + S.day * 0.08 : age(S)); // das Knäuel fängt schwächer an und wächst mit den Tagen
+const spawn = (S, id, kind, x, y, a, more) => { const hp = KINDS[kind].hp * level(S).life * (isBoss(kind) ? Math.min(1.5, 0.5 + S.day * 0.08) : kind === 'jaeger' ? Math.min(1.7, 0.75 + S.day * 0.07) : age(S)); // das Knäuel fängt schwächer an und wächst mit den Tagen
   return { id, kind, x, y, a, hp, max: hp, awake: 0, wind: 0, cool: 0, stun: 0, lit: 0, say: 1 + (id * 1.7) % 6, ph: id * 2, ...more }; };
 export const maxLife = S => stats(S).life + GREENS[S.hafen?.garten | 0] + (cook(S) ? COOK : 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = Math.random;
@@ -117,7 +117,7 @@ export function plan(i, day, f = 0, n = 0) { // n: weiterer Versuch, wenn der Ra
     set(bx, by, 3); items.push({ x: bx, y: by, w: 1, box: true, big: true, look: 11, loot: [], id: items.length });
   }
   const far = reach().d, zombies = [], want = small ? 2 + (day > 2) + (day > 6) + (day > 11) : large ? Math.min(11, (top ? 4 : 7) + Math.floor(day / 2)) : Math.min(10, 3 + Math.floor(area / 80) + Math.floor(day / 2));
-  const kr = rng(seed + day * 31 + 7), spit = day < 2 ? 0.16 : 0.26, tank = day < 2 ? 0 : large ? 0.24 : small ? 0 : 0.12;
+  const kr = rng(seed + day * 31 + 7), spit = day < 2 ? 0.16 : 0.26, tank = day < 2 ? 0 : large ? 0.13 : small ? 0 : 0.07;
   for (let n = 0; n < 400 && zombies.length < Math.ceil(want * 1.5); n++) {
     const x = int(1, C - 2), y = int(1, R - 2);
     if (at(x, y) === 0 && !inEnd(x, y) && far[y * C + x] >= (small ? 4 : 6) && !zombies.some(z => Math.hypot(z.x - x, z.y - y) < 2)) { const q = kr(); zombies.push({ x, y, a: r() * 6.28, kind: !zombies.length ? 'laeufer' : q < spit ? 'spucker' : q > 1 - tank ? 'brocken' : 'laeufer' }); }
@@ -141,7 +141,7 @@ const FRESH = z => z.id < 99; // ab 99 sind es Nachzügler von draußen, die zä
 export const infected = S => S.in.z.filter(FRESH).length;
 function gate(S, P, ev) { // zugewachsen gilt der Durchgang als Wand
   const done = floorOf(S);
-  if (!done.gate && !S.in.z.some(z => FRESH(z) && !isBoss(z.kind))) { done.gate = 1; const [x, y] = P.end?.gate[0] ?? [0, 0]; if (haven(S.in.i)) placeClean(S, S.in.i, ev); ev.push({ k: 'clean', place: haven(S.in.i) && S.in.i, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, end: !!P.end, boss: !!P.boss, more: !!P.up }); }
+  if (!done.gate && !S.in.z.some(z => FRESH(z) && !isBoss(z.kind))) { done.gate = 1; const [x, y] = P.end?.gate[0] ?? [0, 0]; if (haven(S.in.i)) placeClean(S, S.in.i, ev); ev.push({ k: 'clean', place: haven(S.in.i) && S.in.i, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, end: !!P.end, boss: bossOn(S), more: !!P.up }); }
   for (const [x, y] of P.end?.gate ?? []) P.g[y * P.C + x] = done.gate ? 0 : 1;
   if (P.vault) { // die Panzertür geht mit dem Schlüssel auf, sobald man davorsteht
     const h = S.houses[S.in.i], [a, b] = P.vault.gate, x = (a[0] + b[0] + 1) / 2 * TILE, y = (a[1] + b[1] + 1) / 2 * TILE;
@@ -201,6 +201,10 @@ export function enter(S, i, ev) {
   S.boat.vx = S.boat.vy = 0; S.salv = null; arrive(S, i, 0, false, ev);
   ev.push({ k: 'door' });
 }
+// Wo ein Endgegner wartet: in den besonderen Häusern und in jedem zweiten großen Haus, und nur beim ersten Mal. Steht ein Haus
+// wieder offen, weil es mürbe oder zugewachsen war, bleibt der Endraum ohne ihn. done.none: Hier war keiner
+const lair = (S, i) => { const b = buildings[i]; return !worn(S, i) && S.over?.[i] === undefined && (special(b) || buildings.filter(q => q.size === 'gross' && !special(q)).indexOf(b) % 2 === 0); };
+export const bossOn = (S, i = S.in.i, f = S.in.f | 0) => !!planOf(S, i, f).boss && !floorOf(S, i, f)?.none;
 // Eine Etage betreten, von unten her am Eingang, von oben her an der Treppe
 function arrive(S, i, f, down, ev) {
   const old = S.in?.folk?.filter(q => q.with) ?? [];
@@ -211,6 +215,7 @@ function arrive(S, i, f, down, ev) {
     i, f, shy: at, spit: [], x: at[0] + dir[0] * 34, y: at[1] + dir[1] * 34, a: Math.atan2(dir[1], dir[0]), cool: 0, swing: 0, walk: 0, search: null,
     z: done.gate ? [] : P.zombies.slice(0, Math.max(1, Math.round(P.want * level(S).many))).map((z, id) => spawn(S, id, z.kind, (z.x + 0.5) * TILE, (z.y + 0.5) * TILE, z.a, z.key && !h.key && { key: 1 })).filter(z => !done.dead.includes(z.id)),
   };
+  if (P.boss && !done.boss && !lair(S, i)) done.boss = done.none = 1;
   if (P.boss && !done.boss) S.in.z.push(spawn(S, 98, P.boss.kind ?? 'knaeuel', (P.boss.x + 0.5) * TILE, (P.boss.y + 0.5) * TILE, 0, { torn: 0, dash: 0 }));
   S.in.folk = old.map((q, k) => ({ ...q, x: S.in.x, y: S.in.y })); S.in.trail = [];
   const lost = hidden(S, i, f), pros = guestsOn(S, i, f), at_ = hideouts(P, lost + pros.length); // in den ganz großen Häusern sitzen sie auf verschiedenen Etagen
@@ -286,6 +291,7 @@ export const dormant = (S, i) => (overgrown(S, i) && S.day < S.over[i] + REGROW)
 const fateOf = (S, i) => worn(S, i) ? 'einsturz' : FATES[Math.floor(rnd() * FATES.length)];
 export function shutDoor(S) { return buildings.findIndex((b, i) => dormant(S, i) && Math.hypot(b.door.x - S.boat.x, b.door.y - S.boat.y) < 64); }
 export function leave(S, ev) {
+  if (S.in.z.some(z => z.kind === 'jaeger')) S.hunted = S.day; // entkommen: heute Nacht kommt er nicht wieder
   const i = S.in.i, out = S.in.folk?.filter(q => q.with) ?? [], n = out.filter(q => !q.pro).length; S.in = null; ev.push({ k: 'door' });
   for (const q of out) if (q.pro) { S.pals.push(q.pro); ev.push({ k: 'pal', who: q.pro }); }
   if (n) { S.aboard += n; ev.push({ k: 'saved', n }); }
@@ -306,7 +312,7 @@ export function leave(S, ev) {
 const wake = (m, r) => { for (const z of m.z) if (!z.awake && Math.hypot(z.x - m.x, z.y - m.y) < r) { z.awake = 1; z.stun = 0.5; } }; // Lärm weckt
 const body = z => kindOf(z).r - 11; // dicke Gegner trifft man schon von weiter weg
 function hurt(z, a, dmg, kick, ev) {
-  const K = kindOf(z); if (z.kind === 'jaeger' && dmg > 45) dmg = 45 + (dmg - 45) * 0.35; // seine Pilzplatten fangen schwere Treffer ab
+  const K = kindOf(z); if (z.kind === 'jaeger') dmg = z.stun > 0 ? dmg * 1.4 : dmg > 60 ? 60 + (dmg - 60) * 0.5 : dmg; // Pilzplatten fangen schwere Treffer ab, außer er taumelt
   if (K.shield && !(z.stun > 0) && !(z.wind > 0) && Math.abs(wrap(a + Math.PI - z.a)) < 1.05) { dmg *= 0.3; ev.push({ k: 'block', x: z.x + Math.cos(z.a) * 20, y: z.y + Math.sin(z.a) * 20 }); }
   z.hp -= dmg; z.awake = 1; if (!K.firm) { z.stun = Math.max(z.stun, 0.2); if (z.wind > 0.14) z.wind = 0; }
   z.kx = Math.cos(a) * kick * K.kick; z.ky = Math.sin(a) * kick * K.kick; z.flash = 0.12;
@@ -327,17 +333,19 @@ function loading(S, dt, ev) {
   if (l.k !== S.weapon) { m.load = null; return; }
   if ((l.t += dt) >= l.of) { m.load = null; S.clip[l.k] = Math.min(clipMax(S), Math.floor(S.ammo / uses(l.k))); ev.push({ k: 'loaded', x: m.x, y: m.y }); }
 }
+const straight = (P, m, a, range) => { let r = 20; while (r < range && !cell(P, m.x + Math.cos(a) * (r + 6), m.y + Math.sin(a) * (r + 6))) r += 6; return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r }; };
+// Ist jemand in Schussweite? Ohne Ziel feuert die gedrückte Taste nicht von allein weiter, jeder Schuss braucht einen eigenen Tipp
+export const aimed = S => { const m = S.in, P = planOf(S), r = equipped(S).range; return m.z.some(z => Math.hypot(z.x - m.x, z.y - m.y) < r && sees(P, m, z)); };
 function shoot(S, w, night, ev) {
   const m = S.in; let near = null, nd = w.range;
   for (const z of m.z) { const d = Math.hypot(z.x - m.x, z.y - m.y); if (d < nd && sees(planOf(S), m, z)) { nd = d; near = z; } }
-  if (!near) { m.cool = 0.2; reload(S, ev); return; } // kein Ziel, keine Kugel verschwenden, dafür nachladen
   const left = loaded(S), cost = uses(S.weapon); if (!w.quiet) noise(m);
   m.cool = w.wait; m.swing = 0; m.recoil = 0.09; m.search = null; S.ammo -= cost; S.clip[S.weapon] = left - 1;
-  const a = m.a = Math.atan2(near.y - m.y, near.x - m.x);
-  ev.push({ k: w.blind ? 'flare' : w.quiet ? 'bolt' : w.cone ? 'blast' : 'gun', x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: near.x, y2: near.y });
-  const force = w.dmg * PUNCH[S.hafen.presse], hit = w.cone ? m.z.filter(z => { const b = Math.atan2(z.y - m.y, z.x - m.x); return Math.hypot(z.x - m.x, z.y - m.y) - body(z) < w.range && Math.abs(wrap(b - a)) < w.cone && sees(planOf(S), m, z); }) : [near];
+  const a = near ? m.a = Math.atan2(near.y - m.y, near.x - m.x) : m.a, to = near ?? straight(planOf(S), m, a, w.range); // ohne Ziel geht der Schuss geradeaus, bis etwas im Weg ist
+  ev.push({ k: w.blind ? 'flare' : w.quiet ? 'bolt' : w.cone ? 'blast' : 'gun', x: m.x + Math.cos(a) * 26 - Math.sin(a) * 6, y: m.y + Math.sin(a) * 26 + Math.cos(a) * 6, x2: to.x, y2: to.y });
+  const force = w.dmg * PUNCH[S.hafen.presse], hit = w.cone ? m.z.filter(z => { const b = Math.atan2(z.y - m.y, z.x - m.x); return Math.hypot(z.x - m.x, z.y - m.y) - body(z) < w.range && Math.abs(wrap(b - a)) < w.cone && sees(planOf(S), m, z); }) : near ? [near] : [];
   for (const z of hit) hurt(z, w.cone ? Math.atan2(z.y - m.y, z.x - m.x) : a, force, w.kick ?? 80, ev); wake(m, w.wake ?? (w.quiet ? 60 : w.blind ? 700 : 330));
-  if (w.pin) { if (!kindOf(near).firm) { near.stun = w.pin; near.pin = w.pin; near.kx = 0; near.wind = 0; } floorDrop(S, { k: 'munition', n: 1, x: near.x, y: near.y }); }
+  if (w.pin) { if (near && !kindOf(near).firm) { near.stun = w.pin; near.pin = w.pin; near.kx = 0; near.wind = 0; } floorDrop(S, { k: 'munition', n: 1, x: to.x, y: to.y }); }
   if (w.blind) { // alle in Sicht taumeln, aber das Licht lockt neue an
     for (const z of m.z) if (Math.hypot(z.x - m.x, z.y - m.y) < 330 && sees(planOf(S), m, z)) { z.stun = Math.max(z.stun, isBoss(z.kind) ? 1.2 : w.blind); z.wind = 0; z.dash = 0; z.blind = z.stun; }
     if (night) S.knock = Math.min(S.knock, 5);
@@ -367,7 +375,7 @@ function openSpot(P, x, y) {
 const floorDrop = (S, q) => (floorOf(S).drops ??= []).push(q);
 const noise = m => { m.hush = 0; }; // Schritte, Schläge und Schüsse hört der Horcher
 // Aufheben geht von allein, wer darüberläuft. Material braucht Platz im Rucksack.
-function pickup(S, room, items, ev) {
+function pickup(S, fit, items, ev) {
   const m = S.in, done = floorOf(S), P = planOf(S);
   // Nichts bleibt in der Türnische liegen, sonst ginge man beim Aufheben aus Versehen hindurch
   for (const q of done.drops ?? []) for (const [at, n] of [[P.exit, P.inward], [P.up?.at, P.up?.inward]]) if (at && Math.hypot(q.x - at[0], q.y - at[1]) < 32) { q.x = at[0] + n[0] * 40; q.y = at[1] + n[1] * 40; }
@@ -378,7 +386,7 @@ function pickup(S, room, items, ev) {
     q.t = (q.t ?? 0) + 1; // erst kurz liegen lassen, damit man es sieht
     if (q.t < 14 || Math.hypot(q.x - m.x, q.y - m.y) > 34) return true;
     if (isGear(q.k) || q.k === 'tasche') { if (S.look || threat(S, 90)) return true; S.look = { from: 'drop', x: q.x, y: q.y, items: [{ k: q.k, n: 1, tier: itemTier(q), used: q.used }], got: [] }; return false; } // das Spiel hält an
-    if (q.k in items) { if (S.pack.length >= room) { m.full = true; return true; } const all = q.n || 1, n = Math.min(all, room - S.pack.length); for (let j = 0; j < n; j++) S.pack.push(q.k); if (!q.used) S.stats.found += n; if (n < all) { q.n = all - n; m.full = true; return true; } }
+    if (q.k in items) { const all = q.n || 1, n = Math.min(all, fit(q.k)); if (!n) { m.full = true; return true; } for (let j = 0; j < n; j++) S.pack.push(q.k); if (!q.used) S.stats.found += n; if (n < all) { q.n = all - n; m.full = true; return true; } }
     else if (q.k === 'munition') S.ammo += q.n;
     else if (q.k === 'muenzen') S.money += q.n;
     else if (q.k === 'verband') { if (S.life >= maxLife(S)) return true; S.life = Math.min(maxLife(S), S.life + 35); }
@@ -417,11 +425,13 @@ function intruder(S, P, dt, ev) {
    Wer lange in Häusern bleibt, lockt den Horcher an. Er ist blind und hört nur: Wer stillsteht, den verliert er.
    S.dread zählt die Sekunden, die man in dieser Nacht schon in Häusern war */
 const TOUGH = 1.4, mutable = z => !isBoss(z.kind) && !kindOf(z).beast && z.kind !== 'jaeger', turns = (S, z) => mutable(z) && ((z.id * 37 + 11) % 100) / 100 < 0.2 + S.day * 0.15;
-export const huntAt = S => S.day < 2 ? Infinity : Math.max(38, 68 - S.day * 5); // in der ersten Nacht kommt er nicht
+// Der Horcher ist selten: frühestens in der dritten Nacht, nie in zwei Nächten hintereinander, und auch sonst nur in jeder zweiten
+export const huntAt = S => S.stalk ? Math.max(55, 90 - S.day * 4) : Infinity;
+const stalks = S => S.day > 2 && S.day - (S.stalked ?? 0) > 1 && rnd() < 0.5;
 const swell = z => { z.mut = 1; z.max = (z.max ?? z.hp) * TOUGH; z.hp *= TOUGH; };
 let trail = null, trailTo = '', trailAge = 0;
 function nightfall(S, P, dt, ev, night) {
-  const m = S.in; if (S.dreadDay !== S.day) { S.dreadDay = S.day; S.dread = 0; S.hunterHp = 0; }
+  const m = S.in; if (S.dreadDay !== S.day) { S.dreadDay = S.day; S.dread = 0; S.hunterHp = 0; S.stalk = +stalks(S); }
   if (!night || haven(m.i)) {
     for (const z of m.z) if (z.mut) { z.mut = 0; z.turning = 0; z.max /= TOUGH; z.hp = Math.min(z.hp / TOUGH, z.max); }
     if (m.z.some(z => z.kind === 'jaeger')) m.z = m.z.filter(z => z.kind !== 'jaeger'); m.dusk = 0; return;
@@ -437,13 +447,13 @@ function nightfall(S, P, dt, ev, night) {
   if (S.dread < huntAt(S) || m.z.some(z => z.kind === 'jaeger') || (m.away = (m.away ?? 2.5) - dt) > 0) return;
   const d = flow(P, m.x, m.y), l = [...d.keys()].filter(c => d[c] >= 6 && !P.g[c]), far = l.length ? l : [...d.keys()].filter(c => d[c] >= 3 && !P.g[c]); if (!far.length) return;
   far.sort((a, b) => P.far[b] - P.far[a]); const c = far[Math.floor(rnd() * Math.ceil(far.length / 3))], x = (c % P.C + 0.5) * TILE, y = (Math.floor(c / P.C) + 0.5) * TILE; // so weit weg vom Ausgang wie möglich
-  m.z.push(spawn(S, 90000 + Math.floor(S.dread), 'jaeger', x, y, 0, { awake: 1, cool: 1, stun: 0.8, ...(S.hunterHp && { hp: S.hunterHp }) })); ev.push({ k: 'hunter', x, y });
+  m.z.push(spawn(S, 90000 + Math.floor(S.dread), 'jaeger', x, y, 0, { awake: 1, cool: 1, stun: 0.8, ...(S.hunterHp && { hp: S.hunterHp }) })); S.stalked = S.day; ev.push({ k: 'hunter', x, y });
 }
 function hunt(S, P, z, dt, bite, ev) {
   S.hunterHp = z.hp; const m = S.in, K = KINDS.jaeger, dx = m.x - z.x, dy = m.y - z.y, d = Math.hypot(dx, dy) || 1, hears = m.hush < 0.9 && d < (m.swing || m.recoil ? 999 : stats(S).hear);
   if ((z.voice = (z.voice ?? 1.2) - dt) <= 0) { z.voice = (hears ? 1.1 : 2.4) + rnd() * 1.4; ev.push({ k: 'moan', kind: z.kind, x: z.x, y: z.y }); } // sein Klicken verrät, wo er ist
   z.cool = Math.max(0, z.cool - dt); z.hears = hears; if (z.stun > 0) { z.stun -= dt; return; }
-  if (z.wind > 0) { z.wind -= dt; if (z.wind <= 0) { z.cool = K.cool[1]; if (d < K.reach) { bite(K.dmg[1]); z.to = null; } else ev.push({ k: 'snap', kind: z.kind, x: z.x, y: z.y }); } return; }
+  if (z.wind > 0) { z.wind -= dt; if (z.wind <= 0) { z.cool = K.cool[1]; if (d < K.reach) { bite(K.dmg[1]); z.to = null; } else { z.stun = 1.1; ev.push({ k: 'snap', kind: z.kind, x: z.x, y: z.y }); } } return; } // wer ausweicht, bringt ihn ins Taumeln
   if (d < K.near && z.cool <= 0 && hears && sees(P, z, m)) { z.wind = K.wind[1]; ev.push({ k: 'windup', kind: z.kind, x: z.x, y: z.y }); return; }
   // Wer stillsteht, um den macht er einen Bogen: Felder dicht an ihm gelten beim Suchen als Wand
   const GAP = 66; if (!hears && d < GAP) { const x = z.x, y = z.y; z.x -= dx / d * 60 * dt; z.y -= dy / d * 60 * dt; push(P, z, K.r); z.a = Math.atan2(-dy, -dx); if (z.lost) z.lost -= dt; if (Math.hypot(z.x - x, z.y - y) > 25 * dt) return; }
@@ -463,7 +473,7 @@ function hunt(S, P, z, dt, bite, ev) {
   const v = (hears ? K.v[1] : 52) * dt; z.x += ux / l * v; z.y += uy / l * v; z.a += clamp(wrap(Math.atan2(uy, ux) - z.a), -5 * dt, 5 * dt); push(P, z, K.r);
 }
 
-export function stepHouse(S, inp, dt, ev, { night, rage, room, items }) { // rage: Nebel in der Nacht macht sie noch schneller und stärker
+export function stepHouse(S, inp, dt, ev, { night, rage, fit, items }) { // rage: Nebel in der Nacht macht sie noch schneller und stärker
   const m = S.in, P = planOf(S), done = floorOf(S);
   m.cool = Math.max(0, m.cool - dt); m.swing = Math.max(0, m.swing - dt); m.recoil = Math.max(0, (m.recoil ?? 0) - dt); m.puff = Math.max(0, (m.puff ?? 0) - dt); m.rest = Math.max(0, (m.rest ?? 0) - dt);
   if (!m.rest) S.breath = Math.min(BREATH, S.breath + refill(S) * dt); loading(S, dt, ev);
@@ -490,14 +500,14 @@ export function stepHouse(S, inp, dt, ev, { night, rage, room, items }) { // rag
     m.search.p += dt / (box.big ? 2.4 : 1.5);
     if (m.search.p >= 1) { // Deckel auf: das Spiel hält an, bis man sich etwas genommen hat. Der Rest bleibt für später liegen
       const rest = done.rest?.[box.id], x = (box.x + 0.5) * TILE, y = (box.y + 0.5) * TILE; m.search = null;
-      S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : gift(S, box.big ? treasure(S, !!P.boss, night) : box.rich ? (S.luck = 9, treasure(S, false, true)) : group(box.loot)) };
-      if (!rest) { const n = coins(box.big || box.rich, !!P.boss && !box.rich); if (n) S.look.items.push({ k: 'muenzen', n }); }
+      S.look = { from: 'box', id: box.id, big: !!box.big, x, y, got: [], items: rest ? rest.map(q => typeof q === 'string' ? { k: q, n: 1 } : q) : gift(S, box.big ? treasure(S, bossOn(S), night || !!P.boss) : box.rich ? (S.luck = 9, treasure(S, false, true)) : group(box.loot)) };
+      if (!rest) { const n = coins(box.big || box.rich, bossOn(S) && !box.rich); if (n) S.look.items.push({ k: 'muenzen', n }); }
       { const k = keepsake(S, m.i, box, P, done.open); if (k) S.look.items.unshift({ k, n: 1 }); }
       if (box.big || box.rich) { (done.rest ??= {})[box.id] = S.look.items; ev.push({ k: 'treasure', x, y }); }
     }
   } else m.search = null;
 
-  pickup(S, room, items, ev);
+  pickup(S, fit, items, ev);
   const sack = (S.beutel ?? []).findIndex(q => q.i === m.i && q.f === m.f && Math.hypot(q.x - m.x, q.y - m.y) < (q.hold ? 46 : 32)); // der eigene Beutel hält das Spiel an wie eine Kiste
   for (const q of S.beutel ?? []) if (q.hold && Math.hypot(q.x - m.x, q.y - m.y) >= 46) q.hold = 0;
   if (sack >= 0 && !S.beutel[sack].hold && !S.look && !threat(S, 80)) { const q = S.beutel[sack]; S.look = { from: 'beutel', id: sack, again: 1, x: q.x, y: q.y, items: group(q.loot), got: [] }; }

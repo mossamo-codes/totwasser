@@ -2,7 +2,7 @@
 import { MALL, ISLE, haven, deepAt, calmAt, world, build, BIG, HUGE, HARBOR, buildings, spots, inSolid, pushOut, ray, W, H } from './world.js';
 import { waiting, newTown, townGoal, found, reached, KEEPSAKES } from './quests.js';
 export * as Q from './quests.js';
-import { nearVault, isBoss, near, meet, safe, residents, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, climb, infected, enter, leave, atExit, threat, attack, stepHouse, through, maxLife, reload as reloadGun, group, bagHere } from './house.js';
+import { aimed, bossOn, nearVault, isBoss, near, meet, safe, residents, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, climb, infected, enter, leave, atExit, threat, attack, stepHouse, through, maxLife, reload as reloadGun, group, bagHere } from './house.js';
 export { bagHere };
 import { PROS, needsPro, callPros, arrivePros, guestAt, bearing, bearingTo } from './crew.js';
 import { tr, comma } from './lang.js';
@@ -16,18 +16,19 @@ export { findOf, wrecks, wrecksOf, FINDS, warmth };
 import { BUILD, PRICE, CAP, MEND, PRESS, TANK, PURSE, CREW, MAG, CLIP, MEN, SAVE, stageName, HALL, HOLD, RAFT, STORY, CLEAR, settle, rafts, raftState, ruinsOn, room, sites, siteOf, taken, assign, upgradeOld } from './harbour.js';
 import { BOATS, BOAT_COST, SLOTS, TURRETS, TURRET_COST, PUNCH, SPARE, stage, slots, slotAt, PAINTS } from './ship.js';
 import { STEPS, newStory, oldStory, stepStory, fixRadio, calling, heard, goal as storyGoal, parts, radioOn, NEED } from './story.js';
-import { ARMS, FISTS, MAX_ARMS, SHARP, TIERS, MAX_BAGS, carried, full, drop1, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped, tierOf, damage, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, isGear, SETBONUS } from './arms.js';
+import { STACK, filled, fits, piles } from './stack.js';
+import { drawSpare, rackSpares, ARMS, FISTS, MAX_ARMS, SHARP, TIERS, MAX_BAGS, carried, full, drop1, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped, tierOf, damage, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, isGear, SETBONUS } from './arms.js';
 import { SETS, SLOTS4, PARTS, MADE, isPart, keyOf, partTier, piece, partStats, stats, setLevel as fullSet, migrateArmor } from './armor.js';
 import { stepPirates, plunder, rest, raiding, raiders, hunted, pirates, chapter, newRaid } from './pirates.js';
 export { PROS, needsPro, guestAt, bearing, bearingTo, PAINTS, BREATH, tire, clipMax, uses, loaded, loadTime, setLevel, betterOffer, reloadGun };
 import { moor, stepMoor, landing, lying, tiedTo } from './moor.js';
 export { landing, lying, tied } from './moor.js';
-export { nearVault, isBoss, BUILD, HOLD, SAVE, MAG, MEN, CLIP, stageName, MALL, ISLE, haven, near, safe, residents, BOATS, SLOTS, TURRETS, PUNCH, SPARE, stage, slots, heard, parts, radioOn, NEED, STEPS, rafts, room, sites, siteOf, taken, RAFT, STORY, CLEAR, LEVELS, level, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, TIERS, tierOf, damage, infected, atExit, threat, maxLife, ARMS, FISTS, MAX_ARMS, carried, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped };
+export { STACK, filled, piles, drawSpare, aimed, bossOn, nearVault, isBoss, BUILD, HOLD, SAVE, MAG, MEN, CLIP, stageName, MALL, ISLE, haven, near, safe, residents, BOATS, SLOTS, TURRETS, PUNCH, SPARE, stage, slots, heard, parts, radioOn, NEED, STEPS, rafts, room, sites, siteOf, taken, RAFT, STORY, CLEAR, LEVELS, level, nearDoor, planOf, floorOf, cleaned, overgrown, dormant, shutDoor, worth, REGROW, chestFree, atStairs, TIERS, tierOf, damage, infected, atExit, threat, maxLife, ARMS, FISTS, MAX_ARMS, carried, stash, fetchArm, scrapOf, scrapArm, nextWeapon, equipped };
 
 export const DAY = 300, NIGHT = 165, CYCLE = DAY + NIGHT; // Sekunden
 export const EVENING = DAY - 50, DAWNING = CYCLE - 28; // ab hier wird angekündigt, was kommt
 export const ITEMS = { holz: 'Holz', schrott: 'Schrott', technik: 'Technik', kanister: 'Kanister' };
-const SPEED = [135, 158, 182, 206], HULL = [100, 140, 180, 230], CARGO = [10, 18, 28, 40], PACK = [6, 9, 12, 16];
+const SPEED = [135, 158, 182, 206], HULL = [100, 140, 180, 230], CARGO = [12, 20, 32, 45], PACK = [6, 9, 12, 16];
 const RANGE = [215, 265, 315, 365], WIDTH = [0.36, 0.41, 0.46, 0.52], BURN = [26, 36, 48, 62];
 // Stufe 0 ist die Handharpune: man schießt selbst, langsam, aber ein Treffer bricht den Angriff ab
 const GUN = [{ range: 200, wait: 2.6, dmg: 24 }, { range: 190, wait: 1.9, dmg: 22 }, { range: 220, wait: 1.35, dmg: 28 }, { range: 250, wait: 0.95, dmg: 34 }];
@@ -71,6 +72,9 @@ export const GEAR = {
   magazin: { name: 'Magazine', kit: 1, info: l => tr`${[25, 50, 80][Math.min(2, l)]} % mehr Schuss im Magazin, Nachladen geht schneller`, cost: [c(0, 5, 1), c(0, 9, 3), c(0, 13, 6)] },
 };
 export const maxHull = S => HULL[S.up.rumpf] + S.up.laderaum * 20, maxCargo = S => CARGO[S.up.laderaum], maxPack = S => PACK[S.gear.rucksack] + S.bags * 2, maxSpeed = S => SPEED[S.up.motor];
+// Belegte Plätze: Gleiche Teile stapeln sich, jede zusätzliche Waffe braucht im Rucksack einen eigenen Platz
+export const cargoUsed = S => filled(S.cargo), packUsed = S => filled(S.pack) + S.spare.length;
+export const cargoFits = (S, k) => fits(S.cargo, maxCargo(S), k), packFits = (S, k) => fits(S.pack, maxPack(S) - S.spare.length, k);
 export const boatSize = S => 1 + S.up.laderaum * 0.13;
 export const genSec = S => LIGHT_SEC[S.hafen.licht], lightR = S => LIGHT_R[S.hafen.licht];
 // Schutzzone rund um den Hafen: hier greift nie ein Monster an. Brennt das Hafenlicht, reicht sie weiter
@@ -122,7 +126,7 @@ export function newGame(lv = 'mittel', map = HUGE + 1 + Math.floor(rnd() * 1e6))
     store: { holz: 0, schrott: 0, technik: 0, kanister: 1 }, gen: 0,
     boat: { x: HARBOR.x, y: HARBOR.y - 30, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, fuel: 100, hurt: 0 },
     cargo: [], pack: [], salv: null, spots: [], hit: 0,
-    gear: { axt: 0, rucksack: 0, weste: 0, helm: 0, handschuhe: 0, schuhe: 0, griff: 0, magazin: 0 }, fund: { leicht: {}, schwer: {} }, worn: { helm: 'mittel', weste: 'mittel', handschuhe: 'mittel', schuhe: 'mittel' }, breath: BREATH, clip: {}, arms: { brechstange: 1 }, rack: [], rare: {}, tier: {}, look: null, weapon: 'brechstange', ammo: 0, bags: 0, dry: 0, luck: 2, news: [], life: 100, in: null, houses: {}, clean: {}, over: {}, sea: [], seaT: 6, kraken: null, krakenT: 14,
+    gear: { axt: 0, rucksack: 0, weste: 0, helm: 0, handschuhe: 0, schuhe: 0, griff: 0, magazin: 0 }, fund: { leicht: {}, schwer: {} }, worn: { helm: 'mittel', weste: 'mittel', handschuhe: 'mittel', schuhe: 'mittel' }, breath: BREATH, clip: {}, arms: { brechstange: 1 }, rack: [], spare: [], rare: {}, tier: {}, look: null, weapon: 'brechstange', ammo: 0, bags: 0, dry: 0, luck: 2, news: [], life: 100, in: null, houses: {}, clean: {}, over: {}, sea: [], seaT: 6, kraken: null, krakenT: 14,
     stats: { found: 0, kills: 0, sunk: 0, monsters: 0, houses: 0, sharks: 0, deep: 0 },
     guns: [], gunCool: [], gunAim: [], bandits: [], balls: [], raid: newRaid(), patrol: null, pace: 2, raidLost: 0, gun: 0, tower: 0,
   };
@@ -152,7 +156,7 @@ export function migrate(S) {
   if (!S.rack) { // früher trug man alle fünf Waffen: die drei stärksten bleiben am Mann, der Rest liegt im Schrank
     S.rack = []; const l = carried(S).filter(k => k !== S.weapon).sort((a, b) => damage(a, tierOf(S, a)) - damage(b, tierOf(S, b))); while (carried(S).length > MAX_ARMS) stash(S, l.shift());
   } // früher gab es nur Weiß und Blau
-  S.up.tank ??= 0; S.up.ramme ??= 0; S.globs ??= []; S.slime ??= 0; upgradeOld(S);
+  S.spare ??= []; S.keep ??= 0; S.up.tank ??= 0; S.up.ramme ??= 0; S.globs ??= []; S.slime ??= 0; upgradeOld(S);
   S.story ??= oldStory(); S.tut ??= { off: 1 }; S.stats.houses ??= 0; S.before.houses ??= S.stats.houses;
   S.money ??= 0; S.aboard ??= 0; if (!S.town) { S.town = newTown(); const at = S.spots; useMap(S); S.spots = at.filter(s => !inSolid(s.x, s.y, 14)); if (inSolid(S.boat.x, S.boat.y)) Object.assign(S.boat, { x: HARBOR.x, y: HARBOR.y - 30, vx: 0, vy: 0 }); S.salv = null; } // bis Alpha 3 stand dort noch kein Kaufhaus
   S.stats.sharks ??= 0; S.stats.deep ??= 0; if (!S.wide && reached(S, 'glocke')) { S.salv = null; grow(S); } // bis Alpha 4.0 endete die Karte am Stadtrand
@@ -194,7 +198,7 @@ export function nearSpot(S) {
 }
 // Treibende Beute hat Vorrang vor dem Anlegen, sonst käme man am Kai nie an sie heran
 export const letGo = S => { S.salv = null; };
-export const canSalvage = S => S.cargo.length < maxCargo(S) && nearSpot(S) >= 0;
+export const canSalvage = S => { const i = nearSpot(S); return i >= 0 && (cargoUsed(S) < maxCargo(S) || S.spots[i].loot.some(q => typeof q !== 'string' || cargoFits(S, q) > 0)); };
 export const atDock = S => Math.hypot(S.boat.x - HARBOR.x, S.boat.y - HARBOR.y) < HARBOR.dockR;
 export const inZone = (S, x, y) => Math.hypot(x - HARBOR.lampX, y - HARBOR.lampY) < zoneR(S);
 
@@ -209,8 +213,14 @@ const pay = (S, c) => { for (const k in c) S.store[k] -= c[k]; };
 export const load = S => S.cargo.length + S.pack.length;
 // Ausladen läuft Teil für Teil, solange das Boot am Kai liegt. menu: danach den Hafen öffnen
 export function startUnload(S, menu) {
-  S.boat.vx = S.boat.vy = 0; S.life = maxLife(S);
+  S.boat.vx = S.boat.vy = 0; S.life = maxLife(S); S.keep = 0;
   S.unl ??= { n: Math.min(load(S), shelf(S)), t: -0.25, got: {}, menu: false }; S.unl.menu ||= menu;
+}
+// Lagerverwaltung: von Hand zwischen Lager und Boot umladen. S.keep: Das ist mit Absicht an Bord und wird nicht gleich wieder ausgeladen
+export function toBoat(S, k, n = STACK) { const m = Math.min(n, S.store[k], cargoFits(S, k)); for (let i = 0; i < m; i++) S.cargo.push(k); S.store[k] -= m; if (m) S.keep = 1; return m; }
+export function toStore(S, k, n = STACK) {
+  const m = Math.min(n, [...S.cargo, ...S.pack].filter(q => q === k).length, shelf(S)); for (let i = 0; i < m; i++) { const l = S.cargo.includes(k) ? S.cargo : S.pack; l.splice(l.lastIndexOf(k), 1); }
+  S.store[k] += m; if (!load(S)) S.keep = 0; return m;
 }
 // Wird es eng, kommt zuerst an Land, wovon am wenigsten da ist
 function next(S) {
@@ -218,18 +228,19 @@ function next(S) {
   let at = 0; l.forEach((k, i) => { if (S.store[k] < S.store[l[at]]) at = i; }); return l.splice(at, 1)[0];
 }
 function unloading(S, inp, dt, ev) {
+  if (S.keep) { if (!load(S) || Math.hypot(S.boat.x - HARBOR.x, S.boat.y - HARBOR.y) > 260) S.keep = 0; else if (!S.unl) return; }
   if (S.moor) { S.unl = null; return; }
   if (S.salv || !load(S) || !atDock(S) || Math.hypot(inp.x, inp.y) > 0.15) { S.unl = null; return; } // Wegfahren bricht ab
   if (!S.unl && (speedOf(S.boat) > 40 || !shelf(S))) return;
   if (!S.unl && !canSalvage(S) && lying(S)?.i !== 'hafen') { moor(S, 'hafen', false); return; } // erst an den Steg, dann ausladen
   if (!S.unl) startUnload(S, false);
-  const u = S.unl, per = clamp(2.4 / u.n, 0.1, 0.3); u.t += dt;
-  while (u.t >= per && load(S) && shelf(S)) { u.t -= per; const k = next(S); S.store[k]++; u.got[k] = (u.got[k] || 0) + 1; ev.push({ k: 'stow', item: k, n: Object.values(u.got).reduce((a, b) => a + b, 0) }); }
+  const u = S.unl, per = clamp(2.4 / u.n, 0.02, 0.3), some = Math.ceil(u.n / 24); u.t += dt;
+  while (u.t >= per && load(S) && shelf(S)) { u.t -= per; const k = next(S); S.store[k]++; u.got[k] = (u.got[k] || 0) + 1; const n = Object.values(u.got).reduce((a, b) => a + b, 0); if (n % some === 0) ev.push({ k: 'stow', item: k, n }); }
   if (!load(S) || !shelf(S)) { S.unl = null; ev.push({ k: 'unloaded', got: u.got, n: u.n, menu: u.menu, left: load(S) }); }
 }
 // Zurück am Boot wandert der Rucksack in den Laderaum, so weit Platz ist
 function stow(S, ev) {
-  let n = 0; while (S.pack.length && S.cargo.length < maxCargo(S)) { S.cargo.push(S.pack.shift()); n++; }
+  if (!S.pack.length) return; let n = 0; S.pack = S.pack.filter(k => { if (!cargoFits(S, k)) return true; S.cargo.push(k); n++; return false; });
   if (n && !atDock(S)) ev.push({ k: 'aboard', n, rest: S.pack.length });
 }
 // Wegwerfen: aus dem Rucksack immer, aus dem Laderaum nur an Bord
@@ -410,7 +421,7 @@ export function dockAt(S) {
 }
 function landed(S, ev) {
   const { i, go } = S.moor; S.moor = null; ev.push({ k: 'moored', i, go });
-  if (i === 'hafen') { S.life = maxLife(S); if (load(S)) startUnload(S, go); } else if (go) enter(S, i, ev);
+  if (i === 'hafen') { S.life = maxLife(S); const n = rackSpares(S); if (n) ev.push({ k: 'racked', n }); if (load(S) && !S.keep) startUnload(S, go); } else if (go) enter(S, i, ev);
 }
 // Tasten
 export function action(S, ev) {
@@ -422,7 +433,7 @@ export function action(S, ev) {
   }
   const door = entry(S); if (door !== -1) { enter(S, door, ev); return; }
   const i = nearSpot(S);
-  if (i >= 0 && S.cargo.length < maxCargo(S)) {
+  if (canSalvage(S)) {
     if (S.spots[i].opened) S.look = lookAt(S, i); else startSalvage(S, i, ev);
   }
 }
@@ -493,7 +504,7 @@ export function step(S, inp, dt, ev) {
   if (S.in) {
     S.sea = []; S.globs = []; S.kraken = null; // ein vertäutes, dunkles Boot lässt das Meer in Ruhe
     if (S.hafen.garten > 2 && !threat(S, 200)) S.life = Math.min(maxLife(S), S.life + dt * 1.2); // Proviant aus dem Obstgarten
-    stepHouse(S, inp, dt, ev, { night: eerie(S), rage: isNight(S) && foggy(S), room: maxPack(S), items: ITEMS });
+    stepHouse(S, inp, dt, ev, { night: eerie(S), rage: isNight(S) && foggy(S), fit: k => packFits(S, k), items: ITEMS });
     if (S.life <= 0) { S.life = 0; S.mode = 'dead'; fall(S); ev.push({ k: 'dead', x: S.in.x, y: S.in.y }); }
     else pass(S, inp, ev, dt);
     return;
@@ -566,16 +577,18 @@ function salvage(S, inp, dt, ev) {
 }
 
 /* ---------- Beute ansehen: S.look hält das Spiel an, bis man genommen hat, was man will ---------- */
-const bagOf = S => S.in ? [S.pack, maxPack(S)] : [S.cargo, maxCargo(S)];
-export const space = S => bagOf(S)[1] - bagOf(S)[0].length;
+const bagOf = S => S.in ? S.pack : S.cargo;
+export const space = S => S.in ? maxPack(S) - packUsed(S) : maxCargo(S) - cargoUsed(S);
+const fit = (S, k) => S.in ? packFits(S, k) : cargoFits(S, k);
+export const carry = S => packUsed(S) < maxPack(S); // Platz für eine weitere Waffe im Rucksack
 // Was einem Teil im Weg steht, leer heißt: man kann es nehmen
-export const blocked = (S, q) => q.k in ITEMS ? (space(S) > 0 ? '' : S.in ? tr('Rucksack voll') : tr('Schiff voll')) : q.k === 'verband' && S.life >= maxLife(S) ? tr('Du bist gesund') : q.k === 'tasche' && S.bags >= MAX_BAGS ? tr('Mehr Taschen kannst du nicht tragen') : isPart(q.k) && (q.tier | 0) <= partTier(S, PARTS[q.k].set, PARTS[q.k].slot) ? tr('Du hast schon ein besseres') : q.k in ARMS && full(S, q.k) ? tr('Du trägst schon 3 Waffen') : '';
-export const swappable = (S, q) => q.k in ARMS && full(S, q.k); // geht nur im Tausch
+export const blocked = (S, q) => q.k in ITEMS ? (fit(S, q.k) > 0 ? '' : S.in ? tr('Rucksack voll') : tr('Schiff voll')) : q.k === 'verband' && S.life >= maxLife(S) ? tr('Du bist gesund') : q.k === 'tasche' && S.bags >= MAX_BAGS ? tr('Mehr Taschen kannst du nicht tragen') : isPart(q.k) && (q.tier | 0) <= partTier(S, PARTS[q.k].set, PARTS[q.k].slot) ? tr('Du hast schon ein besseres') : q.k in ARMS && swappable(S, q) ? tr('Du trägst schon 4 Waffen, und der Rucksack ist voll') : '';
+export const swappable = (S, q) => q.k in ARMS && full(S, q.k) && !carry(S); // geht nur im Tausch
 // swap: die Waffe, die man dafür liegen lässt. Mit scrap wird sie zerlegt, und was nicht mehr hineinpasst, fällt auf den Boden
 export function take(S, i, swap, scrap) {
   const L = S.look, q = L?.items[i]; if (q && swap && S.arms[swap] && swappable(S, q)) { const old = drop1(S, swap); if (scrap) shred(S, scrapOf(old)); else L.items.push(old); }
   if (!q || blocked(S, q)) return false;
-  if (q.k in ITEMS) { const n = Math.min(q.n, space(S)); for (let k = 0; k < n; k++) { bagOf(S)[0].push(q.k); L.got.push(q.k); } if (!L.again) S.stats.found += n; q.n -= n; }
+  if (q.k in ITEMS) { const n = Math.min(q.n, fit(S, q.k)); for (let k = 0; k < n; k++) { bagOf(S).push(q.k); L.got.push(q.k); } if (!L.again) S.stats.found += n; q.n -= n; }
   else {
     if (q.k === 'verband') { S.life = Math.min(maxLife(S), S.life + 35); q.n--; }
     else if (q.k === 'munition') { S.ammo += q.n; q.n = 0; }
@@ -583,17 +596,26 @@ export function take(S, i, swap, scrap) {
     else if (KEEPSAKES.includes(q.k)) { L.kept = 1; q.n = 0; }
     else if (q.k === 'tasche') { S.bags++; S.news.push(q.k); q.n = 0; }
     else if (isPart(q.k)) { gain(S, q); q.n = 0; }
-    else { S.arms[q.k] = 1; S.tier[q.k] = q.tier | 0; S.weapon = q.k; delete S.clip[q.k]; if (!q.used) { S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.tier ? '+' + q.tier : '')); } q.n = 0; }
+    else { if (full(S, q.k)) S.spare.push({ k: q.k, tier: q.tier | 0 }); else { S.arms[q.k] = 1; S.tier[q.k] = q.tier | 0; S.weapon = q.k; } delete S.clip[q.k]; if (!q.used) { S.ammo += ARMS[q.k].with ?? 0; S.news.push(q.k + (q.tier ? '+' + q.tier : '')); } q.n = 0; }
   }
   L.items = L.items.filter(q => q.n > 0); return true;
 }
 function shred(S, parts) {
   for (const k in parts) {
-    const n = Math.min(parts[k], space(S)), rest = parts[k] - n; for (let j = 0; j < n; j++) bagOf(S)[0].push(k);
-    if (rest) S.look.items.push({ k, n: rest, used: 1 });
+    const n = Math.min(parts[k], fit(S, k)), rest = parts[k] - n; for (let j = 0; j < n; j++) bagOf(S).push(k); if (!rest) continue;
+    if (S.look) S.look.items.push({ k, n: rest, used: 1 }); else if (S.in) (floorOf(S).drops ??= []).push({ k, n: rest, used: 1, x: S.in.x, y: S.in.y, t: 99, hold: 1, left: 1 });
   }
 }
-export function takeAll(S) { let any = false; for (let i = S.look.items.length - 1; i >= 0; i--) while (take(S, i)) { any = true; if (!S.look.items[i]) break; } return any; }
+// Waffe aus dem Rucksack gleich zerlegen. Im Haus fällt der Rest auf den Boden, auf dem Wasser muss alles Platz haben
+export function scrapSpare(S, i) {
+  const q = S.spare[i]; if (!q) return false; const parts = scrapOf(q);
+  if (!S.in) { const c = [...S.cargo]; for (const k in parts) { if (fits(c, maxCargo(S), k) < parts[k]) return false; c.push(...Array(parts[k]).fill(k)); } }
+  S.spare.splice(i, 1); shred(S, parts); return true;
+}
+export function dropSpare(S, i) { // im Haus auf den Boden
+  const q = S.spare[i]; if (!q || !S.in) return false; S.spare.splice(i, 1); (floorOf(S).drops ??= []).push({ k: q.k, tier: q.tier, n: 1, used: 1, x: S.in.x, y: S.in.y, t: 99, hold: 1, left: 1 }); return true;
+}
+export function takeAll(S) { let any = false; S.look.items.sort((a, b) => (a.k in ITEMS) - (b.k in ITEMS)).reverse(); /* zuletzt steht, was zuerst drankommt: Waffen vor Material */ for (let i = S.look.items.length - 1; i >= 0; i--) while (take(S, i)) { any = true; if (!S.look.items[i]) break; } S.look.items.reverse(); return any; }
 // Fenster zu. Material bleibt in der Kiste, alles andere landet neben dir auf dem Boden
 export function closeLook(S, ev) {
   const L = S.look; if (!L) return; S.look = null;

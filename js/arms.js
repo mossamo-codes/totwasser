@@ -17,7 +17,7 @@ export const ARMS = {
   signal: { name: 'Signalpistole', gun: true, range: 260, wait: 0.5, dmg: 12, with: 9, clip: 1, load: 2.5, use: 3, blind: 3 }, // blendet alle in Sicht, lockt aber neue an
 };
 export const FISTS = { name: 'Fäuste', reach: 42, arc: 0.9, wait: 0.42, dmg: 11, tire: 5 }; // wenn sonst nichts geht
-export const MAX_ARMS = 3; // mehr Waffen trägt man nie
+export const MAX_ARMS = 4; // so viele hat man griffbereit, weitere passen in den Rucksack (S.spare)
 export const SHARP = [1, 1.35, 1.75, 2.3]; // Nahkampf-Stufen aus dem Hafen
 export const MAX_BAGS = 3;
 // Ausdauer: Jeder Schlag kostet etwas, nach einer kurzen Pause füllt sie sich wieder
@@ -45,13 +45,20 @@ export const tierOf = (S, k = S.weapon) => S.tier?.[k] | 0;
 export const itemTier = q => q.tier ?? (q.blue ? 2 : 0);
 export const damage = (k, t) => Math.round(ARMS[k].dmg * TIERS[t].dmg);
 export const equipped = S => { const w = ARMS[S.weapon] ?? FISTS, t = TIERS[tierOf(S)]; return { ...w, dmg: w.dmg * t.dmg, wait: w.wait * t.wait }; };
-// Drei Waffen am Mann, der Rest liegt im Waffenschrank am Hafen. S.rack: [{ k, tier }]
+// Vier Waffen am Mann, weitere im Rucksack (S.spare), der Rest liegt im Waffenschrank am Hafen (S.rack). Beides Listen aus { k, tier }
 export const carried = S => Object.keys(ARMS).filter(k => S.arms[k]);
 export const full = (S, k) => !S.arms[k] && carried(S).length >= MAX_ARMS;
-const owned = (S, k) => Math.max(S.arms[k] ? tierOf(S, k) : -1, ...S.rack.filter(q => q.k === k).map(q => q.tier));
+const owned = (S, k) => Math.max(S.arms[k] ? tierOf(S, k) : -1, ...[...S.rack, ...S.spare].filter(q => q.k === k).map(q => q.tier));
 export function drop1(S, k) { const q = { k, n: 1, tier: tierOf(S, k), used: 1 }; delete S.arms[k]; delete S.tier[k]; if (S.weapon === k) { S.weapon = bestMelee(S); if (S.weapon === 'faust') nextWeapon(S); } return q; }
 export function stash(S, k) { if (!S.arms[k]) return false; const q = drop1(S, k); S.rack.push({ k, tier: q.tier }); return true; }
 export function fetchArm(S, i) { const q = S.rack[i]; if (!q || full(S, q.k)) return false; S.rack.splice(i, 1); if (S.arms[q.k]) stash(S, q.k); S.arms[q.k] = 1; S.tier[q.k] = q.tier; S.weapon = q.k; return true; }
+// Aus dem Rucksack in die Hand. Sind alle Plätze belegt, wandert dafür die Waffe in den Rucksack, die man gerade hält
+export function drawSpare(S, i) {
+  const q = S.spare[i]; if (!q) return false; const out = S.arms[q.k] ? q.k : full(S, q.k) ? (S.arms[S.weapon] ? S.weapon : carried(S)[0]) : null;
+  S.spare.splice(i, 1); if (out) { const o = drop1(S, out); S.spare.push({ k: o.k, tier: o.tier }); }
+  S.arms[q.k] = 1; S.tier[q.k] = q.tier; S.weapon = q.k; return true;
+}
+export function rackSpares(S) { const n = S.spare.length; S.rack.push(...S.spare.splice(0)); return n; } // am Hafen kommen sie in den Schrank
 // Zerlegen: Grundteile je Waffe, jede Farbstufe bringt einen Schrott mehr, jede zweite dazu ein Stück Technik. Die Teile gehen direkt ins Lager
 const SCRAP = { brechstange: { schrott: 1 }, messer: { schrott: 1 }, schlaeger: { holz: 2 }, katana: { schrott: 2 }, axt: { holz: 1, schrott: 1 }, doppelaxt: { holz: 1, schrott: 2 }, hammer: { holz: 1, schrott: 2 }, haken: { holz: 1, schrott: 1 }, handharpune: { holz: 1, schrott: 2 }, signal: { schrott: 1, technik: 1 }, flinte: { holz: 1, schrott: 2 }, pistole: { schrott: 1, technik: 1 }, gewehr: { schrott: 2, technik: 1 } };
 export const scrapOf = q => { const c = SCRAP[q.k], t = q.tier | 0, tech = (c.technik | 0) + Math.floor(t / 2); return { ...c, ...(c.schrott || t ? { schrott: (c.schrott | 0) + t } : {}), ...(tech ? { technik: tech } : {}) }; };

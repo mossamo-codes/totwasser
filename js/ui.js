@@ -39,12 +39,13 @@ export function hud(S) {
   const hp = S.boat.hp / G.maxHull(S), fu = S.boat.fuel / 100;
   $('hp').style.width = hp * 100 + '%'; $('fuel').style.width = fu * 100 + '%';
   $('hpbox').classList.toggle('low', hp < 0.35); $('fuelbox').classList.toggle('low', fu < 0.2);
-  const mall = G.haven(S.in?.i), mine = S.in ? S.pack : S.cargo, room = S.in ? G.maxPack(S) : G.maxCargo(S), key = [!!S.in, mine.join(), room, lang, S.pack.length, S.in ? '' : S.guns.some(n => n) && S.ammo, mall && S.money, S.aboard].join('/');
+  const mall = G.haven(S.in?.i), mine = S.in ? S.pack : S.cargo, room = S.in ? G.maxPack(S) : G.maxCargo(S), key = [!!S.in, mine.join(), room, lang, S.pack.length, S.spare.length, S.in ? '' : S.guns.some(n => n) && S.ammo, mall && S.money, S.aboard].join('/');
+  const used = S.in ? G.packUsed(S) : G.cargoUsed(S);
   if ($('cargo').dataset.k !== key) {
     $('cargo').dataset.k = key;
-    $('cargo').classList.toggle('full', mine.length >= room);
-    $('cargo').innerHTML = (S.in ? icon('tasche') : '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><use href="#u-laderaum"/></svg>') + `<b>${mine.length}/${room}</b>` + sorted(mine).map(([k, n]) => `<span>${icon(k)}${n}</span>`).join('') + (!S.in && S.pack.length ? `<span class="plus">${icon('tasche')}${S.pack.length}</span>` : '') + (!S.in && S.guns.some(n => n) ? `<span class="plus${S.ammo <= G.SPARE ? ' leer' : ''}">${icon('munition')}${S.ammo}</span>` : '') + (mall ? `<span class="plus">${icon('muenzen')}${S.money}</span>` : '') + (!S.in && S.aboard ? `<span class="plus">${icon('mensch')}${S.aboard}</span>` : '');
-    $('cargo').setAttribute('aria-label', tr`Inventar öffnen. ${S.in ? tr('Rucksack') : tr('Schiff')} ${mine.length} von ${room}`);
+    $('cargo').classList.toggle('full', used >= room);
+    $('cargo').innerHTML = (S.in ? icon('tasche') : '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><use href="#u-laderaum"/></svg>') + `<b>${used}/${room}</b>` + sorted(mine).map(([k, n]) => `<span>${icon(k)}${n}</span>`).join('') + (S.in && S.spare.length ? `<span class="plus">${icon(S.spare[0].k)}${S.spare.length}</span>` : '') + (!S.in && S.pack.length ? `<span class="plus">${icon('tasche')}${S.pack.length}</span>` : '') + (!S.in && S.guns.some(n => n) ? `<span class="plus${S.ammo <= G.SPARE ? ' leer' : ''}">${icon('munition')}${S.ammo}</span>` : '') + (mall ? `<span class="plus">${icon('muenzen')}${S.money}</span>` : '') + (!S.in && S.aboard ? `<span class="plus">${icon('mensch')}${S.aboard}</span>` : '');
+    $('cargo').setAttribute('aria-label', tr`Inventar öffnen. ${S.in ? tr('Rucksack') : tr('Schiff')} ${used} von ${room}`);
   }
   document.body.classList.toggle('inside', !!S.in); document.body.classList.toggle('berg', !!S.salv);
   $('life').style.width = Math.max(0, S.life / G.maxLife(S)) * 100 + '%'; $('lifebox').classList.toggle('low', S.life / G.maxLife(S) < 0.35);
@@ -53,7 +54,7 @@ export function hud(S) {
   let a = '';
   const who = S.in && !G.threat(S, 80) && G.near(S);
   const door = S.in ? -1 : G.entry(S);
-  if (who) a = who.k ? tr('Reden') : tr('Mitnehmen'); else if (S.in && G.safe(S)) a = ''; else if (S.in) a = G.equipped(S).gun ? S.in.load ? tr('Lädt …') : G.loaded(S) < Math.min(G.clipMax(S), Math.floor(S.ammo / G.uses(S.weapon))) && !G.threat(S, G.equipped(S).range) ? tr('Nachladen') : tr('Schießen') : tr('Zuschlagen'); else if (S.salv) a = { winde: tr('Ziehen'), haken: tr('Wechseln'), schloss: tr('Öffnen') }[S.salv.g] ?? tr('Jetzt!'); else if (S.moor) a = S.moor.i === 'hafen' && !S.moor.go ? tr('Ausladen') : ''; else if (door !== -1) a = tr('Beitreten'); else if (G.canSalvage(S)) a = tr('Bergen'); else if (G.atDock(S) || G.landing(S) === 'hafen') a = G.load(S) ? tr('Ausladen') : tr('Anlegen'); else if (G.landing(S) !== null) a = tr('Anlegen');
+  if (who) a = who.k ? tr('Reden') : tr('Mitnehmen'); else if (S.in && G.safe(S)) a = ''; else if (S.in) a = G.equipped(S).gun ? S.in.load ? tr('Lädt …') : tr('Schießen') : tr('Zuschlagen'); else if (S.salv) a = { winde: tr('Ziehen'), haken: tr('Wechseln'), schloss: tr('Öffnen') }[S.salv.g] ?? tr('Jetzt!'); else if (S.moor) a = S.moor.i === 'hafen' && !S.moor.go ? tr('Ausladen') : ''; else if (door !== -1) a = tr('Beitreten'); else if (G.canSalvage(S)) a = tr('Bergen'); else if (G.atDock(S) || G.landing(S) === 'hafen') a = G.load(S) && !S.keep ? tr('Ausladen') : tr('Anlegen'); else if (G.landing(S) !== null) a = tr('Anlegen');
   else if (!S.in && !S.salv && G.nearSpot(S) >= 0) a = tr('Voll');
   $('lass').hidden = S.salv?.g !== 'schloss'; $('act').hidden = !a; $('act').classList.toggle('hot', !!S.salv); set('actlabel', a);
   const hand = G.handGun(S), arm = $('arm');
@@ -61,7 +62,7 @@ export function hud(S) {
   if (!arm.hidden) {
     const pic = '#i-' + (S.in ? S.weapon : 'harpune'); if ($('armpic').getAttribute('href') !== pic) $('armpic').setAttribute('href', pic);
     const tier = S.in ? G.tierOf(S) : 0; arm.dataset.tier = tier; arm.setAttribute('aria-label', S.in ? tr`${tr(NAME[S.weapon])}, ${tr(G.TIERS[tier].name)}, Waffe wechseln` : tr('Harpune abfeuern'));
-    const gun = S.in && G.equipped(S).gun; set('ammo', gun ? `${G.loaded(S)}/${Math.floor(S.ammo / G.uses(S.weapon)) - G.loaded(S)}` : ''); arm.classList.toggle('gun', !!gun); arm.classList.toggle('dry', !!gun && !S.in.load && G.loaded(S) < Math.min(3, G.clipMax(S)));
+    const gun = S.in && G.equipped(S).gun; const has = gun ? G.loaded(S) : 0, rest = gun ? Math.floor(S.ammo / G.uses(S.weapon)) - has : 0, txt = gun ? `${has}<i>/${G.clipMax(S)}</i><small>${tr`${rest} übrig`}</small>` : ''; if ($('ammo').dataset.t !== txt) { $('ammo').dataset.t = txt; $('ammo').innerHTML = txt; } $('lade').hidden = !gun || G.safe(S) || !!S.in.load || !rest || has >= G.clipMax(S); arm.classList.toggle('gun', !!gun); arm.classList.toggle('dry', !!gun && !S.in.load && G.loaded(S) < Math.min(3, G.clipMax(S)));
     const p = S.in ? (S.in.load ? S.in.load.t / S.in.load.of : 0) : G.reload(S); $('load').style.height = p * 100 + '%';
     arm.classList.toggle('ready', p >= 1); arm.classList.toggle('aim', !S.in && p >= 1 && G.inRange(S));
   }
@@ -87,7 +88,7 @@ function hint(S) {
     if (q.gate && P.boss && !q.boss) return S.in.z.some(z => G.isBoss(z.kind) && z.awake) ? ({ waechter: tr('Der Einsatzleiter! Sein Schild hält alles ab. Triff ihn von hinten oder wenn er rot aufleuchtet.'), rektor: tr('Der Rektor! Mit seiner Glocke ruft er Tote herbei. Weich aus, wenn er rot aufleuchtet.'), panzer: tr('Die Riesenkrabbe! Leuchtet sie rot auf, lauf zur Seite. Sie stürmt nur geradeaus.') }[P.boss.kind] ?? tr('Das Knäuel! Leuchtet es rot auf, lauf zur Seite. Es wälzt sich nur geradeaus.')) : tr('Hinter dem Durchgang bewacht etwas Großes die blaue Beute.');
     if (q.fin && P.up) return P.kind === 'aquarium' ? tr('Etage geschafft. Die Treppe führt nach unten.') : tr('Etage geschafft. Die Treppe führt nach oben.');
     const [gx, gy] = P.end?.gate[0] ?? [-9, -9];
-    if (!q.gate && !G.threat(S, 130) && Math.hypot(gx * 36 + 18 - S.in.x, gy * 36 + 18 - S.in.y) < 85) return tr`Zugewachsen. Dahinter liegt der Endraum. Der Pilz stirbt, wenn hier alles gesäubert ist: noch ${n - (P.boss ? 1 : 0) === 1 ? tr('ein Zombie') : n - (P.boss ? 1 : 0) + tr(' Zombies')}.`;
+    if (!q.gate && !G.threat(S, 130) && Math.hypot(gx * 36 + 18 - S.in.x, gy * 36 + 18 - S.in.y) < 85) return tr`Zugewachsen. Dahinter liegt der Endraum. Der Pilz stirbt, wenn hier alles gesäubert ist: noch ${n - G.bossOn(S) === 1 ? tr('ein Zombie') : n - G.bossOn(S) + tr(' Zombies')}.`;
     if (S.stats.kills + S.stats.found < 1 || S.day === 1) {
       if (G.threat(S, 130)) return S.stats.kills < 2 ? tr`Tippe auf „${G.equipped(S).gun ? tr('Schießen') : tr('Zuschlagen')}“. Leuchtet ein Zombie rot auf, weich zurück!` : '';
       if (!S.in.search && !q.open.length) return tr('Was glitzert, kannst du durchsuchen. Bleib einfach davor stehen.');
@@ -105,7 +106,7 @@ function hint(S) {
   if (S.boat.fuel <= 0) return tr('Tank leer. Du ruderst nur noch, zurück zum Hafen!');
   if (S.kraken && S.kraken.t < (S.kraken.kind ? 2.1 : 1.6)) return tr('Etwas taucht auf. Weg aus dem Ring!');
   if (S.unl) return '';
-  if (S.cargo.length >= G.maxCargo(S)) return S.up.laderaum ? tr('Schiff voll. Bring alles ins Lager am Hafen.') : tr('Schiff voll. Lade am Hafen aus, dort kannst du es auch vergrößern.');
+  if (G.cargoUsed(S) >= G.maxCargo(S)) return S.up.laderaum ? tr('Schiff voll. Bring alles ins Lager am Hafen.') : tr('Schiff voll. Lade am Hafen aus, dort kannst du es auch vergrößern.');
   if (S.guns.some(n => n) && S.ammo <= G.SPARE && (S.sea.length || S.bandits.length)) return tr('Die Geschütze schweigen, zu wenig Munition. Eine Munitionsfabrik liefert jeden Morgen neue.');
   if (S.slime > 0) return tr('Schleim klebt am Rumpf, du bist langsam.');
   if (S.sea.some(q => q.kind === 'spucker' && q.mode === 'aim')) return tr('Sie würgt etwas hoch. Fahr quer zu ihr weg!');
@@ -177,7 +178,7 @@ export function talk(t) {
 }
 // Laden: Teile, Munition und ab und zu eine Waffe
 export function market(S, msg = '') {
-  const l = G.Q.wares(S), room = G.maxCargo(S) - S.cargo.length;
+  const l = G.Q.wares(S), room = k => G.cargoFits(S, k);
   $('ladentitel').textContent = S.town.shop === 'levke' ? tr('Levkes Laden') : tr('Bosses Laden');
   $('geld').innerHTML = `${icon('muenzen')}<b>${S.money}</b> ${tr('Münzen')}`;
   $('ladenmsg').textContent = msg || (l.some(q => q.k in G.ARMS) ? tr('Heute habe ich etwas Besonderes für dich.') : tr('Heute nur Teile. Waffen bekomme ich nicht jeden Tag.'));
@@ -185,7 +186,7 @@ export function market(S, msg = '') {
     const w = q.k in G.ARMS, no = G.Q.shopBlock(S, q, room), t = q.tier | 0, info = no === 'aus' ? tr('Ausverkauft') : no === 'voll' ? tr('Schiff voll') : w ? harm(S, q.k, t) + (G.carried(S).length >= G.MAX_ARMS && !S.arms[q.k] ? tr(', kommt in deinen Waffenschrank') : '') : q.k === 'munition' ? tr`${q.pack} Schuss, noch ${q.n} da` : tr`Noch ${q.n} da`;
     return `<button class="item${w ? ' arm t' + t : ''}" data-do="kauf" data-k="${i}" ${no ? 'disabled' : ''}><i>${icon(w && t ? q.k + '+' + t : q.k)}</i><span><b>${tr(NAME[q.k])}</b>${w ? `<em class="t${t}">${tr(G.TIERS[t].name)}</em>` : ''}<small>${info}</small></span><strong class="${no === 'geld' ? 'no' : ''}">${q.price}${icon('muenzen')}<span class="sr">${tr('Münzen')}</span></strong></button>`;
   }).join('');
-  $('ladenship').innerHTML = tr`Teile kommen aufs Schiff: ${S.cargo.length} von ${G.maxCargo(S)} Plätzen belegt.`;
+  $('ladenship').innerHTML = tr`Teile kommen aufs Schiff: ${G.cargoUsed(S)} von ${G.maxCargo(S)} Plätzen belegt.`;
 }
 function guide(S) { // Tutorial: immer nur der nächste Schritt
   const k = S.story.step, n = G.parts(S), door = G.atDoor(S);
@@ -219,7 +220,7 @@ export function show(name) {
 const hits = (S, k, t) => Math.round(G.ARMS[k].dmg * G.TIERS[t].dmg * (G.ARMS[k]?.gun ? G.PUNCH[S.hafen.presse] : 1));
 const KNACK = { hammer: () => tr(', betäubt'), doppelaxt: () => tr(', trifft mehrere'), schlaeger: () => tr(', stößt zurück'), haken: () => tr(', zieht heran'), gewehr: () => tr(', Dauerfeuer'), flinte: () => tr(', trifft alle vor dir'), handharpune: () => tr(', leise, nagelt fest'), signal: () => tr(', blendet alle') };
 const harm = (S, k, t) => { const w = G.ARMS[k]; return tr`Schaden ${hits(S, k, t)}` + (w.gun ? tr`, Magazin ${G.clipMax(S, k)}` + (G.uses(k) > 1 ? tr`, ${G.uses(k)} Munition je Schuss` : '') : tr`, Ausdauer ${Math.round(G.tire(S, w))}`) + (KNACK[k]?.() ?? ''); };
-// Waffen am Mann, drei Plätze. do: was die Taste daneben macht, leer heißt keine Taste
+// Waffen am Mann, vier Plätze. do: was die Taste daneben macht, leer heißt keine Taste
 function armory(S, act, text, forge) {
   const l = G.carried(S), rows = l.map(k => `<div>${icon(mine(S, k))}<span>${label(mine(S, k))}<small>${harm(S, k, G.tierOf(S, k))}</small></span><b></b>${act ? `<button data-do="${act}" data-k="${k}" aria-label="${tr`${tr(NAME[k])} ablegen`}">${text}</button>` : ''}${forge ? polish(S, k) : ''}</div>`);
   while (rows.length < G.MAX_ARMS) rows.push(`<div class="free"><i></i><span>${tr('Platz frei')}</span></div>`);
@@ -340,6 +341,8 @@ function gunTower(S) {
     + row('magazin', tr('Munition laden'), tr`Magazin ${S.mag} von ${G.MAG}`, !room || !S.ammo, icon('munition') + S.ammo) + row('mann', S.men < G.MEN ? tr('Besatzung holen') : tr('Besatzung steht'), S.men < G.MEN && !free ? tr('Rette Überlebende fürs Kaufhaus, dann helfen sie dir') : tr`${S.men} von ${G.MEN} Leuten`, S.men >= G.MEN || !free, S.men < G.MEN && free ? tr`${free} bereit` : '') + '</div>';
 }
 const ORDER = ['helm', 'weste', 'handschuhe', 'schuhe', 'rucksack', 'axt', 'griff', 'magazin'], HEADS = { helm: 'Treibgutrüstung bauen', rucksack: 'Rucksack und Waffen' };
+let way = 'boot'; // Lagerverwaltung: Richtung, in die gerade umgeladen wird
+export const setWay = k => { way = k; };
 let tab = 'boot';
 export const setTab = t => { tab = t; };
 export function dock(S, msg = '', added = null) {
@@ -348,7 +351,9 @@ export function dock(S, msg = '', added = null) {
   const open = !G.radioOn(S), far = S.story.step === 'fertig'; $('quest').hidden = far && S.town.step === 'ende' && !Talk.jobs(S).length;
   $('quest').innerHTML = `<h3>${far ? tr('Auftrag') : tr('Auftrag: Wieder auf Sendung')}</h3><p>${quest(S)}</p>` + (open ? `<button data-do="radio" ${S.store.technik >= G.NEED ? 'class="main"' : 'disabled'}>${tr('Funkgerät reparieren ')}<span>${costHtml(S, { technik: G.NEED })}</span></button>` : '');
   const full = G.shelf(S) < 1, part = G.stored(S) / G.hold(S); $('lager').innerHTML = `<h3>${G.stageName('lager', S.hafen.lager)}</h3><small>${tr`${G.stored(S)} von ${G.hold(S)} Plätzen`}</small><i class="${full ? 'voll' : part > 0.8 ? 'eng' : ''}"><b style="width:${Math.min(100, part * 100)}%"></b></i>` + (full ? `<p>${S.hafen.lager < 3 ? tr('Voll. Bau es unter „Hafen“ aus, verbrauch etwas oder wirf etwas weg.') : tr('Voll. Verbrauch etwas oder wirf etwas weg.')}</p>` : '');
-  $('store').innerHTML = Object.keys(G.ITEMS).map(k => `<div>${icon(k)}<b>${S.store[k]}</b>${added?.[k] ? `<em>+${added[k]}</em>` : ''}<span>${tr(G.ITEMS[k])}</span>${full && S.store[k] ? `<button data-do="dump" data-k="${k}" aria-label="${tr`${Math.min(5, S.store[k])} ${tr(G.ITEMS[k])} wegwerfen`}">${tr`${Math.min(5, S.store[k])} weg`}</button>` : ''}</div>`).join('');
+  const aboard = k => S.cargo.filter(q => q === k).length + S.pack.filter(q => q === k).length, out = way === 'boot', all = G.load(S);
+  $('depot').innerHTML = `<h4>${tr('Umladen')}<span>${tr`Boot: ${G.cargoUsed(S)} von ${G.maxCargo(S)} Plätzen`}</span></h4><div class="langs" role="group"><button data-do="richtung" data-k="boot" aria-pressed="${out}">${tr('Lager → Boot')}</button><button data-do="richtung" data-k="lager" aria-pressed="${!out}">${tr('Boot → Lager')}</button></div>` + (!out && all ? `<button data-do="allelagern" ${full ? 'disabled' : ''}>${tr('Alles einlagern')}</button>` : '');
+  $('store').innerHTML = Object.keys(G.ITEMS).map(k => { const has = aboard(k), n = out ? Math.min(G.STACK, S.store[k], G.cargoFits(S, k)) : Math.min(G.STACK, has, G.shelf(S)); return `<div>${icon(k)}<b>${S.store[k]}</b>${added?.[k] ? `<em>+${added[k]}</em>` : ''}<span>${tr(G.ITEMS[k])}</span><small class="${has ? '' : 'leer'}">${tr`Boot ${has}`}</small><button data-do="${out ? 'laden' : 'lagern'}" data-k="${k}" ${n ? '' : 'disabled'} aria-label="${out ? tr`${n} ${tr(G.ITEMS[k])} ins Boot laden` : tr`${n} ${tr(G.ITEMS[k])} einlagern`}">${n ? (out ? tr`${n} laden` : tr`${n} lagern`) : out ? tr('Laden') : tr('Lagern')}</button>${full && S.store[k] ? `<button data-do="dump" data-k="${k}" aria-label="${tr`${Math.min(5, S.store[k])} ${tr(G.ITEMS[k])} wegwerfen`}">${tr`${Math.min(5, S.store[k])} weg`}</button>` : ''}</div>`; }).join('');
   $('store').classList.toggle('fresh', !!added);
   const shop = S.hafen.werkstatt, [levels, list, act, pre] = { boot: [S.up, G.UPGRADES, 'up', ''], hafen: [S.hafen, G.HARBOR_UPGRADES, 'hup', 'h-'], mann: [S.gear, G.GEAR, 'gup', 'g-'] }[tab];
   const can = (tab, k) => { const o = G.offer(S, tab, k); return o.cost && !o.why && G.canPay(S, o.cost); }, ready = (all, tab) => Object.keys(all).filter(k => can(tab, k)).length;
@@ -410,13 +415,13 @@ export function loot(S) {
   const n = G.space(S); $('lootp').innerHTML = `${icon('tasche')}${S.in ? tr('Rucksack') : tr('Schiff')}: ${n > 0 ? tr`noch ${n} ${n === 1 ? tr('Platz') : tr('Plätze')}` : tr('voll')}`;
   $('lootlist').innerHTML = L.items.map((q, i) => {
     const w = q.k in G.ARMS, suit = G.isPart(q.k), t = q.tier | 0, swap = G.swappable(S, q), no = swap ? '' : G.blocked(S, q), hit = (k, t) => hits(S, k, t), have = w && S.arms[q.k] ? hit(q.k, G.tierOf(S, q.k)) : 0;
-    const text = no || (suit ? partGain(S, q.k, t) : w ? harm(S, q.k, t) + (swap ? tr(', nur im Tausch') : have ? tr`, deine hat ${have}` : G.ARMS[q.k].gun && !q.used ? tr`, dazu ${G.ARMS[q.k].with} Schuss` : '') : q.k === 'verband' ? tr('+35 Leben') : q.k === 'tasche' ? tr('2 Plätze mehr im Rucksack') : q.k === 'muenzen' ? tr('Für den Händler im Kaufhaus') : q.k === 'jacke' ? tr('Milas Name steht darin, und in der Tasche steckt ein Zettel') : q.k === 'munition' ? tr('Für Schusswaffen und Geschütze') : tr('Material fürs Lager'));
+    const text = no || (suit ? partGain(S, q.k, t) : w ? harm(S, q.k, t) + (swap ? tr(', nur im Tausch') : !S.arms[q.k] && G.carried(S).length >= G.MAX_ARMS ? tr(', kommt in den Rucksack') : have ? tr`, deine hat ${have}` : G.ARMS[q.k].gun && !q.used ? tr`, dazu ${G.ARMS[q.k].with} Schuss` : '') : q.k === 'verband' ? tr('+35 Leben') : q.k === 'tasche' ? tr('2 Plätze mehr im Rucksack') : q.k === 'muenzen' ? tr('Für den Händler im Kaufhaus') : q.k === 'jacke' ? tr('Milas Name steht darin, und in der Tasche steckt ein Zettel') : q.k === 'munition' ? tr('Für Schusswaffen und Geschütze') : tr('Material fürs Lager'));
     return `<button class="item${w || suit ? ' arm t' + t : ''}" data-do="take" data-k="${i}" ${no ? 'disabled' : ''}><i>${icon((w || suit) && t ? q.k + '+' + t : q.k)}</i><span><b>${q.n > 1 ? q.n + ' × ' : ''}${tr(NAME[q.k])}</b>${w || suit ? `<em class="t${t}">${tr(G.TIERS[t].name)}</em>` : ''}<small>${text}</small></span></button>`;
   }).join('');
   $('takeall').hidden = !L.items.length; $('takeall').disabled = L.items.every(q => G.blocked(S, q) && (q.used || !G.swappable(S, q)));
 }
 
-// Vierte Waffe: Welche der drei muss dafür weg?
+// Alles voll: Welche Waffe muss dafür weg?
 export function swap(S, i) {
   const n = S.look.items[i], now = harm(S, n.k, n.tier | 0);
   $('swaplist').innerHTML = `<p class="for">${tr('Du bekommst: ')}${icon(n.k + (n.tier ? '+' + n.tier : ''))}<b>${label(n.k + (n.tier ? '+' + n.tier : ''))}</b>, ${now}</p>` + G.carried(S).map(k => { const t = G.tierOf(S, k); const go = `data-do="swapfor" data-k="${i}" data-arm="${k}"`; return `<div class="item arm t${t}"><i>${icon(mine(S, k))}</i><span><b>${tr(NAME[k])}</b><em class="t${t}">${tr(G.TIERS[t].name)}</em><small>${harm(S, k, t)}</small></span><div class="two"><button ${go}>${tr('Hier lassen')}</button><button ${go} data-scrap="1">${tr('Zerlegen')}${gain(G.scrapOf({ k, tier: t }))}</button></div></div>`; }).join('') + (G.space(S) < 4 ? `<p class="for">${tr('Was beim Zerlegen nicht mehr hineinpasst, fällt auf den Boden.')}</p>` : '');
@@ -424,15 +429,20 @@ export function swap(S, i) {
 
 // Inventar: Rucksack und Schiff getrennt, jedes Teil lässt sich wegwerfen
 let rows = {}; // leere Zeilen bleiben bis zum Schließen stehen, damit ein Doppeltipp nicht die nächste Sorte trifft
-export function bag(S, fresh) {
+// Weitere Waffen im Rucksack: in die Hand nehmen, zerlegen oder im Haus ablegen
+function spares(S) {
+  if (!S.spare.length) return ''; const name = q => q.k + (q.tier ? '+' + q.tier : '');
+  return `<div class="bag arms"><h3>${tr('Waffen im Rucksack')}<b>${S.spare.length}</b></h3><small>${tr('Jede braucht dort einen Platz.')}</small>` + S.spare.map((q, i) => `<div>${icon(name(q))}<span>${label(name(q))}<small>${harm(S, q.k, q.tier)}</small></span><b></b><button data-do="draw" data-k="${i}">${tr('In die Hand')}</button><button class="zerlegen" data-do="scrapspare" data-k="${i}" aria-label="${tr`${tr(NAME[q.k])} zerlegen`}">${tr('Zerlegen')}${gain(G.scrapOf(q))}</button>${S.in ? `<button class="zerlegen" data-do="dropspare" data-k="${i}">${tr('Hier lassen')}</button>` : ''}</div>`).join('') + '</div>';
+}
+export function bag(S, fresh, msg = '') {
   if (fresh) rows = { pack: sorted(S.pack), cargo: sorted(S.cargo) };
-  const part = (from, name, list, room, note) => {
+  const part = (from, name, list, used, room, note) => {
     const locked = from === 'cargo' && S.in;
-    return `<div class="bag"><h3>${name}<b>${list.length}/${room}</b></h3>${note ? `<small>${note}</small>` : ''}` + (rows[from].map(([k]) => [k, list.filter(q => q === k).length]).map(([k, n]) =>
+    return `<div class="bag"><h3>${name}<b>${used}/${room}</b></h3>${note ? `<small>${note}</small>` : ''}` + (rows[from].map(([k]) => [k, list.filter(q => q === k).length]).map(([k, n]) =>
       `<div>${icon(k)}<span>${tr(G.ITEMS[k])}</span><b>${n}</b>${locked ? '' : `<button ${n ? '' : 'disabled'} data-do="toss" data-from="${from}" data-k="${k}" aria-label="${tr`Ein Teil ${tr(G.ITEMS[k])} wegwerfen`}">${tr('Wegwerfen')}</button>`}</div>`).join('') || `<p>${tr('Leer')}</p>`) + '</div>';
   };
   $('bagwear').innerHTML = wear(S); dress($('bagwear'), S);
-  $('bags').innerHTML = part('pack', tr('Rucksack'), S.pack, G.maxPack(S), S.in ? '' : tr('Wandert von allein aufs Schiff, sobald dort Platz ist.')) + part('cargo', tr('Schiff'), S.cargo, G.maxCargo(S), S.in ? tr('Liegt draußen vor der Tür.') : '');
+  $('bags').innerHTML = (msg ? `<p class="why" role="status">${msg}</p>` : '') + spares(S) + `<small>${tr`Bis zu ${G.STACK} gleiche Teile teilen sich einen Platz.`}</small>` + part('pack', tr('Rucksack'), S.pack, G.packUsed(S), G.maxPack(S), S.in ? '' : tr('Wandert von allein aufs Schiff, sobald dort Platz ist.')) + part('cargo', tr('Schiff'), S.cargo, G.cargoUsed(S), G.maxCargo(S), S.in ? tr('Liegt draußen vor der Tür.') : '');
   $('bagkit').innerHTML = armory(S, S.in ? 'laydown' : '', tr('Ablegen')) + (S.in ? '' : `<small>${tr('Ablegen kannst du Waffen am Hafen im Waffenschrank.')}</small>`) + extras(S);
 }
 
@@ -501,6 +511,7 @@ export function muted(m) {
 export function options(opt, S, wait = false) {
   const lv = G.mapless(S) || G.LEVELS[opt.level].over ? opt.level : S.level; $('kartean').disabled = G.mapless(S);
   $('kartean').setAttribute('aria-pressed', !!opt.karte); $('kartean').textContent = G.mapless(S) ? tr('Keine Karte im Hardcore') : opt.karte ? tr('Kleine Karte: an') : tr('Kleine Karte: aus');
+  $('flott').setAttribute('aria-pressed', !!opt.flott); $('flott').textContent = opt.flott ? tr('Bild: flüssig') : tr('Bild: sparsam'); $('flottinfo').textContent = opt.flott ? tr('60 Bilder je Sekunde, braucht mehr Akku.') : tr('30 Bilder je Sekunde, das Handy bleibt kühler.');
   for (const k of ['musik', 'klang']) { const r = $('v-' + k); r.value = opt[k]; r.style.setProperty('--v', opt[k] + '%'); $('n-' + k).textContent = opt[k] + tr(' %'); }
   $('levels').innerHTML = Object.entries(G.LEVELS).map(([k, l]) => `<button data-do="level" data-k="${k}" aria-pressed="${lv === k}">${levelName(k)}</button>`).join('');
   $('levelinfo').textContent = tr(G.LEVELS[lv].info) + ' ' + (wait || lv !== S.level ? tr`Dein laufendes Spiel bleibt auf ${tr(G.level(S).name)}, das gilt erst für ein neues Spiel.` : G.LEVELS[lv].over ? tr('Umstellen geht nur mit einem neuen Spiel.') : tr('Gilt ab den nächsten Gegnern.'));

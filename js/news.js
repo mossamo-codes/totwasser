@@ -2,6 +2,16 @@
 // und dieselbe Nummer in version.json eintragen. Wer schon gespielt hat, sieht beim nächsten Start alles, was für ihn neu ist.
 // Nummern: 4.0 ist ein großes Update, 4.1 und 4.2 sind kleine Änderungen danach. Das nächste große ist 5.0
 export const NEWS = [
+  { n: 13, name: 'Alpha 5.3', list: [
+    ['Umladen', 'Im Hafen schaltest du zwischen „Lager → Boot“ und „Boot → Lager“ um. So nimmst du Teile für Aufträge mit und lagerst sie wieder ein.'],
+    ['Stapeln', 'Bis zu 5 gleiche Teile teilen sich einen Platz, im Rucksack und auf dem Schiff. Der Laderaum hat außerdem mehr Plätze.'],
+    ['Vier Waffen', 'Du hast jetzt vier Waffen griffbereit. Weitere kommen in den Rucksack, dort kannst du sie auch zerlegen.'],
+    ['Magazin und Nachladen', 'An der Waffe siehst du, wie viel Schuss im Magazin sind. Mit „Nachladen“ füllst du es, wann du willst.'],
+    ['Frei schießen', 'Schusswaffen feuern auch ohne Ziel. Aber der Lärm weckt alles in der Nähe.'],
+    ['Weniger Bosse und Horcher', 'In den Häusern warten seltener Bosse. Der Horcher kommt nicht mehr jede Nacht, und du kannst ihn besiegen. Leicht wird das nicht.'],
+    ['Große Meldungen', 'Sie stehen jetzt weiter in der Mitte und liegen über allem. Das X ist größer.'],
+    ['Das Handy bleibt kühler', 'Das Spiel braucht viel weniger Leistung. Wer lieber 60 Bilder je Sekunde möchte, stellt in den Optionen auf „Bild: flüssig“.'],
+  ] },
   { n: 12, name: 'Alpha 5.2', list: [
     ['Mehr Platz im Lager', 'Die Hütte fasst jetzt 75 Teile, das Lagerhaus 150 und die Lagerhalle 300. Das gilt auch für dein laufendes Spiel.'],
     ['Meldungen wegtippen', 'Große Meldungen haben oben rechts ein X. Damit machst du sie sofort zu.'],

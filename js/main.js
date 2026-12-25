@@ -65,7 +65,7 @@ let watched = false;
 function film(done) { watched = true; store.set('-intro', 1); go('intro'); Film.start(() => { mute_(350); done(); }); }
 
 // Einstellungen gelten für das Gerät, die Schwierigkeit steckt zusätzlich im Spielstand
-const opt = { musik: 60, klang: 80, level: 'mittel', karte: 1 };
+const opt = { musik: 60, klang: 80, level: 'mittel', karte: 1, flott: matchMedia('(pointer:fine)').matches ? 1 : 0 }; // am Handy zählt der Akku
 const keep = () => store.set('-optionen', opt);
 function setMute(m) { U.muted(m); A.mute(m); store.set('-stumm', m); }
 function setLevel(k) {
@@ -127,6 +127,7 @@ const DO = {
   news: () => { U.news(NEWS.slice(0, 3)); open('news'); },
   newsok: () => { A.start(); if (since < VERSION.n) { since = VERSION.n; store.set('-version', since); home(); } else back(); },
   updatenow: b => { b.disabled = true; b.textContent = tr('Lädt …'); reload(); },
+  flott: () => { opt.flott = opt.flott ? 0 : 1; keep(); A.play('tap'); U.options(opt, S); },
   new: () => { const fresh = () => { const n = G.newGame(opt.level, window.dev?.map); if (window.dev?.plain) n.tut.off = 1; const go_ = () => start(n, copy(n)); if (watched) { watched = false; go_(); } else film(() => { watched = false; go_(); }); }; if (saved) confirm_(tr('Dein laufendes Spiel wird ersetzt. Gespeicherte Spielstände bleiben erhalten.'), tr('Neues Spiel'), fresh); else fresh(); },
   retry: () => { const tut = S.tut, robbed = S.robbed; S = copy(check); S.tut = tut; if (robbed) { G.plunder(S); S.robbed = null; check = copy(S); } /* auch wer am Morgen neu anfängt, hat den Überfall verloren */ G.useMap(S); R.scene(); R.fall = null; go(''); save(); U.quiet(); hello(); },
   wake: () => { trail.length = 0; G.wakeUp(S); R.scene(); R.fall = null; R.inCam = null; R.cam.x = S.boat.x; R.cam.y = S.boat.y; go(''); save(); U.quiet(); U.alarm(tr('Du wachst am Hafen auf'), G.bags(S).length ? tr('Du bist noch schwach. Hol dir deinen Beutel zurück, der türkise Pfeil zeigt hin.') : tr('Du bist noch schwach, und dein Boot ist angeschlagen.'), 'beutel', 'day'); },
@@ -139,7 +140,7 @@ const DO = {
   umfragezu: () => { $('bogen').removeAttribute('src'); const t = trail.at(-1); back(); if (t === 'reden') U.talk(talk(S, with_.who, with_.n)); mute_(250); },
   back0: () => { go(''); mute_(200); save(); },
   sag: b => say(b.dataset.k),
-  kauf: b => { const i = +b.dataset.k, got = G.Q.buyWare(S, i, G.maxCargo(S) - S.cargo.length); if (!got) return; A.play(got === 'ware' ? 'pick' : 'build'); U.market(S, { ware: tr('Gern. Darf es noch etwas sein?'), waffe: tr('Gute Wahl. Pass auf deine Finger auf.'), schrank: tr('Du trägst schon drei. Ich lasse sie in deinen Waffenschrank am Hafen bringen.') }[got]); save(); },
+  kauf: b => { const i = +b.dataset.k, got = G.Q.buyWare(S, i, k => G.cargoFits(S, k)); if (!got) return; A.play(got === 'ware' ? 'pick' : 'build'); U.market(S, { ware: tr('Gern. Darf es noch etwas sein?'), waffe: tr('Gute Wahl. Pass auf deine Finger auf.'), schrank: tr('Du trägst schon vier. Ich lasse sie in deinen Waffenschrank am Hafen bringen.') }[got]); save(); },
   ladenzu: () => { go('reden'); U.talk(talk(S, with_.who)); mute_(200); },
   tint: b => { U.preview(b.dataset.k || null); A.play('tap'); U.dock(S); },
   leave: () => { U.preview(null); go(''); save(); },
@@ -149,10 +150,17 @@ const DO = {
   swapno: () => { go('loot'); U.loot(S); },
   stash: b => { if (!G.stash(S, b.dataset.k)) return; A.play('build'); U.dock(S); save(); },
   fetch: b => { if (!G.fetchArm(S, +b.dataset.k)) return; A.play('pick'); U.dock(S); save(); },
-  scrap: b => { const i = +b.dataset.k, q = S.rack[i]; if (!q) return; confirm_(tr`${tr(G.ARMS[q.k].name)} (${tr(G.TIERS[q.tier | 0].name)}) zerlegen? Du bekommst ${Object.entries(G.scrapOf(q)).map(([k, n]) => `${n} ${tr(G.ITEMS[k])}`).join(', ')}. Die Waffe ist dann weg.`, tr('Zerlegen'), () => { const ok = S.rack[i] === q && G.scrapRack(S, i); if (ok) A.play('scrap'); go('dock'); if (!ok) U.dock(S, tr('Dafür ist im Lager kein Platz.')); save(); }); },
+  scrap: b => { const i = +b.dataset.k, q = S.rack[i]; if (!q) return; confirm_(scrapAsk(q), tr('Zerlegen'), () => { const ok = S.rack[i] === q && G.scrapRack(S, i); if (ok) A.play('scrap'); go('dock'); if (!ok) U.dock(S, tr('Dafür ist im Lager kein Platz.')); save(); }); },
   slot: b => { U.pick(b.dataset.k); A.play('tap'); clothes(); },
   wear: b => { if (!G.wearPart(S, b.dataset.set, b.dataset.k)) return; U.pick(null); A.play('build'); clothes(); save(); },
   set: b => { if (!G.wearSet(S, b.dataset.k)) return; A.play('build'); clothes(); save(); },
+  draw: b => { if (!G.drawSpare(S, +b.dataset.k)) return; A.play('pick'); U.bag(S); save(); },
+  dropspare: b => { if (!G.dropSpare(S, +b.dataset.k)) return; A.play('swing'); U.bag(S); save(); },
+  scrapspare: b => { const i = +b.dataset.k, q = S.spare[i]; if (!q) return; confirm_(scrapAsk(q), tr('Zerlegen'), () => { const ok = S.spare[i] === q && G.scrapSpare(S, i); if (ok) A.play('scrap'); go('bag'); U.bag(S, true, ok ? '' : tr('Dafür ist auf dem Schiff kein Platz.')); save(); }); },
+  richtung: b => { U.setWay(b.dataset.k); A.play('tap'); U.dock(S); },
+  laden: b => { if (!G.toBoat(S, b.dataset.k)) return; A.play('stow', { n: 1 }); U.dock(S); save(); },
+  lagern: b => { if (!G.toStore(S, b.dataset.k)) return; A.play('stow', { n: 1 }); U.dock(S); save(); },
+  allelagern: () => { let n = 0; for (const k in G.ITEMS) n += G.toStore(S, k, 999); if (n) A.play('stow', { n: 1 }); U.dock(S); save(); },
   laydown: b => { if (!G.layDown(S, b.dataset.k)) return; A.play('swing'); U.bag(S); save(); },
   take: b => { const q = S.look?.items[+b.dataset.k]; if (q && G.swappable(S, q)) { U.swap(S, +b.dataset.k); go('swap'); mute_(300); return; } if (!G.take(S, +b.dataset.k)) return; A.play('pick'); looted(); },
   takeall: () => { const any = G.takeAll(S), i = S.look.items.findIndex(q => !q.used && G.swappable(S, q)); if (any) A.play('pick'); if (i < 0) looted(); else { save(); U.loot(S); U.swap(S, i); go('swap'); mute_(300); } }, // vierte Waffe: gleich zum Tausch
@@ -198,6 +206,7 @@ function say(id) {
 // Funkspruch um acht: hält das Spiel an
 let after = null;
 function radio(then = null) { after = then; go('funk'); mute_(500); U.radio(false); A.play('funk'); }
+const scrapAsk = q => tr`${tr(G.ARMS[q.k].name)} (${tr(G.TIERS[q.tier | 0].name)}) zerlegen? Du bekommst ${Object.entries(G.scrapOf(q)).map(([k, n]) => `${n} ${tr(G.ITEMS[k])}`).join(', ')}. Die Waffe ist dann weg.`;
 const HARBOR_ACTIONS = { up: k => G.upgrade(S, k), hup: k => G.upgradeHarbor(S, k), gup: k => G.upgradeGear(S, k), gun: k => G.mountGun(S, +k), raft: k => G.addRaft(S, k), story: () => G.addStory(S), magazin: () => G.loadTower(S), mann: () => G.manTower(S), ruin: k => G.clearRuin(S, k, ev), better: k => G.better(S, k), paint: k => G.paintBoat(S, k) && (U.preview(null), true), repair: () => G.repair(S), refuel: () => G.refuel(S), gen: () => G.feedGen(S), sleep: () => G.sleep(S, []) };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -224,12 +233,14 @@ function act() {
 function arm() { if (screen || S.mode !== 'play') return; A.start(); if (S.in) { G.nextWeapon(S); A.play('tap'); } else G.harpoon(S, ev); }
 const held = { act: false, arm: false }; // gedrückt halten schlägt und schießt weiter
 function repeat() {
-  if (S.in) { if (held.act && S.in.cool <= 0) G.action(S, ev); } else if (held.arm) G.harpoon(S, ev);
+  if (S.in) { if (held.act && S.in.cool <= 0 && (!G.equipped(S).gun || S.in.load || G.aimed(S))) G.action(S, ev); } else if (held.arm) G.harpoon(S, ev);
 }
 for (const [id, f] of [['act', act], ['arm', arm]]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); held[id] = true; f(); });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { held[id] = false; });
 }
+
+$('lade').addEventListener('pointerdown', e => { e.preventDefault(); if (screen || S.mode !== 'play' || !S.in) return; A.start(); G.reloadGun(S, ev); }); // von Hand nachladen, wann man will
 
 /* ---------- Steuern: Daumen irgendwo auflegen und ziehen ---------- */
 let stick = null, turn = 0;
@@ -286,7 +297,7 @@ addEventListener('resize', () => R.resize());
 // Karte und Waffentaste sitzen in den oberen Ecken: unter der Leiste, auf breiten Bildschirmen daneben
 function corners() {
   const t = $('hud').querySelector('.top').getBoundingClientRect(), left = S.in || secret() ? 0 : (opt.karte ? $('map') : $('mapbtn')).offsetWidth, beside = t.left > Math.max(left, 64) + 28, st = document.body.style;
-  st.setProperty('--y', (beside ? t.top : t.bottom + 8) + 'px'); st.setProperty('--ml', (beside || !left ? 0 : left + 10) + 'px'); st.setProperty('--mr', (beside || !S.in || $('arm').hidden ? 0 : 74) + 'px');
+  st.setProperty('--y', (beside ? t.top : t.bottom + 8) + 'px'); st.setProperty('--ml', (beside || !left ? 0 : left + 10) + 'px'); st.setProperty('--mr', (beside || !S.in || $('arm').hidden ? 0 : $('arm').offsetWidth + 10) + 'px');
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(); if (!screen) pause(); A.pause(true); } else { A.pause(false); look4(); }
@@ -327,7 +338,7 @@ function effects() {
     if (e.k === 'mutate') { R.shake = Math.max(R.shake, 0.25); R.burst(e.x, e.y, 10, ['#ff9440', '#7a2a22', '#e2b172'], 90, 4, 0.7); if (!S.seen?.mut) { (S.seen ??= {}).mut = 1; U.alarm(tr('Es wird dunkel'), tr('Der Pilz in ihnen erwacht. Sie verwandeln sich!'), 'mond', 'nox'); } }
     if (e.k === 'mutated') { R.shake = Math.max(R.shake, 0.5); R.burst(e.x, e.y, 26, ['#ff9440', '#7a2a22', '#e2b172', '#b8622a'], 150, 6, 0.9); R.ring(e.x, e.y, 70, '#ff9440'); }
     if (e.k === 'lurk') U.alarm(tr('Es wird still'), tr('Etwas hat dich gehört. Raus hier, oder mach dich bereit.'), 'ohr', 'nox');
-    if (e.k === 'hunter') { R.shake = 0.8; U.alarm(tr('Der Horcher ist da'), tr('Er ist blind und hört jeden Schritt. Steh still, dann verliert er dich.'), 'ohr', 'nox'); }
+    if (e.k === 'hunter') { R.shake = 0.8; U.alarm(tr('Der Horcher ist da'), tr('Er ist blind und hört jeden Schritt. Weich seinem Hieb aus, dann taumelt er: Schlag zu!'), 'ohr', 'nox'); }
     if (e.k === 'losttrack') R.say(e.x, e.y - 34, tr('Er hört dich nicht mehr'), '#8fe0bd');
     if (e.k === 'hunterdead') { R.shake = 1.3; R.burst(e.x, e.y, 60, ['#7a2a22', '#e2b172', '#ff9440', '#cbbf9f'], 190, 7, 1.3); U.alarm(tr('Der Horcher ist tot!'), tr('Er hat etwas Seltenes fallen lassen. Heute Nacht kommt keiner mehr.'), 'ohr', 'blue'); }
     if (e.k === 'calm') { R.ring(e.x ?? b.x, e.y ?? b.y, 70, '#8fe0bd', 1.6); R.say(b.x, b.y - 24, tr('Ganz still. Sie finden dich nicht.'), '#8fe0bd'); }
@@ -344,8 +355,8 @@ function effects() {
     if (e.k === 'knock') { R.shake = 0.4; R.say(e.x, e.y - 20, tr('Etwas hämmert an der Tür!'), '#ffb489'); }
     if (e.k === 'stairs' && S.in.i === W.MALL) U.alarm([tr('Erdgeschoss'), tr('1. Stock'), tr('2. Stock'), tr('Dach')][e.f], [tr('Der Markt. Bosse verkauft hier Teile.'), tr('Hier wohnen die Überlebenden.'), G.Q.reached(S, 'ada') ? tr('Hier ist es jetzt still.') : tr('Hier sind die Toten. Mach alles sauber.'), tr('Ada hört hier alle Kanäle ab.')][e.f], 'treppe', 'day');
     else if (e.k === 'stairs' && S.in.i === W.ISLE) U.alarm(U.floorName(W.ISLE, e.f), [tr('Marktstände, Zelte und der Steg.'), tr('Hier oben ist es warm und trocken.'), S.in.z.length ? tr('Die Gräber sind offen. Mach alles sauber.') : tr('Hier ist es jetzt still.')][e.f], 'treppe', 'day');
-    else if (e.k === 'stairs' && G.planOf(S).special) { const c = G.planOf(S).kind; U.alarm(U.floorName(S.in.i, e.f), e.f + 1 === e.of ? tr('Hier haust etwas Großes.') : c === 'aquarium' && e.f ? tr('Hinter dem Glas schwimmt noch etwas. Nicht alles ist hinter Glas geblieben.') : e.f ? tr('Die Treppe weiter ist weit weg. Sieh dich gut um.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day'); }
-    else if (e.k === 'stairs') U.alarm(e.f ? e.f + 1 === e.of ? tr('Oberstes Stockwerk') : tr`${e.f}. Stock` : tr('Erdgeschoss'), e.f + 1 === e.of ? tr('Hier oben haust etwas Großes.') : e.f ? tr('Es geht noch weiter nach oben.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day');
+    else if (e.k === 'stairs' && G.planOf(S).special) { const c = G.planOf(S).kind; U.alarm(U.floorName(S.in.i, e.f), G.bossOn(S) ? tr('Hier haust etwas Großes.') : c === 'aquarium' && e.f ? tr('Hinter dem Glas schwimmt noch etwas. Nicht alles ist hinter Glas geblieben.') : e.f ? tr('Die Treppe weiter ist weit weg. Sieh dich gut um.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day'); }
+    else if (e.k === 'stairs') U.alarm(e.f ? e.f + 1 === e.of ? tr('Oberstes Stockwerk') : tr`${e.f}. Stock` : tr('Erdgeschoss'), e.f + 1 === e.of ? G.bossOn(S) ? tr('Hier oben haust etwas Großes.') : tr('Hier oben liegt der Endraum mit der großen Truhe.') : e.f ? tr('Es geht noch weiter nach oben.') : tr('Der Ausgang ist auf dieser Etage.'), 'treppe', 'day');
     if (e.k === 'floor') R.say(me.x, me.y - 30, tr('Etage geschafft!'), '#8fe0bd');
     if (e.k === 'spit') R.burst(e.x, e.y, 6, ['#b9d24a', '#6d8a2c'], 70, 3, 0.4);
     if (e.k === 'splat') { R.burst(e.x, e.y, 12, ['#b9d24a', '#6d8a2c', '#dff08a'], 90, 4, 0.6); R.splat(e.x, e.y); }
@@ -391,6 +402,7 @@ function effects() {
     if (e.k === 'collapse' && e.gone) { R.fall = { i: e.i, t: 0, gone: 1 }; setTimeout(() => A.play('sink'), 1500); }
     if (e.k === 'collapse' && e.gone && e.n < e.all) U.fate('meer', tr('Haus versinkt'), tr`Es verschwindet für immer im Meer und macht Platz. ${e.n} von ${e.all} Häusern geschafft.`);
     else if (e.k === 'collapse') { R.fall ??= { i: e.i, t: 0 }; U.fate(e.gone ? 'meer' : 'ruine', e.n < e.all ? tr('Haus eingestürzt') : tr('Die Stadt ist sauber!'), e.n < e.all ? tr`Es liegt in Trümmern und bleibt für immer sauber. ${e.n} von ${e.all} Häusern geschafft.` : tr`Alle ${e.all} Häuser sind geschafft.`, 0, 25); }
+    if (e.k === 'racked') R.say(b.x, b.y - 34, tr`${e.n} ${e.n === 1 ? tr('Waffe') : tr('Waffen')} im Waffenschrank`, '#8fe0bd');
     if (e.k === 'aboard') R.say(b.x, b.y - 14, e.rest ? tr`Schiff voll, ${e.rest} im Rucksack` : tr`${e.n} ${e.n === 1 ? tr('Teil') : tr('Teile')} aufs Schiff`, e.rest ? '#ffb489' : '#8fe0bd');
     if (e.k === 'stow') R.fly.push({ x: b.x, y: b.y, k: e.item, t: 0, i: e.n });
     if (e.k === 'unloaded') {
@@ -461,12 +473,16 @@ function cries(dt) {
   A.play('scream', { v: Math.max(0.22, 1.15 - d / 800) * (G.foggy(S) ? 1.15 : 1), pan: (best.door.x - b.x) / 420 });
 }
 const mood = () => S.in && !G.safe(S) && screen !== 'title' ? G.eerie(S) ? 'hausnacht' : 'haus' : G.eerie(S) ? 'nacht' : 'tag', wet = () => G.rainAt(S, G.dark(S.t)) * (S.in ? 0.55 : 1);
-let lastT = 0;
+// Handys sollen kühl bleiben: 30 Bilder je Sekunde, auf Wunsch 60, hinter offenen Fenstern noch weniger
+let lastT = 0, mapT = 1;
+const pace = () => screen && !['intro', 'title'].includes(screen) && !Coach.active() ? 66 : R.fine || screen === 'intro' ? 16.6 : 33.3;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - lastT < pace() - 4) return;
   tick(Math.min(0.05, (now - lastT) / 1000 || 0)); lastT = now;
 }
 function tick(dt) {
+  if (R.fine !== !!opt.flott) { R.fine = !!opt.flott; R.resize(); }
   if (screen === 'intro') { Film.draw(dt); A.engine(0, 0.6, 'nacht'); return; }
   document.body.classList.toggle('ohnekarte', !opt.karte); document.body.classList.toggle('blind', secret()); if (!screen) corners();
   if (screen === 'karte') drawBig(S, performance.now() / 1000);
@@ -483,7 +499,7 @@ function tick(dt) {
   } else A.engine(0, wet(), mood());
   effects();
   R.draw(S, dt);
-  if (!screen) { if (S.salv) dial(R, S); else if (S.mode === 'play' && S.in) { marker(); const q = G.bagHere(S); if (q) arrow(q.x, q.y, '#6fd6cf'); } else if (S.mode === 'play') { marker(); for (const q of G.bags(S)) arrow(q.x, q.y, '#6fd6cf'); arrow(HARBOR.x, HARBOR.y + 40, '#e3bd55'); for (const q of S.bandits) if (q.mode !== 'patrol' && q.mode !== 'leave' || Math.hypot(q.x - S.boat.x, q.y - S.boat.y) < 620) arrow(q.x, q.y, '#ff6a4a', 0.85 + Math.sin(R.time * 8) * 0.12); } U.hud(S); if (!secret()) drawMap(S, R.time); $('ghost').hidden = !(S.story.step === 'fahren' && Coach.on(S) && !Coach.active() && !stick && !matchMedia('(pointer:fine)').matches); }
+  if (!screen) { if (S.salv) dial(R, S); else if (S.mode === 'play' && S.in) { marker(); const q = G.bagHere(S); if (q) arrow(q.x, q.y, '#6fd6cf'); } else if (S.mode === 'play') { marker(); for (const q of G.bags(S)) arrow(q.x, q.y, '#6fd6cf'); arrow(HARBOR.x, HARBOR.y + 40, '#e3bd55'); for (const q of S.bandits) if (q.mode !== 'patrol' && q.mode !== 'leave' || Math.hypot(q.x - S.boat.x, q.y - S.boat.y) < 620) arrow(q.x, q.y, '#ff6a4a', 0.85 + Math.sin(R.time * 8) * 0.12); } U.hud(S); if (!secret() && opt.karte && !S.in && ((mapT += dt) > 0.1 || !dt)) { mapT = 0; drawMap(S, R.time); } $('ghost').hidden = !(S.story.step === 'fahren' && Coach.on(S) && !Coach.active() && !stick && !matchMedia('(pointer:fine)').matches); }
   if (S.mode === 'play' && ['', 'loot', 'bag', 'dock'].includes(screen)) { if (Coach.active()) Coach.place(lessonCtx()); else if (Coach.look(lessonCtx())) { stopStick(); held.act = held.arm = false; for (const k in keys) keys[k] = 0; } }
 }
 
